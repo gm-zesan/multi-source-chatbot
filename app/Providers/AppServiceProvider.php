@@ -17,6 +17,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        if (is_string($publicPath = config('app.public_path')) && $publicPath !== '') {
+            $this->app->usePublicPath($publicPath);
+        }
+
         $this->app->singleton(RetrievalClient::class, function () {
             return new RetrievalClient(
                 baseUrl: config('retrieval.base_url'),

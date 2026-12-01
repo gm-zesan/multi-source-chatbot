@@ -54,8 +54,8 @@
                     <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between pb-3 border-b border-light-border dark:border-white/[0.08] mb-4 gap-3">
                         <div class="flex items-center gap-2 text-xs font-mono">
                             <i class="ri-terminal-box-line text-brand-500 text-base"></i>
-                            <span class="px-2 py-0.5 rounded bg-brand-500/10 text-brand-500 font-semibold text-3xs uppercase tracking-wider">Console v2.0</span>
-                            <span class="text-light-muted dark:text-dark-muted hidden md:inline">entrepreneurs.app/console/unified-operations</span>
+                            <span class="px-2 py-0.5 rounded bg-brand-500/10 text-brand-500 font-semibold text-3xs uppercase tracking-wider">Platform Preview</span>
+                            <span class="text-light-muted dark:text-dark-muted hidden md:inline">entrepreneursautomation.com/dashboard</span>
                         </div>
 
                         {{-- Interactive Module Tabs (The 3 Specialized AI Employees) --}}
@@ -208,10 +208,10 @@
                                     <div>
                                         <div class="flex justify-between text-3xs font-mono text-light-muted dark:text-dark-muted uppercase">
                                             <span>{{ __('public.home.sales_precision_label') }}</span>
-                                            <span class="text-emerald-500 font-bold">100.0%</span>
+                                            <span class="text-emerald-500 font-bold">Sheet-Based</span>
                                         </div>
                                         <div class="w-full h-1.5 bg-light-surface dark:bg-dark-surface rounded-full overflow-hidden mt-1.5">
-                                            <div class="h-full bg-emerald-500 rounded-full" style="width: 100%"></div>
+                                            <div class="h-full bg-emerald-500 rounded-full" style="width: 92%"></div>
                                         </div>
                                     </div>
 
@@ -493,25 +493,25 @@
                     <span class="px-1.5 py-0.2 rounded text-3xs font-mono font-bold bg-emerald-500/15 text-emerald-500">Available</span>
                 </div>
 
-                {{-- 4. WhatsApp Business (Available) --}}
+                {{-- 4. WhatsApp Business (In Progress) --}}
                 <div class="chamfer-card p-3 rounded-xl border border-light-border dark:border-white/[0.08] bg-light-surface dark:bg-dark-surface flex flex-col items-center gap-1.5">
                     <i class="ri-whatsapp-fill text-emerald-500 text-xl"></i>
                     <span class="text-xs font-semibold">WhatsApp</span>
-                    <span class="px-1.5 py-0.2 rounded text-3xs font-mono font-bold bg-emerald-500/15 text-emerald-500">Available</span>
+                    <span class="px-1.5 py-0.2 rounded text-3xs font-mono font-bold bg-amber-500/15 text-amber-500">{{ __('public.integrations.in_progress') }}</span>
                 </div>
 
-                {{-- 5. Telegram Bot (Available) --}}
+                {{-- 5. Telegram Bot (Planned) --}}
                 <div class="chamfer-card p-3 rounded-xl border border-light-border dark:border-white/[0.08] bg-light-surface dark:bg-dark-surface flex flex-col items-center gap-1.5">
                     <i class="ri-telegram-fill text-sky-400 text-xl"></i>
                     <span class="text-xs font-semibold">Telegram</span>
-                    <span class="px-1.5 py-0.2 rounded text-3xs font-mono font-bold bg-emerald-500/15 text-emerald-500">Available</span>
+                    <span class="px-1.5 py-0.2 rounded text-3xs font-mono font-bold bg-light-muted/20 text-light-muted dark:text-dark-muted">{{ __('public.integrations.planned') }}</span>
                 </div>
 
-                {{-- 6. TikTok DMs (Available) --}}
+                {{-- 6. TikTok DMs (Planned) --}}
                 <div class="chamfer-card p-3 rounded-xl border border-light-border dark:border-white/[0.08] bg-light-surface dark:bg-dark-surface flex flex-col items-center gap-1.5">
                     <i class="ri-tiktok-fill text-pink-500 text-xl"></i>
                     <span class="text-xs font-semibold">TikTok</span>
-                    <span class="px-1.5 py-0.2 rounded text-3xs font-mono font-bold bg-emerald-500/15 text-emerald-500">Available</span>
+                    <span class="px-1.5 py-0.2 rounded text-3xs font-mono font-bold bg-light-muted/20 text-light-muted dark:text-dark-muted">{{ __('public.integrations.planned') }}</span>
                 </div>
             </div>
         </div>

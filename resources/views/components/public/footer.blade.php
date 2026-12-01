@@ -18,7 +18,7 @@
                 <div class="flex items-center gap-2">
                     <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-3xs font-medium bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                         <i class="ri-checkbox-circle-fill text-emerald-500 text-xs"></i>
-                        <span>{{ app()->getLocale() === 'bn' ? 'সকল কোর সিস্টেম সক্রিয়' : 'All Core Systems Operational' }}</span>
+                        <span>{{ app()->getLocale() === 'bn' ? 'প্ল্যাটফর্ম সক্রিয়' : 'Platform Online' }}</span>
                     </span>
                 </div>
             </div>
@@ -70,8 +70,6 @@
         <div class="pt-8 border-t border-light-border dark:border-dark-border flex flex-col sm:flex-row items-center justify-between gap-4 text-3xs text-light-muted dark:text-dark-muted">
             <div class="flex items-center gap-3">
                 <span>&copy; {{ date('Y') }} Entrepreneurs Automation. {{ __('public.footer.rights') }}</span>
-                <span class="text-light-border dark:text-dark-border">/</span>
-                <span class="font-mono">v2.0 Enterprise</span>
             </div>
             <div class="flex items-center gap-4">
                 <a href="{{ route('privacy') }}" class="hover:text-light-text dark:hover:text-dark-text transition-colors">{{ __('public.footer.privacy') }}</a>

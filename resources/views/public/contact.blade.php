@@ -148,7 +148,7 @@
                                 <div class="font-semibold text-light-text dark:text-dark-text">
                                     {{ __('public.contact.ent_inquiries') }}</div>
                                 <div class="text-2xs text-light-muted dark:text-dark-muted font-mono">
-                                    support@entrepreneurs.automation</div>
+                                    support@entrepreneursautomation.com</div>
                             </div>
                         </div>
 

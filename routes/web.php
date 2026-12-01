@@ -93,6 +93,22 @@ Route::match(['GET', 'POST'], '/webhook/{channel?}', [WebhookController::class, 
 Route::post('/webhooks/billing/{gateway}', [SuperAdminCommercialController::class, 'handleWebhook'])->name('webhooks.billing');
 
 // Storefront Web Chat Widget (Rate-limited to protect merchant tokens and prevent abuse)
+Route::get('/integrations/tiktok/callback', function (\Illuminate\Http\Request $request) {
+    if ($request->filled('error')) {
+        return response()->view('public.tiktok-callback', [
+            'status' => 'error',
+            'errorMessage' => (string) $request->query('error_description', $request->query('error', 'TikTok authorization was cancelled.')),
+            'hasCode' => false,
+        ], 200);
+    }
+
+    return response()->view('public.tiktok-callback', [
+        'status' => $request->filled('code') ? 'authorized' : 'ready',
+        'errorMessage' => null,
+        'hasCode' => $request->filled('code'),
+    ], 200);
+})->name('integrations.tiktok.callback');
+
 Route::get('/widget/chat.js', function () {
     return response()->file(public_path('widget/chat.js'), [
         'Content-Type'  => 'application/javascript; charset=utf-8',

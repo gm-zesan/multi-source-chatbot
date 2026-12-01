@@ -46,8 +46,8 @@ class PublicMarketingWebsiteTest extends TestCase
             ['contact', "Let's Discuss Your Business Operations"],
             ['resources', 'Resources, Guides'],
             ['faq', 'Frequently Asked Questions'],
-            ['privacy', 'Enterprise Data Governance'],
-            ['terms', 'Master Subscription Agreement'],
+            ['privacy', 'Data Governance'],
+            ['terms', 'Terms of Service'],
             ['cookies', 'Browser Storage Disclosure'],
         ];
     }
@@ -253,5 +253,33 @@ class PublicMarketingWebsiteTest extends TestCase
         $contactResponse->assertOk();
         $contactResponse->assertSee("gtag('event', 'generate_lead')", false);
         $contactResponse->assertSee("fbq('track', 'Lead')", false);
+    }
+
+    public function test_tiktok_callback_and_truthful_public_disclosures_work(): void
+    {
+        $this->get('/integrations/tiktok/callback')
+            ->assertOk()
+            ->assertSee('TikTok OAuth Callback Endpoint', false);
+
+        $this->get('/integrations/tiktok/callback?code=sample_auth_code')
+            ->assertOk()
+            ->assertSee('TikTok Authorization Received', false);
+
+        $home = $this->get(route('home'))->assertOk();
+        $home->assertDontSee('0.0% Hallucination', false);
+        $home->assertDontSee('০.০% হ্যালুসিনেশন', false);
+        $home->assertDontSee('Console v2.0', false);
+        $home->assertDontSee('entrepreneurs.app/console/unified-operations', false);
+
+        // Privacy and Terms include English review disclosures even when default locale is bn
+        $privacy = $this->get(route('privacy'))->assertOk();
+        $privacy->assertSee('United States', false);
+        $privacy->assertSee('English Version', false);
+        $privacy->assertSee('support@entrepreneursautomation.com', false);
+
+        $terms = $this->get(route('terms'))->assertOk();
+        $terms->assertSee('English Version', false);
+        $terms->assertDontSee('99.9%', false);
+        $terms->assertDontSee('৯৯.৯%', false);
     }
 }

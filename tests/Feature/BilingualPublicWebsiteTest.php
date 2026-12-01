@@ -168,12 +168,12 @@ class BilingualPublicWebsiteTest extends TestCase
                 'en' => 'Frequently Asked',
             ],
             'privacy' => [
-                'bn' => 'এন্টারপ্রাইজ ডেটা গভর্ন্যান্স ও<br>প্রাইভেসি পলিসি',
-                'en' => 'Enterprise Data Governance &<br>Privacy Policy',
+                'bn' => 'ডেটা গভর্ন্যান্স ও<br>প্রাইভেসি পলিসি',
+                'en' => 'Data Governance &<br>Privacy Policy',
             ],
             'terms' => [
-                'bn' => 'মাস্টার সাবস্ক্রিপশন চুক্তি ও<br>সেবার শর্তাবলী (Terms of Service)',
-                'en' => 'Master Subscription Agreement &<br>Terms of Service',
+                'bn' => 'সেবার শর্তাবলী (Terms of Service)',
+                'en' => 'Terms of Service',
             ],
             'cookies' => [
                 'bn' => 'ব্রাউজার স্টোরেজ প্রকাশনা ও<br>কুকি পলিসি',
