@@ -1,11 +1,25 @@
 @extends('layouts.public')
 
 @section('title', 'Cookie Policy — Entrepreneurs Automation')
-@section('meta_description', 'Browser Storage Disclosure. Understand how Entrepreneurs Automation uses cookies and local browser storage to provide secure authentication, theme preferences, and widget sessions.')
+@section('meta_description', 'Browser Storage Disclosure. Understand how Entrepreneurs Automation uses cookies and local browser storage for authentication, preferences, and website analytics.')
 
 @section('content')
 <div class="py-20 lg:py-28">
     <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+        {{-- Language Bar for Reviewers & Users --}}
+        <div class="mb-6 flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl border border-light-border dark:border-dark-border bg-light-surface dark:bg-dark-surface text-xs">
+            <span class="text-light-muted dark:text-dark-muted">
+                {{ app()->getLocale() === 'bn' ? 'This page is available in both English and Bengali. English version is included below.' : 'Available in English and বাংলা.' }}
+            </span>
+            <div class="flex items-center gap-2 font-mono">
+                @if (app()->getLocale() === 'bn')
+                    <a href="#english-version" class="px-2.5 py-1 rounded-lg bg-brand-500/10 text-brand-500 font-semibold hover:bg-brand-500/20">Jump to English</a>
+                @endif
+                <a href="{{ route('locale.switch', 'en') }}" class="px-2.5 py-1 rounded-lg {{ app()->getLocale() === 'en' ? 'bg-brand-600 text-white font-bold' : 'border border-light-border dark:border-dark-border text-light-text dark:text-dark-text' }}">English</a>
+                <a href="{{ route('locale.switch', 'bn') }}" class="px-2.5 py-1 rounded-lg {{ app()->getLocale() === 'bn' ? 'bg-brand-600 text-white font-bold' : 'border border-light-border dark:border-dark-border text-light-text dark:text-dark-text' }}">বাংলা</a>
+            </div>
+        </div>
+
         {{-- Header --}}
         <div class="border-b border-light-border dark:border-dark-border pb-10 mb-12">
             <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20 mb-4">
@@ -19,16 +33,12 @@
             </p>
         </div>
 
-        {{-- Content Sections --}}
+        {{-- Primary Locale Content Sections --}}
         <div class="space-y-12 text-sm text-light-muted dark:text-dark-muted leading-relaxed">
             <section class="space-y-4">
                 <h2 class="text-xl font-bold text-light-text dark:text-dark-text">{{ __('public.cookies.s1_title') }}</h2>
-                <p>
-                    {{ __('public.cookies.s1_p1') }}
-                </p>
-                <p>
-                    {{ __('public.cookies.s1_p2') }}
-                </p>
+                <p>{{ __('public.cookies.s1_p1') }}</p>
+                <p>{{ __('public.cookies.s1_p2') }}</p>
             </section>
 
             <section class="space-y-4">
@@ -41,9 +51,7 @@
                             <i class="ri-shield-keyhole-line text-emerald-500 text-sm"></i>
                             <span>{{ __('public.cookies.s2_box1_title') }}</span>
                         </div>
-                        <p class="text-xs mb-3">
-                            {{ __('public.cookies.s2_box1_desc') }}
-                        </p>
+                        <p class="text-xs mb-3">{{ __('public.cookies.s2_box1_desc') }}</p>
                         <div class="overflow-x-auto">
                             <table class="w-full text-left text-xs font-mono">
                                 <thead>
@@ -84,9 +92,7 @@
                             <i class="ri-chat-3-line text-sky-500 text-sm"></i>
                             <span>{{ __('public.cookies.s2_box2_title') }}</span>
                         </div>
-                        <p class="text-xs mb-2">
-                            {{ __('public.cookies.s2_box2_desc') }}
-                        </p>
+                        <p class="text-xs mb-2">{{ __('public.cookies.s2_box2_desc') }}</p>
                         <div class="overflow-x-auto">
                             <table class="w-full text-left text-xs font-mono">
                                 <tbody class="divide-y divide-light-border/40 dark:divide-dark-border/40 text-light-text dark:text-dark-text">
@@ -104,37 +110,82 @@
 
             <section class="space-y-4">
                 <h2 class="text-xl font-bold text-light-text dark:text-dark-text">{{ __('public.cookies.s3_title') }}</h2>
-                <p>
-                    {{ __('public.cookies.s3_p1') }}
-                </p>
+                <p>{{ __('public.cookies.s3_p1') }}</p>
             </section>
 
             <section class="space-y-4">
                 <h2 class="text-xl font-bold text-light-text dark:text-dark-text">{{ __('public.cookies.s4_title') }}</h2>
-                <p>
-                    {{ __('public.cookies.s4_p1') }}
-                </p>
+                <p>{{ __('public.cookies.s4_p1') }}</p>
                 <ul class="list-disc pl-6 space-y-1 text-xs">
                     <li><strong class="text-light-text dark:text-dark-text">{{ __('public.cookies.s4_chrome') }}</strong></li>
                     <li><strong class="text-light-text dark:text-dark-text">{{ __('public.cookies.s4_firefox') }}</strong></li>
                     <li><strong class="text-light-text dark:text-dark-text">{{ __('public.cookies.s4_safari') }}</strong></li>
                 </ul>
-                <p class="text-xs text-light-muted dark:text-dark-muted">
-                    {{ __('public.cookies.s4_note') }}
-                </p>
+                <p class="text-xs text-light-muted dark:text-dark-muted">{{ __('public.cookies.s4_note') }}</p>
             </section>
 
             <section class="space-y-4">
                 <h2 class="text-xl font-bold text-light-text dark:text-dark-text">{{ __('public.cookies.s5_title') }}</h2>
-                <p>
-                    {{ __('public.cookies.s5_p1') }}
-                </p>
+                <p>{{ __('public.cookies.s5_p1') }}</p>
                 <div class="p-5 rounded-xl border border-light-border dark:border-dark-border bg-light-surface dark:bg-dark-surface space-y-1 font-mono text-xs">
                     <p class="font-sans font-bold text-sm text-light-text dark:text-dark-text">{{ __('public.cookies.infra_dept') }}</p>
                     <p class="text-light-muted dark:text-dark-muted">{{ __('public.cookies.infra_email') }}</p>
                 </div>
             </section>
         </div>
+
+        {{-- Companion English Version for International & App Reviewers when default locale is bn --}}
+        @if (app()->getLocale() !== 'en')
+            @php $enCookies = trans('public.cookies', [], 'en'); @endphp
+            <div id="english-version" class="mt-20 pt-12 border-t-2 border-light-border dark:border-dark-border space-y-10 text-sm text-light-muted dark:text-dark-muted leading-relaxed">
+                <div>
+                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-brand-500/10 text-brand-500 border border-brand-500/20 mb-3">
+                        <i class="ri-global-line"></i> English Version (Official Translation)
+                    </div>
+                    <h2 class="text-2xl sm:text-3xl font-extrabold text-light-text dark:text-dark-text">{!! $enCookies['title'] !!}</h2>
+                    <p class="text-xs text-light-muted dark:text-dark-muted mt-1">{{ $enCookies['effective'] }}</p>
+                </div>
+
+                <section class="space-y-3">
+                    <h3 class="text-lg font-bold text-light-text dark:text-dark-text">{{ $enCookies['s1_title'] }}</h3>
+                    <p>{{ $enCookies['s1_p1'] }}</p>
+                    <p>{{ $enCookies['s1_p2'] }}</p>
+                </section>
+
+                <section class="space-y-3">
+                    <h3 class="text-lg font-bold text-light-text dark:text-dark-text">{{ $enCookies['s2_title'] }}</h3>
+                    <p class="font-semibold text-light-text dark:text-dark-text">{{ $enCookies['s2_box1_title'] }}</p>
+                    <p class="text-xs">{{ $enCookies['s2_box1_desc'] }}</p>
+                    <p class="font-semibold text-light-text dark:text-dark-text pt-2">{{ $enCookies['s2_box2_title'] }}</p>
+                    <p class="text-xs">{{ $enCookies['s2_box2_desc'] }}</p>
+                </section>
+
+                <section class="space-y-3">
+                    <h3 class="text-lg font-bold text-light-text dark:text-dark-text">{{ $enCookies['s3_title'] }}</h3>
+                    <p>{{ $enCookies['s3_p1'] }}</p>
+                </section>
+
+                <section class="space-y-3">
+                    <h3 class="text-lg font-bold text-light-text dark:text-dark-text">{{ $enCookies['s4_title'] }}</h3>
+                    <p>{{ $enCookies['s4_p1'] }}</p>
+                    <ul class="list-disc pl-6 space-y-1 text-xs">
+                        <li>{{ $enCookies['s4_chrome'] }}</li>
+                        <li>{{ $enCookies['s4_firefox'] }}</li>
+                        <li>{{ $enCookies['s4_safari'] }}</li>
+                    </ul>
+                    <p class="text-xs">{{ $enCookies['s4_note'] }}</p>
+                </section>
+
+                <section class="space-y-3">
+                    <h3 class="text-lg font-bold text-light-text dark:text-dark-text">{{ $enCookies['s5_title'] }}</h3>
+                    <p>{{ $enCookies['s5_p1'] }}</p>
+                    <div class="p-5 rounded-xl border border-light-border dark:border-dark-border bg-light-surface dark:bg-dark-surface space-y-1 font-mono text-xs">
+                        <p class="font-sans font-bold text-sm text-light-text dark:text-dark-text">{{ $enCookies['infra_dept'] }}</p>
+                        <p>{{ $enCookies['infra_email'] }}</p>
+                    </div>
+                </section>
+            </div>
+        @endif
 
         {{-- Footer Link --}}
         <div class="mt-16 pt-8 border-t border-light-border dark:border-dark-border flex items-center justify-between">

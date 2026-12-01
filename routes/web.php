@@ -20,6 +20,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ExportController;
 use App\Http\Controllers\FAQController;
 use App\Http\Controllers\HealthController;
+use App\Http\Controllers\Integrations\TikTokOAuthController;
 use App\Http\Controllers\KnowledgeBaseController;
 use App\Http\Controllers\KnowledgeDocumentController;
 use App\Http\Controllers\ObservabilityController;
@@ -92,22 +93,12 @@ Route::get('/health', HealthController::class)->name('health');
 Route::match(['GET', 'POST'], '/webhook/{channel?}', [WebhookController::class, 'handle'])->name('webhook.handle');
 Route::post('/webhooks/billing/{gateway}', [SuperAdminCommercialController::class, 'handleWebhook'])->name('webhooks.billing');
 
-// Storefront Web Chat Widget (Rate-limited to protect merchant tokens and prevent abuse)
-Route::get('/integrations/tiktok/callback', function (\Illuminate\Http\Request $request) {
-    if ($request->filled('error')) {
-        return response()->view('public.tiktok-callback', [
-            'status' => 'error',
-            'errorMessage' => (string) $request->query('error_description', $request->query('error', 'TikTok authorization was cancelled.')),
-            'hasCode' => false,
-        ], 200);
-    }
-
-    return response()->view('public.tiktok-callback', [
-        'status' => $request->filled('code') ? 'authorized' : 'ready',
-        'errorMessage' => null,
-        'hasCode' => $request->filled('code'),
-    ], 200);
-})->name('integrations.tiktok.callback');
+// Storefront Web Chat Widget & TikTok OAuth Callback
+Route::get('/integrations/tiktok/connect', [TikTokOAuthController::class, 'connect'])
+    ->middleware('auth')
+    ->name('integrations.tiktok.connect');
+Route::get('/integrations/tiktok/callback', [TikTokOAuthController::class, 'callback'])
+    ->name('integrations.tiktok.callback');
 
 Route::get('/widget/chat.js', function () {
     return response()->file(public_path('widget/chat.js'), [

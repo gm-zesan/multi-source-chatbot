@@ -183,7 +183,7 @@
             {{-- Submit Button --}}
             <div>
                 <button type="submit" class="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold bg-brand-600 hover:bg-brand-500 text-white shadow-sm hover:shadow transition-all duration-150 flex items-center justify-center gap-2 group cursor-pointer" id="registerSubmitBtn">
-                    <span id="btnText">Create Enterprise Account</span>
+                    <span id="btnText">Create Account</span>
                     <i class="ri-arrow-right-line text-sm group-hover:translate-x-0.5 transition-transform" id="btnIcon"></i>
                     <i class="ri-loader-4-line animate-spin text-sm hidden" id="btnSpinner"></i>
                 </button>

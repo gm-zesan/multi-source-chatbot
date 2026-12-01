@@ -56,6 +56,13 @@ return [
         'verify_token' => env('WHATSAPP_VERIFY_TOKEN', env('FB_VERIFY_TOKEN', 'entrepreneurs_automation_whatsapp_webhook')),
     ],
 
+    'tiktok' => [
+        'client_key' => env('TIKTOK_CLIENT_KEY'),
+        'client_secret' => env('TIKTOK_CLIENT_SECRET'),
+        'redirect' => env('TIKTOK_REDIRECT_URI', '/integrations/tiktok/callback'),
+        'scopes' => env('TIKTOK_OAUTH_SCOPES', 'user.info.basic'),
+    ],
+
     'memory_service' => [
         'url' => env('PYTHON_MEMORY_SERVICE_URL', 'http://127.0.0.1:8002'),
         'timeout' => (int) env('MEMORY_SERVICE_TIMEOUT', 3),

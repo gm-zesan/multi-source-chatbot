@@ -105,7 +105,7 @@
                     class="text-3xs font-mono text-amber-500 font-semibold">{{ __('public.integrations.in_progress') }}</span>
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
                 <div
                     class="p-5 rounded-2xl border border-light-border dark:border-dark-border bg-light-surface/70 dark:bg-dark-surface/70 space-y-2">
                     <div class="flex justify-between items-start">
@@ -117,6 +117,32 @@
                         {{ __('public.integrations.wa_title') }}
                     </h4>
                     <p class="text-3xs text-light-muted dark:text-dark-muted">{{ __('public.integrations.wa_desc') }}</p>
+                </div>
+
+                <div
+                    class="p-5 rounded-2xl border border-light-border dark:border-dark-border bg-light-surface/50 dark:bg-dark-surface/50 space-y-2 opacity-80">
+                    <div class="flex justify-between items-start">
+                        <i class="ri-telegram-fill text-sky-400 text-xl"></i>
+                        <span
+                            class="px-2 py-0.5 rounded text-3xs font-mono font-bold bg-light-muted/20 text-light-muted dark:text-dark-muted">{{ __('public.integrations.planned') }}</span>
+                    </div>
+                    <h4 class="text-xs font-bold text-light-text dark:text-dark-text">
+                        {{ __('public.integrations.tg_title') }}
+                    </h4>
+                    <p class="text-3xs text-light-muted dark:text-dark-muted">{{ __('public.integrations.tg_desc') }}</p>
+                </div>
+
+                <div
+                    class="p-5 rounded-2xl border border-light-border dark:border-dark-border bg-light-surface/50 dark:bg-dark-surface/50 space-y-2 opacity-80">
+                    <div class="flex justify-between items-start">
+                        <i class="ri-tiktok-fill text-pink-500 text-xl"></i>
+                        <span
+                            class="px-2 py-0.5 rounded text-3xs font-mono font-bold bg-light-muted/20 text-light-muted dark:text-dark-muted">{{ __('public.integrations.planned') }}</span>
+                    </div>
+                    <h4 class="text-xs font-bold text-light-text dark:text-dark-text">
+                        {{ __('public.integrations.tt_title') }}
+                    </h4>
+                    <p class="text-3xs text-light-muted dark:text-dark-muted">{{ __('public.integrations.tt_desc') }}</p>
                 </div>
 
                 <div

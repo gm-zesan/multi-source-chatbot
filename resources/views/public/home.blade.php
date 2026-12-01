@@ -331,17 +331,17 @@
                                     <div>
                                         <div class="flex justify-between text-3xs font-mono text-light-muted dark:text-dark-muted uppercase">
                                             <span>{{ __('public.home.ops_dispatch_label') }}</span>
-                                            <span class="text-light-text dark:text-dark-text font-bold">0.4 sec</span>
+                                            <span class="text-light-text dark:text-dark-text font-bold">Automated</span>
                                         </div>
                                         <div class="w-full h-1.5 bg-light-surface dark:bg-dark-surface rounded-full overflow-hidden mt-1.5">
-                                            <div class="h-full bg-amber-500 rounded-full" style="width: 96%"></div>
+                                            <div class="h-full bg-amber-500 rounded-full" style="width: 92%"></div>
                                         </div>
                                     </div>
 
                                     <div>
                                         <div class="flex justify-between text-3xs font-mono text-light-muted dark:text-dark-muted uppercase">
                                             <span>{{ __('public.home.ops_webhook_sla') }}</span>
-                                            <span class="text-emerald-500 font-bold">&lt; 50ms</span>
+                                            <span class="text-emerald-500 font-bold">Real-Time</span>
                                         </div>
                                     </div>
 
@@ -790,13 +790,13 @@
 
                     <div class="chamfer-card p-3.5 rounded-xl bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-white/[0.08]">
                         <div class="text-3xs font-mono uppercase text-light-muted dark:text-dark-muted">{{ __('public.home.roi_auto_rate') }}</div>
-                        <div class="text-xl sm:text-2xl font-bold font-mono text-emerald-500 mt-1">82%</div>
+                        <div class="text-xl sm:text-2xl font-bold font-mono text-emerald-500 mt-1">~75–85%</div>
                         <div class="text-3xs text-light-muted dark:text-dark-muted mt-0.5">{{ __('public.home.roi_without_rep') }}</div>
                     </div>
 
                     <div class="chamfer-card p-3.5 rounded-xl bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-white/[0.08]">
                         <div class="text-3xs font-mono uppercase text-light-muted dark:text-dark-muted">{{ __('public.home.roi_first_response') }}</div>
-                        <div class="text-xl sm:text-2xl font-bold font-mono text-sky-500 mt-1">0.38s</div>
+                        <div class="text-xl sm:text-2xl font-bold font-mono text-sky-500 mt-1">&lt; 2s (Est.)</div>
                         <div class="text-3xs text-light-muted dark:text-dark-muted mt-0.5">{{ __('public.home.roi_vs_manual') }}</div>
                     </div>
 

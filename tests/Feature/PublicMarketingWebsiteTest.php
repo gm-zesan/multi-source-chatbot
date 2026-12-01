@@ -261,25 +261,102 @@ class PublicMarketingWebsiteTest extends TestCase
             ->assertOk()
             ->assertSee('TikTok OAuth Callback Endpoint', false);
 
-        $this->get('/integrations/tiktok/callback?code=sample_auth_code')
+        // ?error= renders explicit failure details instead of placeholder
+        $this->get('/integrations/tiktok/callback?error=access_denied&error_description=User+cancelled')
             ->assertOk()
-            ->assertSee('TikTok Authorization Received', false);
+            ->assertSee('TikTok Authorization Failed', false)
+            ->assertSee('access_denied', false)
+            ->assertSee('User cancelled', false);
+
+        // ?code= without matching session state is rejected cleanly
+        $this->get('/integrations/tiktok/callback?code=fake_code&state=wrong_state')
+            ->assertOk()
+            ->assertSee('TikTok Authorization Failed', false)
+            ->assertSee('invalid_state', false);
 
         $home = $this->get(route('home'))->assertOk();
         $home->assertDontSee('0.0% Hallucination', false);
         $home->assertDontSee('০.০% হ্যালুসিনেশন', false);
         $home->assertDontSee('Console v2.0', false);
         $home->assertDontSee('entrepreneurs.app/console/unified-operations', false);
+        $home->assertDontSee('Webhook Sync SLA', false);
+        $home->assertDontSee('&lt; 50ms', false);
+        $home->assertDontSee('>82%<', false);
 
-        // Privacy and Terms include English review disclosures even when default locale is bn
+        // Integrations includes Telegram and TikTok roadmap cards
+        $integrations = $this->get(route('integrations'))->assertOk();
+        $integrations->assertSee('Telegram Bot', false);
+        $integrations->assertSee('TikTok Direct Messages', false);
+
+        // Privacy, Terms, and Cookies all render English Version and consistent retention text
         $privacy = $this->get(route('privacy'))->assertOk();
         $privacy->assertSee('United States', false);
         $privacy->assertSee('English Version', false);
         $privacy->assertSee('support@entrepreneursautomation.com', false);
+        $privacy->assertSee('other connected channels remain intact', false);
 
         $terms = $this->get(route('terms'))->assertOk();
         $terms->assertSee('English Version', false);
         $terms->assertDontSee('99.9%', false);
         $terms->assertDontSee('৯৯.৯%', false);
+
+        $cookies = $this->get(route('cookies'))->assertOk();
+        $cookies->assertSee('English Version', false);
+        $cookies->assertSee('December 2026', false);
+        $cookies->assertSee('ডিসেম্বর ২০২৬', false);
+
+        // Login and Register remove premature enterprise phrasing
+        $this->get('/login')
+            ->assertOk()
+            ->assertDontSee('enterprise automation console', false)
+            ->assertDontSee("Don't have an enterprise account?", false);
+        $this->get('/register')
+            ->assertOk()
+            ->assertDontSee('Create Enterprise Account', false);
+    }
+
+    public function test_tiktok_oauth_connect_and_token_exchange_stores_channel_account(): void
+    {
+        config([
+            'services.tiktok.client_key' => 'test_tiktok_key',
+            'services.tiktok.client_secret' => 'test_tiktok_secret',
+            'services.tiktok.redirect' => '/integrations/tiktok/callback',
+        ]);
+
+        $workspace = \App\Models\Workspace::create([
+            'name' => 'TikTok Test Store',
+            'slug' => 'tiktok-test-store',
+            'is_active' => true,
+        ]);
+        $user = User::factory()->create(['workspace_id' => $workspace->id]);
+
+        \Illuminate\Support\Facades\Http::fake([
+            'https://open.tiktokapis.com/v2/oauth/token/' => \Illuminate\Support\Facades\Http::response([
+                'open_id' => 'tt_open_999',
+                'access_token' => 'act.live_tiktok_token',
+                'refresh_token' => 'rft.live_tiktok_refresh',
+                'expires_in' => 86400,
+                'scope' => 'user.info.basic',
+            ], 200),
+        ]);
+
+        $connectResponse = $this->actingAs($user)->get(route('integrations.tiktok.connect'));
+        $connectResponse->assertRedirect();
+        $location = (string) $connectResponse->headers->get('Location');
+        $this->assertStringContainsString('https://www.tiktok.com/v2/auth/authorize/', $location);
+
+        parse_str((string) parse_url($location, PHP_URL_QUERY), $query);
+        $state = $query['state'] ?? '';
+        $this->assertNotEmpty($state);
+
+        $callbackResponse = $this->actingAs($user)->get('/integrations/tiktok/callback?code=auth_code_123&state=' . urlencode($state));
+        $callbackResponse->assertRedirect(route('channels.index'));
+        $callbackResponse->assertSessionHas('success');
+
+        $this->assertDatabaseHas('channel_accounts', [
+            'workspace_id' => $workspace->id,
+            'external_id' => 'tt_open_999',
+            'is_active' => 1,
+        ]);
     }
 }
