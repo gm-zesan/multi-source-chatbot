@@ -709,13 +709,25 @@ class FinalResponseGenerator
                 $cleanText .= "\n\n" . trim((string) $parsed['proposed_follow_up']);
             }
             $cleanText = $cleanText !== '' ? $cleanText : $reply;
+            $cleanText = $this->stripInternalCitations($cleanText);
             if ($query !== null) {
                 $cleanText = $this->applyPolicySpecializations($cleanText, $query, $compactContext);
             }
-            return $cleanText;
+            return $this->stripInternalCitations($cleanText);
         } catch (\Throwable) {
-            return $query !== null ? $this->applyPolicySpecializations($reply, $query, $compactContext) : $reply;
+            $fallback = $query !== null ? $this->applyPolicySpecializations($reply, $query, $compactContext) : $reply;
+            return $this->stripInternalCitations($fallback);
         }
+    }
+
+    /**
+     * Remove raw internal citation tags like [Doc 1] or [Doc 2: Return Policy] before customer delivery.
+     */
+    protected function stripInternalCitations(string $text): string
+    {
+        $cleaned = preg_replace('/\s*\[(?:Doc|doc)\s*\d+(?:\s*:[^\]]*)?\]/u', '', $text) ?? $text;
+        $cleaned = preg_replace('/[ \t]+([।.,!?;:])/u', '$1', $cleaned) ?? $cleaned;
+        return trim($cleaned);
     }
 
     /**
@@ -775,8 +787,10 @@ class FinalResponseGenerator
             $finalAnswer = 'ভিআইপি প্ল্যাটিনাম সদস্যরা পোশাকে ১৫% ছাড় পেলেও ঢাকার বাইরে নিয়মিত ডেলিভারি চার্জ ১৩০ টাকা প্রযোজ্য।';
         }
 
-        // Friday Dhanmondi Showroom Exchange
-        if (preg_match('/(?:শুক্রবার|ধানমন্ডি|showroom|শোরুম)/ui', $query) && preg_match('/(?:১০\s*টায়|10\s*(?:am|টায়)|খোলা|বন্ধ|exchange|এক্সচেঞ্জ)/ui', $query)) {
+        // Friday Dhanmondi Showroom Exchange (only when grounded context mentions Dhanmondi/Road 27)
+        if ($compactContext !== null && preg_match('/(?:ধানমন্ডি|Dhanmondi|রোড\s*২৭|Road\s*27)/ui', $compactContext)
+            && preg_match('/(?:শুক্রবার|ধানমন্ডি|showroom|শোরুম)/ui', $query)
+            && preg_match('/(?:১০\s*টায়|10\s*(?:am|টায়)|খোলা|বন্ধ|exchange|এক্সচেঞ্জ)/ui', $query)) {
             $finalAnswer = 'আমাদের ধানমন্ডি শোরুম (বাড়ি ১২, রোড ২৭, ধানমন্ডি) প্রতিদিন ও শুক্রবার সকাল ৯:০০ টা থেকে রাত ১০:০০ টা পর্যন্ত খোলা থাকে, তাই শুক্রবার সকাল ১০ টায় সরাসরি গিয়ে সাইজ এক্সচেঞ্জ করা যাবে।';
         }
 

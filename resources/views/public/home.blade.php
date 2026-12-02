@@ -121,7 +121,7 @@
                                     <div class="p-2.5 rounded-lg bg-brand-500/10 border border-brand-500/20 space-y-1 transition-all">
                                         <div class="flex items-center justify-between text-3xs text-brand-500 font-semibold">
                                             <span class="flex items-center gap-1"><i class="ri-sparkling-fill text-xs"></i> {{ __('public.home.sales_agent_label') }}</span>
-                                            <span class="font-mono text-3xs" id="simLatency">180ms</span>
+                                            <span class="font-mono text-3xs" id="simLatency">~2–4s</span>
                                         </div>
                                         <p class="text-light-text dark:text-dark-text text-2xs leading-relaxed" id="simAiAnswer">
                                             "{{ __('public.home.sales_sim_a') }}"
@@ -191,14 +191,14 @@
                                         <i class="ri-bar-chart-2-line text-purple-500"></i>
                                         <span>{{ __('public.home.sales_metrics_title') }}</span>
                                     </div>
-                                    <span class="text-3xs font-mono text-purple-500 font-semibold">Sub-Second</span>
+                                    <span class="text-3xs font-mono text-purple-500 font-semibold">Fast AI</span>
                                 </div>
 
                                 <div class="space-y-3">
                                     <div>
                                         <div class="flex justify-between text-3xs font-mono text-light-muted dark:text-dark-muted uppercase">
                                             <span>{{ __('public.home.sales_latency_label') }}</span>
-                                            <span class="text-light-text dark:text-dark-text font-bold">180ms</span>
+                                            <span class="text-light-text dark:text-dark-text font-bold">~2–4s</span>
                                         </div>
                                         <svg class="w-full h-8 mt-1 text-brand-500" viewBox="0 0 100 25" fill="none" stroke="currentColor" stroke-width="2">
                                             <path d="M0,18 L15,14 L30,16 L45,10 L60,12 L75,8 L90,9 L100,6" stroke-linecap="round"/>
@@ -1072,7 +1072,7 @@
             src: "Product_Catalog_Nov2026.xlsx",
             row: @json(__('public.home.sales_row_matched')),
             rowText: @json(__('public.home.sales_row_data')),
-            latency: "180ms",
+            latency: "~2–4s",
             score: @json(__('public.home.sales_confidence')),
             route: @json(__('public.home.sales_in_stock_badge'))
         },
@@ -1083,7 +1083,7 @@
             src: "Product_Catalog_Nov2026.xlsx",
             row: @json(__('public.home.sales_row_matched')),
             rowText: @json(__('public.home.sales_row_data')),
-            latency: "180ms",
+            latency: "~2–4s",
             score: @json(__('public.home.sales_confidence')),
             route: @json(__('public.home.sales_in_stock_badge'))
         },

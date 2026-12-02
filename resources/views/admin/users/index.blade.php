@@ -125,7 +125,7 @@
         </script>
     @endif
     
-    <script src="https://cdn.datatables.net/1.13.7/js/jquery.dataTables.min.js" defer></script>
+    <script src="https://cdn.datatables.net/1.13.7/js/jquery.dataTables.min.js"></script>
 
     <script type="text/javascript">
         var listUrl = SITEURL + '/dashboard/users';
@@ -218,9 +218,7 @@
 
             table = $('#data-table').DataTable({
                 processing: true,
-                responsive: true,
                 serverSide: true,
-                fixedHeader: true,
                 autoWidth: false,
                 order: [[1, 'asc']],
                 pageLength: 20,

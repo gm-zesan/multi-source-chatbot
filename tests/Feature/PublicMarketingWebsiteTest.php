@@ -199,8 +199,8 @@ class PublicMarketingWebsiteTest extends TestCase
 
         $response->assertOk();
         $response->assertSee('<urlset', false);
-        $response->assertSee('https://entrepreneurs.app/platform', false);
-        $response->assertSee('https://entrepreneurs.app/contact', false);
+        $response->assertSee('https://entrepreneursautomation.com/platform', false);
+        $response->assertSee('https://entrepreneursautomation.com/contact', false);
     }
 
     /**

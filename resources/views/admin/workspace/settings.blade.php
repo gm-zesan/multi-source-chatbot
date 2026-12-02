@@ -31,9 +31,15 @@
             <a href="{{ route('channels.index') }}" class="app-btn app-btn-secondary">
                 <i class="ri-share-line text-xs"></i> Channels
             </a>
-            <a href="{{ route('simulator.index') }}" class="app-btn app-btn-primary">
-                <i class="ri-robot-2-line text-xs"></i> Test in Simulator
-            </a>
+            @if(Auth::user()?->isSuperAdmin())
+                <a href="{{ route('simulator.index') }}" class="app-btn app-btn-primary">
+                    <i class="ri-robot-2-line text-xs"></i> Test in Simulator
+                </a>
+            @else
+                <a href="{{ route('widget.manage') }}" class="app-btn app-btn-primary">
+                    <i class="ri-robot-2-line text-xs"></i> Test Web Widget
+                </a>
+            @endif
         </div>
     </div>
 

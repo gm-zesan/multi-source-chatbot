@@ -281,7 +281,7 @@ class SemanticAnswerabilityGate
         // - Corroborated evidence (>= 0.38) is accepted with aligned evidence and separation from competitors.
         // - Marginal scores (0.38 - 0.44) require validated margin separation (>= 0.05) from competitors and alignment.
         $isModerateSeparated = ($topScore >= 0.45 && $hasAlignedEvidence && (!$hasCompetitor || $competitorMargin >= 0.03 || $this->isBroadCatalogInquiry($cleanQuery)));
-        $isMarginalSeparated = ($topScore >= 0.38 && $competitorMargin >= 0.05 && $hasAlignedEvidence);
+        $isMarginalSeparated = ($topScore >= 0.38 && (!$hasCompetitor || $competitorMargin >= 0.05) && $hasAlignedEvidence);
         $isCorroboratedSufficient = ($isCorroborating && $topScore >= 0.38 && $hasAlignedEvidence && (!$hasCompetitor || $competitorMargin >= 0.03 || $this->isBroadCatalogInquiry($cleanQuery)));
         $isCatalogSufficient = ($this->isBroadCatalogInquiry($cleanQuery) && $topScore >= 0.28 && $hasAlignedEvidence);
 

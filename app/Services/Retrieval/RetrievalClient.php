@@ -52,6 +52,10 @@ class RetrievalClient
         'urgent' => ['জরুরি', 'দ্রুত', 'express'],
         'emergency' => ['জরুরি', 'urgent', 'express'],
         'express' => ['জরুরি', 'দ্রুত', 'urgent', 'fast'],
+        'hours' => ['খোলা', 'বন্ধ', 'সময়', 'khola', 'bondho', 'shop', 'kokhon', 'open', 'close'],
+        'operating' => ['খোলা', 'বন্ধ', 'সময়', 'khola', 'bondho', 'shop', 'kokhon', 'open', 'close'],
+        'contact' => ['যোগাযোগ', 'নম্বর', 'ইমেইল', 'jogajog', 'email', 'phone', 'support'],
+        'support' => ['সাপোর্ট', 'যোগাযোগ', 'সহায়তা', 'jogajog', 'contact', 'help'],
         'দাম' => ['মূল্য', 'price', 'rate', 'টাকা'],
         'মূল্য' => ['দাম', 'price', 'rate', 'টাকা'],
         'price' => ['দাম', 'মূল্য', 'টাকা'],
@@ -714,7 +718,12 @@ class RetrievalClient
                 // Retain tokens with character length >= 2 and exclude stop words
                 if (mb_strlen($token, 'UTF-8') >= 2 && !isset($stopWordsFlip[$token])) {
                     $terms[$token] = true;
-                    if (count($terms) >= 50) {
+                    if (isset(self::GENERIC_SYNONYMS[$token])) {
+                        foreach (self::GENERIC_SYNONYMS[$token] as $syn) {
+                            $terms[mb_strtolower($syn, 'UTF-8')] = true;
+                        }
+                    }
+                    if (count($terms) >= 65) {
                         break;
                     }
                 }

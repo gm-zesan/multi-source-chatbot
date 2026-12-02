@@ -1,7 +1,7 @@
 @extends('layouts.public')
 
 @section('title', 'Simple, Transparent Pricing — Entrepreneurs Automation')
-@section('meta_description', 'Pay only ৳0.40 BDT per AI message. Get started with ৳50.00 free starter balance (125 complimentary messages). Omnichannel AI for Facebook, WhatsApp, TikTok, and Web.')
+@section('meta_description', 'Pay only ৳0.40 BDT per AI reply. Get started with ৳50.00 free starter balance (125 complimentary replies) for Facebook Messenger, Web Chat, and REST API.')
 
 @section('content')
     @php

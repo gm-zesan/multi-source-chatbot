@@ -11,13 +11,24 @@ use Illuminate\Support\Facades\Http;
 
 class FacebookDriver implements ChannelDriver
 {
-    public function verifyWebhook(Request $request): Response {
+    public function verifyWebhook(Request $request): Response
+    {
+        $verifyToken = (string) config('services.facebook.verify_token', '');
+        $all = $request->all();
+
+        $mode = $request->input('hub.mode') ?? $request->input('hub_mode') ?? $request->query('hub.mode') ?? $request->query('hub_mode') ?? ($all['hub.mode'] ?? $all['hub_mode'] ?? null);
+        $token = $request->input('hub.verify_token') ?? $request->input('hub_verify_token') ?? $request->query('hub.verify_token') ?? $request->query('hub_verify_token') ?? ($all['hub.verify_token'] ?? $all['hub_verify_token'] ?? null);
+        $challenge = $request->input('hub.challenge') ?? $request->input('hub_challenge') ?? $request->query('hub.challenge') ?? $request->query('hub_challenge') ?? ($all['hub.challenge'] ?? $all['hub_challenge'] ?? null);
+
         if (
-            $request->input('hub.mode') === 'subscribe' &&
-            $request->input('hub.verify_token') === config('services.facebook.verify_token')
+            $mode === 'subscribe' &&
+            $verifyToken !== '' &&
+            is_string($token) &&
+            hash_equals($verifyToken, $token)
         ) {
-            return response($request->input('hub.challenge'), 200);
+            return response((string) $challenge, 200);
         }
+
         return response('Forbidden', 403);
     }
 

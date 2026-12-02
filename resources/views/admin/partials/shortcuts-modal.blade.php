@@ -82,6 +82,7 @@
                                 <kbd class="px-1 text-2xs font-mono rounded bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border">C</kbd>
                             </div>
                         </div>
+                        @if(Auth::user()?->isSuperAdmin())
                         <div class="p-2 rounded border border-light-border dark:border-dark-border bg-light-canvas/50 dark:bg-dark-canvas/50 flex items-center justify-between">
                             <span class="text-light-text dark:text-dark-text">Simulator</span>
                             <div class="flex items-center gap-0.5">
@@ -90,6 +91,7 @@
                                 <kbd class="px-1 text-2xs font-mono rounded bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border">S</kbd>
                             </div>
                         </div>
+                        @endif
                         <div class="p-2 rounded border border-light-border dark:border-dark-border bg-light-canvas/50 dark:bg-dark-canvas/50 flex items-center justify-between">
                             <span class="text-light-text dark:text-dark-text">Knowledge Base</span>
                             <div class="flex items-center gap-0.5">
@@ -192,7 +194,9 @@
                     'd': '{{ route('dashboard') }}',
                     'a': '{{ route('analytics.index') }}',
                     'c': '{{ route('conversations.index') }}',
+                    @if(Auth::user()?->isSuperAdmin())
                     's': '{{ route('simulator.index') }}',
+                    @endif
                     'w': '{{ route('widget.manage') }}',
                     'k': '{{ route('knowledge-base.index') }}',
                     'u': '{{ route('users.index') }}',

@@ -66,6 +66,73 @@ class WidgetChatController extends Controller
     }
 
     /**
+     * Render live storefront widget preview bound to the requested or authenticated store.
+     */
+    public function demo(Request $request): \Illuminate\Http\Response
+    {
+        $channelAccount = null;
+
+        if ($request->filled('account_id')) {
+            $accParam = trim((string) $request->input('account_id'));
+            $channelAccount = ChannelAccount::with('workspace')
+                ->where(function ($q) use ($accParam) {
+                    if (ctype_digit($accParam)) {
+                        $q->where('id', (int) $accParam);
+                    }
+                    $q->orWhere('external_id', $accParam);
+                })
+                ->first();
+        }
+
+        if (! $channelAccount && $request->filled('workspace_id')) {
+            $channelAccount = ChannelAccount::with('workspace')
+                ->where('workspace_id', (int) $request->input('workspace_id'))
+                ->whereHas('channel', fn($q) => $q->whereIn('slug', ['website', 'web']))
+                ->first();
+        }
+
+        if (! $channelAccount && \Illuminate\Support\Facades\Auth::check()) {
+            $wsId = (int) (\Illuminate\Support\Facades\Auth::user()?->workspace_id ?: 0);
+            if ($wsId > 0) {
+                $channelAccount = ChannelAccount::with('workspace')
+                    ->where('workspace_id', $wsId)
+                    ->whereHas('channel', fn($q) => $q->whereIn('slug', ['website', 'web']))
+                    ->first();
+            }
+        }
+
+        if (! $channelAccount) {
+            $channelAccount = ChannelAccount::with('workspace')
+                ->whereHas('channel', fn($q) => $q->whereIn('slug', ['website', 'web']))
+                ->first();
+        }
+
+        $storeName = $channelAccount?->workspace?->name
+            ?: ($channelAccount?->display_name ?: 'Storefront Demo');
+        $accountId = (int) ($channelAccount?->id ?? 1);
+
+        $html = file_get_contents(public_path('widget/demo.html')) ?: '';
+        $safeStore = htmlspecialchars($storeName, ENT_QUOTES, 'UTF-8');
+        $html = str_replace(
+            [
+                'Storefront Demo | Live AI Chatbot Simulator',
+                '<span>Storefront Demo</span>',
+                'data-account-id="1"',
+                'data-title="Customer Support"',
+            ],
+            [
+                "{$safeStore} | Live AI Chatbot Simulator",
+                "<span>{$safeStore}</span>",
+                "data-account-id=\"{$accountId}\"",
+                "data-title=\"{$safeStore}\"",
+            ],
+            $html
+        );
+
+        return response($html, 200, ['Content-Type' => 'text/html; charset=utf-8']);
+    }
+
+    /**
      * Process synchronous chat interaction from the Web Chat Widget.
      */
     public function chat(Request $request): JsonResponse
@@ -85,7 +152,13 @@ class WidgetChatController extends Controller
         // 1. Resolve Channel Account
         $channelAccount = null;
         if (!empty($validated['channel_account_id'])) {
-            $channelAccount = ChannelAccount::find($validated['channel_account_id']);
+            $accParam = trim((string) $validated['channel_account_id']);
+            $channelAccount = ChannelAccount::where(function ($q) use ($accParam) {
+                if (ctype_digit($accParam)) {
+                    $q->where('id', (int) $accParam);
+                }
+                $q->orWhere('external_id', $accParam);
+            })->first();
         }
 
         if (!$channelAccount && !empty($validated['workspace_id'])) {
@@ -94,9 +167,17 @@ class WidgetChatController extends Controller
                 ->first();
         }
 
-        // In test or local debug environments without explicit IDs, fallback to any available website channel account
-        if (!$channelAccount && (app()->environment('local', 'testing') || config('app.debug'))) {
-            $channelAccount = ChannelAccount::whereHas('channel', fn($q) => $q->whereIn('slug', ['website', 'web']))->first();
+        // Only fallback when caller omitted both explicit identifiers
+        if (!$channelAccount && empty($validated['channel_account_id']) && empty($validated['workspace_id']) && (app()->environment('local', 'testing') || config('app.debug'))) {
+            $authWs = (int) (\Illuminate\Support\Facades\Auth::user()?->workspace_id ?: 0);
+            if ($authWs > 0) {
+                $channelAccount = ChannelAccount::where('workspace_id', $authWs)
+                    ->whereHas('channel', fn($q) => $q->whereIn('slug', ['website', 'web']))
+                    ->first();
+            }
+            if (!$channelAccount) {
+                $channelAccount = ChannelAccount::whereHas('channel', fn($q) => $q->whereIn('slug', ['website', 'web']))->first();
+            }
         }
 
         // If still no channel account and workspace_id was provided, create it on-demand for that workspace
@@ -173,6 +254,8 @@ class WidgetChatController extends Controller
         $this->quotaService->recordConversationUsage($workspaceId);
 
         $reply = $outboundMessage?->body ?? 'ধন্যবাদ! আপনার বার্তাটি আমরা পেয়েছি। আমাদের প্রতিনিধি শীঘ্রই আপনার সাথে যোগাযোগ করবেন।';
+        $reply = preg_replace('/\s*\[(?:Doc|doc)\s*\d+(?:\s*:[^\]]*)?\]/u', '', $reply) ?? $reply;
+        $reply = trim(preg_replace('/[ \t]+([।.,!?;:])/u', '$1', $reply) ?? $reply);
 
         return response()->json([
             'success'         => true,

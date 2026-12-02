@@ -350,6 +350,9 @@ class CustomerSupportService
         string $replyText,
         array $deliveryResponse = [],
     ): Message {
+        $replyText = preg_replace('/\s*\[(?:Doc|doc)\s*\d+(?:\s*:[^\]]*)?\]/u', '', $replyText) ?? $replyText;
+        $replyText = trim(preg_replace('/[ \t]+([।.,!?;:])/u', '$1', $replyText) ?? $replyText);
+
         return $this->conversationService->saveOutgoing(
             conversation: $conversation,
             message: $replyText,
@@ -815,6 +818,113 @@ class CustomerSupportService
                     'total_ms' => $totalE2eMs,
                 ],
             ];
+        }
+
+        // ── 0.7 Preflight Fast-Path: Customer Order Auto-Booking & Stock Guard ──────────
+        if ($isCustomer && $conversation !== null) {
+            $convTags = is_array($conversation->ai_tags)
+                ? $conversation->ai_tags
+                : (json_decode((string) ($conversation->ai_tags ?? '[]'), true) ?: []);
+            $hasPendingOrderPhone = in_array('needs_phone', $convTags, true);
+            $hasPhoneNumber = (bool) preg_match('/(?:\+?88\s*0?|0)\s*1[3-9](?:[\s\-]*\d){8}/u', strtr($query, ['০'=>'0','১'=>'1','২'=>'2','৩'=>'3','৪'=>'4','৫'=>'5','৬'=>'6','৭'=>'7','৮'=>'8','৯'=>'9']));
+
+            $hasOrderIntent = (bool) preg_match('/(?:নিতে\s*চাই|কিনতে\s*চাই|অর্ডার\s*করব|অর্ডার\s*করতে\s*চাই|অর্ডার\s*দিতে\s*চাই|অর্ডার\s*নিব|অর্ডার\s*কনফার্ম|বুকিং\s*দিন|পাঠিয়ে\s*দিন|পাঠান|order\s*korte\s*chai|order\s*korbo|book\s*now|buy\s*now)/iu', $query);
+            $isNotStatusInquiry = ! preg_match('/(?:status|স্ট্যাটাস|অবস্থা|কবে\s*পাব|ট্র্যাকিং|tracking|কোথায়|পৌঁছাবে|ডেলিভারি\s*হয়েছে|ডেলিভারি\s*কবে|হস্তান্তর)/iu', $query);
+
+            if (($hasOrderIntent && $isNotStatusInquiry) || ($hasPendingOrderPhone && $hasPhoneNumber)) {
+                try {
+                    $orderCapture = app(\App\Services\Commerce\OrderCaptureService::class);
+                    $capturedOrder = $orderCapture->extractAndCapture(
+                        conversation: $conversation,
+                        userMessage: $query,
+                    );
+
+                    if ($capturedOrder !== null) {
+                        $confirmationReply = $orderCapture->formatOrderConfirmationReply($capturedOrder);
+                        $totalE2eMs = round((microtime(true) - $t_start) * 1000, 2);
+
+                        return [
+                            'reply'                  => $confirmationReply,
+                            'route'                  => 'order_capture',
+                            'confidence'             => 1.0,
+                            'suggestions'            => [],
+                            'sources'                => [],
+                            'is_handoff'             => false,
+                            'memory_context'         => null,
+                            'business_context'       => null,
+                            'retrieval_hits'         => new \Illuminate\Database\Eloquent\Collection(),
+                            'top_hit'                => null,
+                            'answered'               => true,
+                            'answerability_decision' => null,
+                            'follow_up_decision'     => null,
+                            'raw_llm_response'       => [
+                                'provider'                 => config('ai.default', 'deepseek'),
+                                'model'                    => config('ai.default_model', 'deepseek-chat'),
+                                'raw_reply_text'           => $confirmationReply,
+                                'prompt_tokens'            => 0,
+                                'completion_tokens'        => 0,
+                                'total_tokens'             => 0,
+                                'router_tokens'            => [],
+                                'agent_tokens'             => [],
+                                'grounded_documents_count' => 0,
+                                'grounded_faq_questions'   => [],
+                            ],
+                            'routing_telemetry'      => [
+                                'route'         => 'order_capture',
+                                'confidence'    => 1.0,
+                                'intent'        => 'order_auto_capture',
+                                'total_e2e_ms'  => $totalE2eMs,
+                            ],
+                            'lexicon_telemetry'      => [],
+                            'latency_breakdown'      => ['router_ms' => 0.0, 'total_e2e_ms' => $totalE2eMs, 'total_ms' => $totalE2eMs],
+                        ];
+                    }
+
+                    if ($orderCapture->getLastRejectionReason() === 'out_of_stock' && $orderCapture->getLastRejectedProduct() !== null) {
+                        $stockOutProduct = $orderCapture->getLastRejectedProduct();
+                        $stockOutReply = "দুঃখিত, আমাদের '{$stockOutProduct->name}' পণ্যটি এই মুহূর্তে স্টক আউট রয়েছে (স্টক: ০), তাই এখনই অর্ডার কনফার্ম করা যাচ্ছে না। স্টকে এলে বা অন্য কোনো পণ্য দেখতে চাইলে আমাদের জানান।";
+                        $totalE2eMs = round((microtime(true) - $t_start) * 1000, 2);
+
+                        return [
+                            'reply'                  => $stockOutReply,
+                            'route'                  => 'out_of_stock',
+                            'confidence'             => 1.0,
+                            'suggestions'            => [],
+                            'sources'                => [],
+                            'is_handoff'             => false,
+                            'memory_context'         => null,
+                            'business_context'       => null,
+                            'retrieval_hits'         => new \Illuminate\Database\Eloquent\Collection(),
+                            'top_hit'                => null,
+                            'answered'               => true,
+                            'answerability_decision' => null,
+                            'follow_up_decision'     => null,
+                            'raw_llm_response'       => [
+                                'provider'                 => config('ai.default', 'deepseek'),
+                                'model'                    => config('ai.default_model', 'deepseek-chat'),
+                                'raw_reply_text'           => $stockOutReply,
+                                'prompt_tokens'            => 0,
+                                'completion_tokens'        => 0,
+                                'total_tokens'             => 0,
+                                'router_tokens'            => [],
+                                'agent_tokens'             => [],
+                                'grounded_documents_count' => 0,
+                                'grounded_faq_questions'   => [],
+                            ],
+                            'routing_telemetry'      => [
+                                'route'         => 'out_of_stock',
+                                'confidence'    => 1.0,
+                                'intent'        => 'order_stock_guard',
+                                'total_e2e_ms'  => $totalE2eMs,
+                            ],
+                            'lexicon_telemetry'      => [],
+                            'latency_breakdown'      => ['router_ms' => 0.0, 'total_e2e_ms' => $totalE2eMs, 'total_ms' => $totalE2eMs],
+                        ];
+                    }
+                } catch (\Throwable $eOrderFastPath) {
+                    Log::warning('[CustomerSupportService] Order capture fastpath bypassed safely: ' . $eOrderFastPath->getMessage());
+                }
+            }
         }
 
         // ── 1. Hybrid / Unified Router (Evaluates with full dialogue context) ──────────────────

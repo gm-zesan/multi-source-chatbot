@@ -527,10 +527,12 @@
                             </a>
                         </div>
                         <div class="flex items-center gap-2">
-                            <a href="{{ route('simulator.index') }}"
-                                class="app-btn app-btn-primary !h-7 !text-2xs flex items-center gap-1" id="modalAskSimulatorBtn">
-                                <i class="ri-chat-smile-2-line"></i> Ask in Simulator
-                            </a>
+                            @if(Auth::user()?->isSuperAdmin())
+                                <a href="{{ route('simulator.index') }}"
+                                    class="app-btn app-btn-primary !h-7 !text-2xs flex items-center gap-1" id="modalAskSimulatorBtn">
+                                    <i class="ri-chat-smile-2-line"></i> Ask in Simulator
+                                </a>
+                            @endif
                             <button type="button" class="app-btn app-btn-secondary !h-7 !text-2xs" data-bs-dismiss="modal">Close</button>
                         </div>
                     </div>
@@ -653,6 +655,7 @@
 
         <script type="text/javascript">
             let currentTab = '{{ $activeTab }}';
+            const canAccessSimulator = {{ Auth::user()?->isSuperAdmin() ? 'true' : 'false' }};
             let faqDataTable = null;
             let docDataTable = null;
             let productDataTable = null;
@@ -1106,8 +1109,8 @@
                                 // 1. Details & Interactive Preview Modal Button
                                 btns += `<button type="button" class="app-action-btn bg-brand-500/15 text-brand-500 hover:bg-brand-500 hover:text-white btn-view-doc" data-id="${id}" title="View Document & Data"><i class="ri-eye-line"></i></button>`;
 
-                                // 2. Ask in Simulator shortcut (when active)
-                                if (data.is_active) {
+                                // 2. Ask in Simulator shortcut (when active, superadmin only)
+                                if (canAccessSimulator && data.is_active) {
                                     var targetId = data.source_id || data.id;
                                     btns += `<a href="${SITEURL}/dashboard/simulator?file_id=${encodeURIComponent(targetId)}" class="app-action-btn bg-emerald-500/15 text-emerald-500 hover:bg-emerald-500 hover:text-white" title="Ask Questions in Simulator"><i class="ri-chat-smile-2-line"></i></a>`;
                                 }

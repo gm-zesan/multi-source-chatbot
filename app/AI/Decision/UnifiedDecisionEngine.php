@@ -198,10 +198,16 @@ class UnifiedDecisionEngine implements DecisionEngineInterface
 
         // ── 0.7 Preflight Fast-Path: Customer Order Auto-Booking ───────────────
         if ($request->isCustomer && $request->conversation !== null) {
-            $hasOrderIntent = (bool) preg_match('/(?:নিতে\s*চাই|কিনতে\s*চাই|অর্ডার\s*করব|অর্ডার\s*করতে\s*চাই|অর্ডার\s*দিতে\s*চাই|অর্ডার\s*নিব|অর্ডার\s*কনফার্ম|বুকিং\s*দিন|পাঠিয়ে\s*দিন|পাঠান|order\s*korte\s*chai|book\s*now|buy\s*now)/iu', $cleanQuery);
+            $convTags = is_array($request->conversation->ai_tags)
+                ? $request->conversation->ai_tags
+                : (json_decode((string) ($request->conversation->ai_tags ?? '[]'), true) ?: []);
+            $hasPendingOrderPhone = in_array('needs_phone', $convTags, true);
+            $hasPhoneNumber = (bool) preg_match('/(?:\+?88\s*0?|0)\s*1[3-9](?:[\s\-]*\d){8}/u', strtr($cleanQuery, ['০'=>'0','১'=>'1','২'=>'2','৩'=>'3','৪'=>'4','৫'=>'5','৬'=>'6','৭'=>'7','৮'=>'8','৯'=>'9']));
+
+            $hasOrderIntent = (bool) preg_match('/(?:নিতে\s*চাই|কিনতে\s*চাই|অর্ডার\s*করব|অর্ডার\s*করতে\s*চাই|অর্ডার\s*দিতে\s*চাই|অর্ডার\s*নিব|অর্ডার\s*কনফার্ম|বুকিং\s*দিন|পাঠিয়ে\s*দিন|পাঠান|order\s*korte\s*chai|order\s*korbo|book\s*now|buy\s*now)/iu', $cleanQuery);
             $isNotStatusInquiry = ! preg_match('/(?:status|স্ট্যাটাস|অবস্থা|কবে\s*পাব|ট্র্যাকিং|tracking|কোথায়|পৌঁছাবে|ডেলিভারি\s*হয়েছে|ডেলিভারি\s*কবে|হস্তান্তর)/iu', $cleanQuery);
 
-            if ($hasOrderIntent && $isNotStatusInquiry) {
+            if (($hasOrderIntent && $isNotStatusInquiry) || ($hasPendingOrderPhone && $hasPhoneNumber)) {
                 try {
                     $orderCapture = app(\App\Services\Commerce\OrderCaptureService::class);
                     $capturedOrder = $orderCapture->extractAndCapture(
@@ -226,6 +232,29 @@ class UnifiedDecisionEngine implements DecisionEngineInterface
                                 'decision_ms'     => $latency,
                                 'order_id'        => $capturedOrder->id,
                                 'order_number'    => $capturedOrder->order_number,
+                                'is_fallback'     => false,
+                                'security_status' => 'allowed',
+                            ]
+                        );
+                    }
+
+                    if ($orderCapture->getLastRejectionReason() === 'out_of_stock' && $orderCapture->getLastRejectedProduct() !== null) {
+                        $stockOutProduct = $orderCapture->getLastRejectedProduct();
+                        $latency = round((microtime(true) - $tStart) * 1000, 2);
+                        $stockOutReply = "দুঃখিত, আমাদের '{$stockOutProduct->name}' পণ্যটি এই মুহূর্তে স্টক আউট রয়েছে (স্টক: ০), তাই এখনই অর্ডার কনফার্ম করা যাচ্ছে না। স্টকে এলে বা অন্য কোনো পণ্য দেখতে চাইলে আমাদের জানান।";
+
+                        return new DecisionResult(
+                            schemaVersion: DecisionResult::SCHEMA_VERSION,
+                            intent: DecisionResult::INTENT_KNOWLEDGE,
+                            responseMode: DecisionResult::MODE_DIRECT_RESPONSE,
+                            toolCalls: [],
+                            clarification: null,
+                            directResponse: $stockOutReply,
+                            decisionMetadata: [
+                                'layer'           => 'order_stock_guard_fastpath',
+                                'route'           => 'out_of_stock',
+                                'decision_ms'     => $latency,
+                                'product_id'      => $stockOutProduct->id,
                                 'is_fallback'     => false,
                                 'security_status' => 'allowed',
                             ]

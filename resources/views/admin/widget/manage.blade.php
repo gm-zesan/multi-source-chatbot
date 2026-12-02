@@ -24,7 +24,7 @@
                 </p>
             </div>
             <div class="flex items-center gap-2">
-                <a href="{{ route('widget.demo') }}" target="_blank" class="app-btn app-btn-secondary">
+                <a href="{{ route('widget.demo', ['account_id' => $channelAccount?->id]) }}" target="_blank" class="app-btn app-btn-secondary">
                     <i class="ri-external-link-line text-xs"></i> Fullscreen
                 </a>
                 <button type="button" class="app-btn app-btn-primary" onclick="reloadPreview()">
@@ -197,7 +197,7 @@
                             onclick="reloadPreview()" title="Reload Frame">
                             <i class="ri-refresh-line"></i>
                         </button>
-                        <a href="{{ route('widget.demo') }}" target="_blank"
+                        <a href="{{ route('widget.demo', ['account_id' => $channelAccount?->id]) }}" target="_blank"
                             class="app-btn app-btn-secondary !h-7 !px-2 text-2xs" title="Open in new window">
                             <i class="ri-external-link-line"></i>
                         </a>
@@ -209,7 +209,7 @@
                     id="viewportContainer">
                     <div id="frameWrapper"
                         class="w-full h-full rounded border border-light-border dark:border-dark-border overflow-hidden bg-light-surface dark:bg-dark-surface shadow-xs transition-all duration-200">
-                        <iframe id="widgetPreviewFrame" src="{{ route('widget.demo') }}"
+                        <iframe id="widgetPreviewFrame" src="{{ route('widget.demo', ['account_id' => $channelAccount?->id]) }}"
                             class="w-full h-full border-0 transition-all duration-200"></iframe>
                     </div>
                 </div>

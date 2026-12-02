@@ -106,11 +106,19 @@ class DashboardController extends Controller
             ],
             [
                 'id'          => 'simulator',
-                'title'       => 'Test in AI Chat Simulator',
-                'description' => 'Simulate customer conversations and verify AI responses in real-time.',
+                'title'       => $user && $user->hasRole(\App\Enums\RoleEnum::SUPERADMIN->value)
+                    ? 'Test in AI Chat Simulator'
+                    : 'Test Live AI Assistant',
+                'description' => $user && $user->hasRole(\App\Enums\RoleEnum::SUPERADMIN->value)
+                    ? 'Simulate customer conversations and verify AI responses in real-time.'
+                    : 'Preview and test your storefront AI assistant in real-time.',
                 'completed'   => $hasSimulator,
-                'action_url'  => route('simulator.index'),
-                'action_text' => 'Open Simulator',
+                'action_url'  => $user && $user->hasRole(\App\Enums\RoleEnum::SUPERADMIN->value)
+                    ? route('simulator.index')
+                    : route('widget.manage'),
+                'action_text' => $user && $user->hasRole(\App\Enums\RoleEnum::SUPERADMIN->value)
+                    ? 'Open Simulator'
+                    : 'Open Widget Studio',
                 'icon'        => 'ri-robot-2-line',
             ],
             [

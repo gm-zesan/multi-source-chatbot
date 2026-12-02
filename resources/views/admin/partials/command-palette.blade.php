@@ -43,13 +43,15 @@
                         </span>
                         <kbd class="text-2xs text-light-muted dark:text-dark-muted font-mono">G C</kbd>
                     </a>
-                    <a href="{{ route('simulator.index') }}" class="palette-item flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-medium text-light-text dark:text-dark-text hover:bg-light-elevated dark:hover:bg-dark-elevated transition-colors" data-keywords="simulator chat bot test playground pipeline">
-                        <span class="flex items-center gap-2.5">
-                            <i class="ri-robot-2-line text-purple-500 text-sm"></i>
-                            <span>Chat Simulator & Diagnostics</span>
-                        </span>
-                        <kbd class="text-2xs text-light-muted dark:text-dark-muted font-mono">G S</kbd>
-                    </a>
+                    @if(Auth::user()?->isSuperAdmin())
+                        <a href="{{ route('simulator.index') }}" class="palette-item flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-medium text-light-text dark:text-dark-text hover:bg-light-elevated dark:hover:bg-dark-elevated transition-colors" data-keywords="simulator chat bot test playground pipeline">
+                            <span class="flex items-center gap-2.5">
+                                <i class="ri-robot-2-line text-purple-500 text-sm"></i>
+                                <span>Chat Simulator & Diagnostics</span>
+                            </span>
+                            <kbd class="text-2xs text-light-muted dark:text-dark-muted font-mono">G S</kbd>
+                        </a>
+                    @endif
                     <a href="{{ route('widget.manage') }}" class="palette-item flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-medium text-light-text dark:text-dark-text hover:bg-light-elevated dark:hover:bg-dark-elevated transition-colors" data-keywords="widget embed web chat script code storefront">
                         <span class="flex items-center gap-2.5">
                             <i class="ri-code-s-slash-line text-amber-500 text-sm"></i>

@@ -13,6 +13,20 @@ use Illuminate\Support\Str;
 
 class OrderCaptureService
 {
+    private ?string $lastRejectionReason = null;
+
+    private ?\App\Models\AnalyticsProduct $lastRejectedProduct = null;
+
+    public function getLastRejectionReason(): ?string
+    {
+        return $this->lastRejectionReason;
+    }
+
+    public function getLastRejectedProduct(): ?\App\Models\AnalyticsProduct
+    {
+        return $this->lastRejectedProduct;
+    }
+
     /**
      * Inspect conversation turn and extract structured order/lead if contact info is present.
      */
@@ -21,7 +35,10 @@ class OrderCaptureService
         string $userMessage,
         ?string $aiResponse = null
     ): ?WorkspaceOrder {
-        $conversation->loadMissing('channelAccount.workspace');
+        $this->lastRejectionReason = null;
+        $this->lastRejectedProduct = null;
+
+        $conversation->loadMissing(['channelAccount.workspace', 'messages']);
         $workspace = $conversation->channelAccount?->workspace;
 
         if (! $workspace || ! $workspace->isOrderAutoCaptureEnabled()) {
@@ -41,20 +58,9 @@ class OrderCaptureService
             $extracted['amount'] = $extracted['amount'] ?: $extractedAi['amount'];
         }
 
-        if (empty($extracted['phone'])) {
-            $hasPurchaseIntent = (bool) preg_match('/(?:নিতে\s*চাই|কিনতে\s*চাই|অর্ডার\s*করব|অর্ডার\s*করতে\s*চাই|অর্ডার\s*দিতে\s*চাই|অর্ডার|order|buy|purchase)/iu', $userMessage);
-            if ($hasPurchaseIntent || ! empty($extracted['product']) || ! empty($extracted['address'])) {
-                $tags = is_array($conversation->ai_tags) ? $conversation->ai_tags : (json_decode($conversation->ai_tags ?? '[]', true) ?: []);
-                $tags = array_values(array_unique(array_merge($tags, ['lead', 'hot_lead', 'needs_phone'])));
-                $conversation->update([
-                    'ai_tags'  => $tags,
-                    'priority' => 'high',
-                ]);
-            }
-            return null;
-        }
-
-        // Catalog matching: Validate product against workspace catalog if available
+        // Catalog matching & stock validation (runs even before phone is provided so 0-stock items are caught early)
+        $catalogProducts = collect();
+        $matchedCatalogProduct = null;
         try {
             $catalogProducts = \App\Models\AnalyticsProduct::where('workspace_id', $workspace->id)
                 ->where('is_active', true)
@@ -62,13 +68,12 @@ class OrderCaptureService
 
             if ($catalogProducts->isNotEmpty()) {
                 $searchHaystack = mb_strtolower($userMessage . ' ' . ($extracted['product'] ?? ''));
-                $matchedCatalogProduct = null;
 
                 foreach ($catalogProducts as $catItem) {
                     $catName = mb_strtolower(trim($catItem->name));
                     $catNameBase = trim(preg_replace('/\s*\([^)]*\)/u', '', $catName));
                     $catSku = mb_strtolower(trim((string) $catItem->sku));
-                    $extractedClean = trim(preg_replace('/^(?:[0-9০-৯]+|\b(?:one|two|a|an)\b)\s*(?:টা|টি|পিস|pcs|pieces?)\s*/iu', '', mb_strtolower((string) ($extracted['product'] ?? ''))));
+                    $extractedClean = trim(preg_replace('/^(?:[0-9০-৯]+|\b(?:one|two|a|an)\b)\s*(?:টা|টি|পিস|ta|ti|pcs|pieces?)\s*/iu', '', mb_strtolower((string) ($extracted['product'] ?? ''))));
 
                     if (! empty($catSku) && str_contains($searchHaystack, $catSku)) {
                         $matchedCatalogProduct = $catItem;
@@ -82,21 +87,59 @@ class OrderCaptureService
                         $matchedCatalogProduct = $catItem;
                         break;
                     }
+                    if ($extractedClean !== '' && preg_match('/\b' . preg_quote($extractedClean, '/') . '\b/iu', $catName)) {
+                        $matchedCatalogProduct = $catItem;
+                        break;
+                    }
                 }
 
                 if ($matchedCatalogProduct !== null) {
+                    if ((int) ($matchedCatalogProduct->stock_quantity ?? 0) <= 0) {
+                        $this->lastRejectionReason = 'out_of_stock';
+                        $this->lastRejectedProduct = $matchedCatalogProduct;
+
+                        $tags = is_array($conversation->ai_tags) ? $conversation->ai_tags : (json_decode($conversation->ai_tags ?? '[]', true) ?: []);
+                        $tags = array_values(array_diff($tags, ['needs_phone']));
+                        $tags = array_values(array_unique(array_merge($tags, ['lead', 'hot_lead', 'out_of_stock_inquiry'])));
+                        $conversation->update([
+                            'ai_tags'  => $tags,
+                            'priority' => 'high',
+                        ]);
+
+                        return null;
+                    }
+
+                    $qty = 1;
+                    if (! empty($extracted['product']) && preg_match('/\b([0-9]+)\s*(?:টি|টা|পিস|ta|ti|pcs|pieces?)\b/iu', strtr($extracted['product'], ['০'=>'0','১'=>'1','২'=>'2','৩'=>'3','৪'=>'4','৫'=>'5','৬'=>'6','৭'=>'7','৮'=>'8','৯'=>'9']), $mQty)) {
+                        $qty = max(1, (int) $mQty[1]);
+                    }
+                    $qtyPrefix = $qty > 1 ? "{$qty}x " : '';
+
                     $sizeSuffix = '';
                     if (! empty($extracted['product']) && preg_match('/(?:সাইজ|size)\s*[:=\-]?\s*([a-zA-Z0-9]+)/iu', $extracted['product'], $mSize)) {
                         $sizeSuffix = ', সাইজ ' . strtoupper($mSize[1]);
                     }
-                    $extracted['product'] = $matchedCatalogProduct->name . $sizeSuffix;
+                    $extracted['product'] = $qtyPrefix . $matchedCatalogProduct->name . $sizeSuffix;
                     if (empty($extracted['amount']) || (float) $extracted['amount'] <= 0) {
-                        $extracted['amount'] = (float) $matchedCatalogProduct->unit_price;
+                        $extracted['amount'] = (float) $matchedCatalogProduct->unit_price * $qty;
                     }
                 }
             }
         } catch (\Throwable $eCatalog) {
             Log::warning('[OrderCaptureService] Catalog matching bypassed: ' . $eCatalog->getMessage());
+        }
+
+        if (empty($extracted['phone'])) {
+            $hasPurchaseIntent = (bool) preg_match('/(?:নিতে\s*চাই|কিনতে\s*চাই|অর্ডার\s*করব|অর্ডার\s*করতে\s*চাই|অর্ডার\s*দিতে\s*চাই|অর্ডার|order|buy|purchase)/iu', $userMessage);
+            if ($hasPurchaseIntent || ! empty($extracted['product']) || ! empty($extracted['address'])) {
+                $tags = is_array($conversation->ai_tags) ? $conversation->ai_tags : (json_decode($conversation->ai_tags ?? '[]', true) ?: []);
+                $tags = array_values(array_unique(array_merge($tags, ['lead', 'hot_lead', 'needs_phone'])));
+                $conversation->update([
+                    'ai_tags'  => $tags,
+                    'priority' => 'high',
+                ]);
+            }
+            return null;
         }
 
         // Idempotency & Retry Deduplication:
@@ -272,17 +315,18 @@ class OrderCaptureService
         }
 
         // 3. Address Detection
+        $historyMessages = $conversation ? $conversation->messages()->latest('id')->take(10)->get() : collect();
         if (preg_match('/(?:ঠিকানা|Address|ঠিকানাঃ|Address:)\s*[:=\-]?\s*([^\n\r]+)/iu', $text, $matches)) {
             $address = trim($matches[1]);
-        } elseif (preg_match('/(?:Road|House|Sector|Block|Mirpur|Dhanmondi|Gulshan|Uttara|Dhaka|Chittagong|Khulna|Sylhet|Rajshahi|Barisal|Rangpur|রোড|বাড়ি|বাসা|সেক্টর|মিরপুর|ধানমন্ডি|গুলশান|উত্তরা|ঢাকা|চট্টগ্রাম|খুলনা|সিলেট|থানা|জেলা)\b[^\n\r]*/iu', $text, $matches)) {
+        } elseif (preg_match('/(?:Road|House|Sector|Block|Mirpur|Dhanmondi|Gulshan|Uttara|Banani|Mohakhali|Badda|Khilgaon|Motijheel|Dhaka|Chittagong|Chattogram|Khulna|Sylhet|Rajshahi|Barisal|Rangpur|রোড|বাড়ি|বাসা|সেক্টর|মিরপুর|ধানমন্ডি|গুলশান|উত্তরা|বনানী|ঢাকা|চট্টগ্রাম|খুলনা|সিলেট|থানা|জেলা)\b[^\n\r]*/iu', $text, $matches)) {
             $address = trim($matches[0]);
-        } elseif ($conversation?->relationLoaded('messages')) {
-            foreach ($conversation->messages as $m) {
+        } else {
+            foreach ($historyMessages as $m) {
                 if ($m->direction === 'inbound') {
                     if (preg_match('/(?:ঠিকানা|Address|ঠিকানাঃ|Address:)\s*[:=\-]?\s*([^\n\r]+)/iu', $m->body, $matches)) {
                         $address = trim($matches[1]);
                         break;
-                    } elseif (preg_match('/(?:Road|House|Sector|Block|Mirpur|Dhanmondi|Gulshan|Uttara|Dhaka|Chittagong|Khulna|Sylhet|Rajshahi|Barisal|Rangpur|রোড|বাড়ি|বাসা|সেক্টর|মিরপুর|ধানমন্ডি|গুলশান|উত্তরা|ঢাকা|চট্টগ্রাম|খুলনা|সিলেট|থানা|জেলা)\b[^\n\r]*/iu', $m->body, $matches)) {
+                    } elseif (preg_match('/(?:Road|House|Sector|Block|Mirpur|Dhanmondi|Gulshan|Uttara|Banani|Mohakhali|Badda|Khilgaon|Motijheel|Dhaka|Chittagong|Chattogram|Khulna|Sylhet|Rajshahi|Barisal|Rangpur|রোড|বাড়ি|বাসা|সেক্টর|মিরপুর|ধানমন্ডি|গুলশান|উত্তরা|বনানী|ঢাকা|চট্টগ্রাম|খুলনা|সিলেট|থানা|জেলা)\b[^\n\r]*/iu', $m->body, $matches)) {
                         $address = trim($matches[0]);
                         break;
                     }
@@ -291,19 +335,20 @@ class OrderCaptureService
         }
 
         // 4. Product Detection
+        $prodRegex = '/(?:^|\b)(?:(?:আমি|ami)\s+)?(?:(?:এই|ei)\s+)?((?:[0-9]+\s*(?:টি|টা|পিস|ta|ti|pcs|pieces?)?\s+)?[^\,\.\n\r]+?)\s*(?:নিতে\s*চাই|অর্ডার\s*করব|অর্ডার\s*করতে\s*চাই|কিনতে\s*চাই|অর্ডার\s*দিতে\s*চাই|order\s*korte\s*chai|order\s*korbo)/iu';
         if (preg_match('/(?:^|[^\p{L}\p{N}])(?:পণ্য|প্রোডাক্ট|Product|Item|আইটেম)\s*[:=\-]\s*([^\n,\r]+)/iu', $text, $matches)) {
             $product = trim($matches[1]);
-        } elseif (preg_match('/(?:আমি\s+)?([0-9\d]+\s*(?:টি|টা|পিস|pcs|pieces?)?\s*[^\,\.\n\r]+?)\s*(?:নিতে\s*চাই|অর্ডার\s*করব|অর্ডার\s*করতে\s*চাই|কিনতে\s*চাই|অর্ডার\s*দিতে\s*চাই|order\s*korte\s*chai)/iu', $normalizedText, $matches)) {
-            $product = trim($matches[1]);
-        } elseif ($conversation?->relationLoaded('messages')) {
-            foreach ($conversation->messages as $m) {
+        } elseif (preg_match($prodRegex, $normalizedText, $matches)) {
+            $product = trim(preg_replace('/^(?:আমি|ami)\s+/iu', '', $matches[1]));
+        } else {
+            foreach ($historyMessages as $m) {
                 if ($m->direction === 'inbound') {
                     $mNorm = strtr($m->body, $bnToEn);
                     if (preg_match('/(?:^|[^\p{L}\p{N}])(?:পণ্য|প্রোডাক্ট|Product|Item|আইটেম)\s*[:=\-]\s*([^\n,\r]+)/iu', $m->body, $matches)) {
                         $product = trim($matches[1]);
                         break;
-                    } elseif (preg_match('/(?:আমি\s+)?([0-9\d]+\s*(?:টি|টা|পিস|pcs|pieces?)?\s*[^\,\.\n\r]+?)\s*(?:নিতে\s*চাই|অর্ডার\s*করব|অর্ডার\s*করতে\s*চাই|কিনতে\s*চাই|অর্ডার\s*দিতে\s*চাই|order\s*korte\s*chai)/iu', $mNorm, $matches)) {
-                        $product = trim($matches[1]);
+                    } elseif (preg_match($prodRegex, $mNorm, $matches)) {
+                        $product = trim(preg_replace('/^(?:আমি|ami)\s+/iu', '', $matches[1]));
                         break;
                     }
                 }

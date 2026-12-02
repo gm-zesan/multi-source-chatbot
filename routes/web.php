@@ -109,7 +109,7 @@ Route::get('/widget/chat.js', function () {
 Route::post('/widget/chat', [WidgetChatController::class, 'chat'])->middleware('throttle:60,1')->name('widget.chat');
 Route::get('/widget/chat', fn () => redirect()->route('widget.demo'));
 Route::post('/api/v1/widget/chat', [WidgetChatController::class, 'chat'])->middleware('throttle:60,1')->name('api.widget.chat');
-Route::get('/widget/demo', fn () => response()->file(public_path('widget/demo.html')))->name('widget.demo');
+Route::get('/widget/demo', [WidgetChatController::class, 'demo'])->name('widget.demo');
 
 /*
 |--------------------------------------------------------------------------
