@@ -356,17 +356,17 @@
                         <!-- Nav Tabs: Preview vs Schema & Metadata -->
                         <ul class="nav nav-tabs nav-tabs-bordered mb-3" id="docModalTabs" role="tablist">
                             <li class="nav-item" role="presentation">
-                                <button class="nav-link active fw-bold text-dark d-flex align-items-center gap-1 py-2 px-3"
+                                <button class="nav-link active d-flex align-items-center gap-1.5"
                                     id="tab-btn-preview" data-bs-toggle="tab" data-bs-target="#paneFilePreview"
                                     type="button" role="tab" aria-controls="paneFilePreview" aria-selected="true">
-                                    <i class="ri-file-list-3-line text-primary"></i> File Content & Data
+                                    <i class="ri-file-list-3-line text-brand-500"></i> File Content & Data
                                 </button>
                             </li>
                             <li class="nav-item" role="presentation">
-                                <button class="nav-link fw-semibold text-muted d-flex align-items-center gap-1 py-2 px-3"
+                                <button class="nav-link d-flex align-items-center gap-1.5"
                                     id="tab-btn-schema" data-bs-toggle="tab" data-bs-target="#paneSchemaDetails"
                                     type="button" role="tab" aria-controls="paneSchemaDetails" aria-selected="false">
-                                    <i class="ri-information-line text-info"></i> Schema & Metadata
+                                    <i class="ri-information-line text-sky-500"></i> Schema & Metadata
                                 </button>
                             </li>
                         </ul>
@@ -377,18 +377,18 @@
                             <div class="tab-pane fade show active" id="paneFilePreview" role="tabpanel"
                                 aria-labelledby="tab-btn-preview">
                                 <!-- Loader -->
-                                <div id="previewLoader" class="text-center py-5">
-                                    <div class="spinner-border text-primary" role="status"></div>
-                                    <div class="text-muted small mt-2">Loading document content...</div>
+                                <div id="previewLoader" class="text-center py-8">
+                                    <div class="spinner-border" role="status"></div>
+                                    <div class="text-light-muted dark:text-dark-muted text-xs mt-2">Loading document content...</div>
                                 </div>
 
                                 <!-- Alert / Missing / Error state -->
-                                <div id="previewAlertBox" class="alert alert-warning d-none mb-0">
-                                    <div class="d-flex align-items-center gap-2">
-                                        <i class="ri-alert-line fs-4 text-warning"></i>
+                                <div id="previewAlertBox" class="p-3.5 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300 text-xs d-none mb-0">
+                                    <div class="d-flex align-items-start gap-2.5">
+                                        <i class="ri-alert-line text-lg text-amber-500 shrink-0"></i>
                                         <div>
-                                            <strong id="previewAlertTitle">Notice:</strong>
-                                            <div class="small mt-1" id="previewAlertMsg"></div>
+                                            <strong id="previewAlertTitle" class="font-semibold block">Notice:</strong>
+                                            <div class="text-2xs mt-1 text-light-text-secondary dark:text-dark-text-secondary" id="previewAlertMsg"></div>
                                         </div>
                                     </div>
                                 </div>
@@ -401,19 +401,17 @@
                                         </div>
                                         <div class="d-flex flex-wrap items-center gap-2 w-full sm:w-auto">
                                             <div class="input-group input-group-sm w-full sm:w-60">
-                                                <span class="input-group-text bg-light"><i
-                                                        class="ri-search-line"></i></span>
+                                                <span class="input-group-text"><i class="ri-search-line"></i></span>
                                                 <input type="text" id="previewFilterInput" class="form-control"
                                                     placeholder="Search in table..."
                                                     onkeyup="filterPreviewTable(this.value)">
                                             </div>
-                                            <span class="badge bg-light text-secondary border px-2 py-1"
-                                                id="previewRowCounter" style="font-size: 11px;">0 rows</span>
+                                            <span class="app-badge app-badge-secondary font-mono !text-3xs"
+                                                id="previewRowCounter">0 rows</span>
                                         </div>
                                     </div>
                                     <div id="previewSheetStatusBanner"
-                                        class="alert alert-light border py-1 px-3 small mb-2 d-flex align-items-center text-dark"
-                                        style="font-size: 12px; background-color: #f8fafc;">
+                                        class="p-2.5 rounded-lg border border-light-border dark:border-dark-border bg-light-canvas dark:bg-dark-canvas text-light-text-secondary dark:text-dark-text-secondary text-xs mb-2 d-flex align-items-center">
                                         <!-- Dynamic sheet info -->
                                     </div>
                                     <div class="overflow-x-auto border border-light-border dark:border-dark-border rounded-md bg-light-surface dark:bg-dark-surface"
@@ -425,18 +423,18 @@
                                             <tbody id="previewTableTbody"></tbody>
                                         </table>
                                     </div>
-                                    <div class="text-muted small mt-2 d-flex justify-content-between align-items-center">
-                                        <span><i class="ri-information-line me-1 text-primary"></i>Interactive data view
+                                    <div class="text-light-muted dark:text-dark-muted text-2xs mt-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                        <span><i class="ri-information-line mr-1 text-brand-500"></i>Interactive data view
                                             directly extracted from storage.</span>
                                         <span id="previewTruncatedAlert"
-                                            class="badge bg-warning-subtle text-warning border d-none">Preview capped at
+                                            class="app-badge app-badge-warning !text-3xs d-none">Preview capped at
                                             first 100 rows</span>
                                     </div>
                                 </div>
 
                                 <!-- Text / Markdown Preview -->
                                 <div id="previewTextBox" class="d-none">
-                                    <div class="p-3 bg-light border rounded font-monospace"
+                                    <div class="p-3 bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-dark-border rounded-lg font-mono text-light-text dark:text-dark-text"
                                         style="max-height: 480px; overflow-y: auto; white-space: pre-wrap; font-size: 12.5px;"
                                         id="previewTextContent"></div>
                                 </div>
@@ -476,18 +474,18 @@
                                 <div id="modalLifecycleNotice" class="mb-3 d-none"></div>
 
                                 <!-- Ingestion Error Alert (if failed) -->
-                                <div id="modalErrorSection" class="alert alert-danger d-none mb-3">
-                                    <div class="d-flex align-items-center justify-content-between">
+                                <div id="modalErrorSection" class="p-3.5 rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300 text-xs d-none mb-3">
+                                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
                                         <div>
-                                            <i class="ri-error-warning-fill me-1"></i>
+                                            <i class="ri-error-warning-fill mr-1"></i>
                                             <strong>Ingestion Failure Notice:</strong>
-                                            <div class="small mt-1" id="modalErrorMsg"></div>
+                                            <div class="text-2xs mt-1" id="modalErrorMsg"></div>
                                         </div>
-                                        <div class="d-flex gap-2 ms-3">
+                                        <div class="d-flex gap-2">
                                             <form id="modalRetryForm" method="POST">
                                                 @csrf
                                                 <button type="submit"
-                                                    class="btn btn-sm btn-danger d-flex align-items-center gap-1">
+                                                    class="app-btn app-btn-danger !h-7 !text-2xs d-flex align-items-center gap-1">
                                                     <i class="ri-refresh-line"></i> Retry Ingestion
                                                 </button>
                                             </form>
@@ -497,20 +495,20 @@
 
                                 <!-- Sheets & Tables Breakdown -->
                                 <div class="mb-3">
-                                    <h6 class="fw-bold text-dark d-flex align-items-center gap-1 mb-2">
-                                        <i class="ri-table-line text-primary"></i> Virtual Tables & Sheets
+                                    <h6 class="font-bold text-xs text-light-text dark:text-dark-text d-flex align-items-center gap-1 mb-2">
+                                        <i class="ri-table-line text-brand-500"></i> Virtual Tables & Sheets
                                     </h6>
                                     <div id="modalSheetsList" class="d-flex flex-wrap gap-2"></div>
                                 </div>
 
                                 <!-- Schema Catalog Markdown / Text Preview -->
                                 <div>
-                                    <h6 class="fw-bold text-dark d-flex align-items-center gap-1 mb-2">
-                                        <i class="ri-database-2-line text-info"></i> Column Schema Catalog
+                                    <h6 class="font-bold text-xs text-light-text dark:text-dark-text d-flex align-items-center gap-1 mb-2">
+                                        <i class="ri-database-2-line text-sky-500"></i> Column Schema Catalog
                                     </h6>
-                                    <div class="p-3 bg-white border rounded shadow-sm"
+                                    <div class="p-3 bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-dark-border rounded-lg"
                                         style="max-height: 250px; overflow-y: auto;">
-                                        <pre id="modalSchemaSummary" class="mb-0 text-dark font-monospace"
+                                        <pre id="modalSchemaSummary" class="mb-0 text-light-text dark:text-dark-text font-mono"
                                             style="white-space: pre-wrap; font-size: 12px;"></pre>
                                     </div>
                                 </div>
@@ -557,17 +555,17 @@
                         </button>
                     </div>
                     <div class="modal-body p-4 bg-light-surface dark:bg-dark-surface overflow-y-auto">
-                        <div id="mappingModalLoader" class="text-center py-5">
-                            <div class="spinner-border text-primary" role="status"></div>
-                            <div class="text-muted small mt-2">Inspecting spreadsheet structure...</div>
+                        <div id="mappingModalLoader" class="text-center py-8">
+                            <div class="spinner-border" role="status"></div>
+                            <div class="text-light-muted dark:text-dark-muted text-xs mt-2">Inspecting spreadsheet structure...</div>
                         </div>
                         <div id="mappingModalContent" class="d-none">
                             <!-- Ambiguity Warning Banner -->
-                            <div class="alert alert-warning border-warning d-flex align-items-start gap-2 mb-3">
-                                <i class="ri-alert-line fs-5 text-warning flex-shrink-0 mt-1"></i>
+                            <div class="p-3.5 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300 text-xs d-flex align-items-start gap-2.5 mb-3">
+                                <i class="ri-alert-line text-lg text-amber-500 flex-shrink-0 mt-0.5"></i>
                                 <div>
-                                    <strong>Owner Confirmation Required:</strong>
-                                    <div class="small">This spreadsheet contains title banners, non-standard headers, or ambiguous column types. Review the header row and column mappings below before ingesting. All unmapped columns will be safely preserved in custom attributes with zero data loss.</div>
+                                    <strong class="font-semibold">Owner Confirmation Required:</strong>
+                                    <div class="text-2xs mt-0.5 text-light-text-secondary dark:text-dark-text-secondary">This spreadsheet contains title banners, non-standard headers, or ambiguous column types. Review the header row and column mappings below before ingesting. All unmapped columns will be safely preserved in custom attributes with zero data loss.</div>
                                 </div>
                             </div>
 
@@ -1241,26 +1239,26 @@
                 $('#modalSourceIdText').text(doc.source_id ? 'Source ID: ' + doc.source_id : '');
 
                 // Purpose context
-                var purposeBadge = '<span class="badge bg-primary text-white"><i class="ri-bar-chart-2-line me-1"></i>Data & Analytics</span>';
-                $('#modalPurposeContext').html('<div class="alert alert-primary bg-primary-subtle border-primary-subtle text-primary-emphasis py-2 px-3 small mb-0"><i class="ri-sparkling-fill me-1"></i><strong>Data & Analytics Report:</strong> Structured into an analytical SQLite database and indexed in Typesense for SQL aggregations, charts, and mathematical queries.</div>').removeClass('d-none');
+                var purposeBadge = '<span class="app-badge app-badge-primary"><i class="ri-bar-chart-2-line mr-1"></i>Data & Analytics</span>';
+                $('#modalPurposeContext').html('<div class="p-2.5 rounded-lg border border-brand-500/25 bg-brand-500/10 text-brand-600 dark:text-brand-300 text-2xs mb-0"><i class="ri-sparkling-fill mr-1"></i><strong>Data & Analytics Report:</strong> Structured into an analytical SQLite database and indexed in Typesense for SQL aggregations, charts, and mathematical queries.</div>').removeClass('d-none');
                 $('#modalDocPurpose').html(purposeBadge);
 
                 // Lifecycle status
                 var statusBadge = '';
                 if (doc.trashed) {
-                    statusBadge = '<span class="badge bg-secondary"><i class="ri-delete-bin-line me-1"></i>Deleted</span>';
+                    statusBadge = '<span class="app-badge app-badge-secondary"><i class="ri-delete-bin-line mr-1"></i>Deleted</span>';
                 } else if (doc.has_failed) {
-                    statusBadge = '<span class="badge bg-danger"><i class="ri-close-circle-line me-1"></i>Failed</span>';
+                    statusBadge = '<span class="app-badge app-badge-danger"><i class="ri-close-circle-line mr-1"></i>Failed</span>';
                 } else if (doc.is_indexing) {
-                    statusBadge = '<span class="badge bg-info text-dark"><i class="ri-loader-4-line spin me-1"></i>Indexing in Progress</span>';
+                    statusBadge = '<span class="app-badge app-badge-info"><i class="ri-loader-4-line spin mr-1"></i>Indexing in Progress</span>';
                 } else if (doc.is_pending) {
-                    statusBadge = '<span class="badge bg-secondary"><i class="ri-time-line me-1"></i>Pending Ingestion</span>';
+                    statusBadge = '<span class="app-badge app-badge-secondary"><i class="ri-time-line mr-1"></i>Pending Ingestion</span>';
                 } else if (doc.requires_mapping) {
-                    statusBadge = '<span class="badge bg-warning text-dark"><i class="ri-table-line me-1"></i>Requires Mapping</span>';
+                    statusBadge = '<span class="app-badge app-badge-warning"><i class="ri-table-line mr-1"></i>Requires Mapping</span>';
                 } else if (doc.is_active) {
-                    statusBadge = '<span class="badge bg-success"><i class="ri-checkbox-circle-line me-1"></i>Active</span>';
+                    statusBadge = '<span class="app-badge app-badge-success"><i class="ri-checkbox-circle-line mr-1"></i>Active</span>';
                 } else {
-                    statusBadge = '<span class="badge bg-secondary">' + (doc.lifecycle_status || 'Unknown') + '</span>';
+                    statusBadge = '<span class="app-badge app-badge-secondary">' + (doc.lifecycle_status || 'Unknown') + '</span>';
                 }
                 $('#modalDocStatus').html(statusBadge);
 
@@ -1301,7 +1299,7 @@
                 }
 
                 // Simulator button
-                if (doc.is_active) {
+                if (doc.is_active && !doc.trashed) {
                     var targetId = doc.source_id || doc.id;
                     $('#modalAskSimulatorBtn').removeClass('d-none').attr('href', SITEURL + '/dashboard/simulator?file_id=' + encodeURIComponent(targetId));
                 } else {
@@ -1313,18 +1311,18 @@
                 if (doc.tables && typeof doc.tables === 'object' && !Array.isArray(doc.tables) && Object.keys(doc.tables).length > 0) {
                     Object.keys(doc.tables).forEach(function (tbl) {
                         var title = (doc.tables[tbl] && doc.tables[tbl].sheet_title) ? doc.tables[tbl].sheet_title : tbl;
-                        sheetsContainer.append('<span class="badge bg-light text-dark border px-3 py-2"><i class="ri-table-line text-primary me-1"></i>' + $('<div>').text(title).html() + '</span>');
+                        sheetsContainer.append('<span class="app-badge app-badge-secondary !text-2xs px-2.5 py-1"><i class="ri-table-line text-brand-500 mr-1"></i>' + $('<div>').text(title).html() + '</span>');
                     });
                 } else if (doc.tables && Array.isArray(doc.tables) && doc.tables.length > 0) {
                     doc.tables.forEach(function (tbl) {
-                        sheetsContainer.append('<span class="badge bg-light text-dark border px-3 py-2"><i class="ri-table-line text-primary me-1"></i>' + $('<div>').text(tbl).html() + '</span>');
+                        sheetsContainer.append('<span class="app-badge app-badge-secondary !text-2xs px-2.5 py-1"><i class="ri-table-line text-brand-500 mr-1"></i>' + $('<div>').text(tbl).html() + '</span>');
                     });
                 } else if (doc.sheets && Array.isArray(doc.sheets) && doc.sheets.length > 0) {
                     doc.sheets.forEach(function (s) {
-                        sheetsContainer.append('<span class="badge bg-light text-dark border px-3 py-2"><i class="ri-file-table-line text-success me-1"></i>' + $('<div>').text(s).html() + '</span>');
+                        sheetsContainer.append('<span class="app-badge app-badge-secondary !text-2xs px-2.5 py-1"><i class="ri-file-table-line text-emerald-500 mr-1"></i>' + $('<div>').text(s).html() + '</span>');
                     });
                 } else {
-                    sheetsContainer.append('<span class="badge bg-light text-dark border px-3 py-2">1 Sheet</span>');
+                    sheetsContainer.append('<span class="app-badge app-badge-secondary !text-2xs px-2.5 py-1">1 Sheet</span>');
                 }
 
                 var summaryText = doc.schema_summary || 'No schema catalog recorded for this document.';
@@ -1448,9 +1446,9 @@
                     container.append('<span class="text-muted small fw-bold me-1"><i class="ri-folder-open-line me-1 text-primary"></i>Sheets:</span>');
                     data.sheets.forEach(function (sheet) {
                         var isActive = sheet === data.active_sheet;
-                        var btnClass = isActive ? 'btn-primary active text-white fw-bold shadow-sm' : 'btn-outline-secondary text-dark bg-white';
-                        var btn = $('<button type="button" class="btn btn-sm py-1 px-3 d-flex align-items-center gap-1 ' + btnClass + '" style="font-size: 12px; border-radius: 6px;"></button>')
-                            .html('<i class="ri-file-excel-line"></i> ' + $('<div>').text(sheet).html() + (isActive ? ' <span class="badge bg-white text-primary ms-1">' + (data.headers ? data.headers.length : 0) + ' cols</span>' : ''));
+                        var btnClass = isActive ? 'app-btn-primary active' : 'app-btn-secondary';
+                        var btn = $('<button type="button" class="app-btn !h-7 !px-2.5 !text-2xs d-flex align-items-center gap-1 ' + btnClass + '"></button>')
+                            .html('<i class="ri-file-excel-line"></i> ' + $('<div>').text(sheet).html() + (isActive ? ' <span class="px-1.5 py-0.2 rounded bg-white/20 text-white text-3xs font-mono ml-1">' + (data.headers ? data.headers.length : 0) + ' cols</span>' : ''));
                         btn.on('click', function () {
                             loadDocumentContent(docId, sheet);
                         });
@@ -1458,7 +1456,7 @@
                     });
                     sheetPills.append(container);
                 } else if (data.sheets && data.sheets.length === 1) {
-                    sheetPills.append('<span class="badge bg-light text-dark border px-3 py-2 fw-semibold" style="font-size: 12px;"><i class="ri-file-excel-line text-success me-1"></i>Sheet: ' + $('<div>').text(data.sheets[0]).html() + ' (' + (data.headers ? data.headers.length : 0) + ' columns)</span>');
+                    sheetPills.append('<span class="app-badge app-badge-secondary !text-2xs px-2.5 py-1"><i class="ri-file-excel-line text-emerald-500 mr-1"></i>Sheet: ' + $('<div>').text(data.sheets[0]).html() + ' (' + (data.headers ? data.headers.length : 0) + ' columns)</span>');
                 }
 
                 // Sync virtual tables & sheets
@@ -1466,7 +1464,7 @@
                     var modalSheets = $('#modalSheetsList');
                     modalSheets.empty();
                     data.sheets.forEach(function (s) {
-                        modalSheets.append('<span class="badge bg-light text-dark border px-3 py-2"><i class="ri-file-table-line text-success me-1"></i>' + $('<div>').text(s).html() + '</span>');
+                        modalSheets.append('<span class="app-badge app-badge-secondary !text-2xs px-2.5 py-1"><i class="ri-file-table-line text-emerald-500 mr-1"></i>' + $('<div>').text(s).html() + '</span>');
                     });
                 }
 
@@ -1474,10 +1472,10 @@
                 var thead = $('#previewTableThead');
                 thead.empty();
                 var trHead = $('<tr></tr>');
-                trHead.append('<th scope="col" class="bg-light text-muted border-end text-center" style="width: 45px;">#</th>');
+                trHead.append('<th scope="col" class="text-center" style="width: 45px;">#</th>');
                 if (data.headers && data.headers.length > 0) {
                     data.headers.forEach(function (col) {
-                        trHead.append('<th scope="col" class="bg-light fw-bold text-dark px-2 py-1">' + $('<div>').text(col).html() + '</th>');
+                        trHead.append('<th scope="col" class="px-2 py-1.5">' + $('<div>').text(col).html() + '</th>');
                     });
                 }
                 thead.append(trHead);
@@ -1490,7 +1488,7 @@
                 var colCount = data.headers ? data.headers.length : 0;
                 var rowCountNum = (data.loaded_rows_count !== undefined ? data.loaded_rows_count : (data.rows ? data.rows.length : 0));
                 var totalStr = data.total_rows ? ' of ' + data.total_rows : '';
-                $('#previewSheetStatusBanner').html('<div class="d-flex align-items-center justify-content-between w-100 flex-wrap gap-1"><div><i class="ri-table-line text-primary me-1"></i>Active Sheet: <strong class="text-dark">' + $('<div>').text(data.active_sheet || 'Default').html() + '</strong> • <strong class="text-dark">' + colCount + ' columns</strong></div><div class="text-muted fw-semibold">' + rowCountNum + totalStr + ' rows</div></div>');
+                $('#previewSheetStatusBanner').html('<div class="d-flex align-items-center justify-content-between w-100 flex-wrap gap-1"><div><i class="ri-table-line text-brand-500 mr-1"></i>Active Sheet: <strong class="text-light-text dark:text-dark-text">' + $('<div>').text(data.active_sheet || 'Default').html() + '</strong> • <strong class="text-light-text dark:text-dark-text">' + colCount + ' columns</strong></div><div class="text-light-muted dark:text-dark-muted font-semibold">' + rowCountNum + totalStr + ' rows</div></div>');
                 $('#previewRowCounter').text(rowCountNum + totalStr + ' rows');
 
                 if (data.is_truncated) {

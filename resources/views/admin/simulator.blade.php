@@ -96,7 +96,7 @@
                             <label for="simulatorSourceSelect" class="text-2xs font-semibold text-light-text-secondary dark:text-dark-text-secondary flex items-center gap-1 shrink-0 mb-0">
                                 <i class="ri-database-2-line text-brand-500"></i> Target Source:
                             </label>
-                            <select id="simulatorSourceSelect" class="app-select !h-7.5 !text-xs flex-1 min-w-0 w-full sm:max-w-sm !bg-light-surface dark:!bg-dark-surface !border-light-border dark:!border-dark-border !text-light-text dark:text-dark-text" onchange="onSourceSelectionChange(this.value)">
+                            <select id="simulatorSourceSelect" class="app-select !h-7.5 !text-xs flex-1 min-w-0 w-full sm:max-w-sm !bg-light-surface dark:!bg-dark-surface !border-light-border dark:!border-dark-border-strong !text-light-text dark:!text-dark-text" onchange="onSourceSelectionChange(this.value)">
                                 <option value="" class="bg-light-surface dark:bg-dark-surface text-light-text dark:text-dark-text">Auto-detect Dataset (Typesense Smart Routing)</option>
                                 @if(isset($availableDocuments) && $availableDocuments->isNotEmpty())
                                     <optgroup label="Workspace Spreadsheets (Generic Analytics)" class="bg-light-surface dark:bg-dark-surface text-light-text dark:text-dark-text">

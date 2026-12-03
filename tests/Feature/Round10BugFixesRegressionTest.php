@@ -253,4 +253,46 @@ class Round10BugFixesRegressionTest extends TestCase
         $response = $this->actingAs($unverified)->get('/email/verify');
         $response->assertRedirect('/verify-email');
     }
+
+    public function test_soft_deleted_knowledge_document_preview_resolves_without_404(): void
+    {
+        [$ws, $user] = $this->createOwnerWorkspace();
+        $perm = \Spatie\Permission\Models\Permission::firstOrCreate(
+            [
+                'name'       => \App\Enums\Permissions\KnowledgeDocumentPermission::VIEW->value,
+                'guard_name' => 'web',
+            ],
+            [
+                'display_name' => 'View Documents',
+                'module'       => 'knowledge_document',
+            ]
+        );
+        $user->givePermissionTo($perm);
+
+        \Illuminate\Support\Facades\Storage::fake('local');
+        \Illuminate\Support\Facades\Storage::disk('local')->put(
+            'documents/test/trashed-preview.txt',
+            "Product: Jamdani\nPrice: 2500"
+        );
+
+        $doc = KnowledgeDocument::create([
+            'id'                => '22222222-2222-4222-8222-222222222222',
+            'workspace_id'      => $ws->id,
+            'title'             => 'trashed-preview',
+            'original_filename' => 'trashed-preview.txt',
+            'file_path'         => 'documents/test/trashed-preview.txt',
+            'mime_type'         => 'text/plain',
+            'file_size'         => 29,
+            'content_hash'      => hash('sha256', 'trashed-preview'),
+            'source_id'         => '22222222-2222-4222-8222-222222222222',
+            'lifecycle_status'  => \App\Enums\DocumentLifecycleStatus::ACTIVE,
+            'is_active'         => true,
+        ]);
+        $doc->delete();
+
+        $response = $this->actingAs($user)->getJson(route('documents.preview', ['document' => $doc->id]));
+        $response->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('type', 'text');
+    }
 }
