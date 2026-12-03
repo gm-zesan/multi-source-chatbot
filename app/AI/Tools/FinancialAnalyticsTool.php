@@ -93,14 +93,43 @@ class FinancialAnalyticsTool extends AbstractGovernedTool
         $startDateTime = $startDate->copy()->startOfDay()->toDateTimeString();
         $endDateTime = $endDate->copy()->endOfDay()->toDateTimeString();
 
-        // 3. Query Orders for Revenue Breakdown
+        // 3. Query Orders for Revenue Breakdown (Completed + Pending Pipeline)
         $ordersQuery = AnalyticsOrder::where('workspace_id', $workspaceId)
             ->where('status', 'completed')
             ->whereBetween('order_date', [$startDateTime, $endDateTime]);
 
-        $grossSales = round((float) $ordersQuery->sum('total_amount'), 2);
-        $totalDiscount = round((float) $ordersQuery->sum('discount'), 2);
-        $netRevenue = round((float) $ordersQuery->sum('net_amount'), 2);
+        $completedOrdersCount = (int) (clone $ordersQuery)->count();
+        $grossSales = round((float) (clone $ordersQuery)->sum('total_amount'), 2);
+        $totalDiscount = round((float) (clone $ordersQuery)->sum('discount'), 2);
+        $netRevenue = round((float) (clone $ordersQuery)->sum('net_amount'), 2);
+
+        if (\App\Models\WorkspaceOrder::where('workspace_id', $workspaceId)->exists()) {
+            $pendingOrdersQuery = \App\Models\WorkspaceOrder::where('workspace_id', $workspaceId)
+                ->whereNotIn('status', ['completed', 'delivered', 'cancelled', 'refunded'])
+                ->whereBetween('created_at', [$startDateTime, $endDateTime]);
+            $pendingOrdersCount = (int) (clone $pendingOrdersQuery)->count();
+            $pendingOrdersValue = round((float) (clone $pendingOrdersQuery)->sum(DB::raw('COALESCE(order_amount, 0) + COALESCE(delivery_fee, 0)')), 2);
+        } else {
+            $pendingOrdersQuery = AnalyticsOrder::where('workspace_id', $workspaceId)
+                ->whereNotIn('status', ['completed', 'cancelled', 'refunded'])
+                ->whereBetween('order_date', [$startDateTime, $endDateTime]);
+            $pendingOrdersCount = (int) (clone $pendingOrdersQuery)->count();
+            $pendingOrdersValue = round((float) (clone $pendingOrdersQuery)->sum('total_amount'), 2);
+        }
+
+        $allTimeCompleted = AnalyticsOrder::where('workspace_id', $workspaceId)
+            ->where('status', 'completed');
+        $allTimeCompletedCount = (int) (clone $allTimeCompleted)->count();
+        $allTimeGrossSales = round((float) (clone $allTimeCompleted)->sum('total_amount'), 2);
+        $allTimeNetRevenue = round((float) (clone $allTimeCompleted)->sum('net_amount'), 2);
+        $allTimeCogs = round((float) DB::table('analytics_order_items')
+            ->join('analytics_orders', 'analytics_orders.id', '=', 'analytics_order_items.order_id')
+            ->join('analytics_products', 'analytics_products.id', '=', 'analytics_order_items.product_id')
+            ->where('analytics_orders.workspace_id', $workspaceId)
+            ->where('analytics_orders.status', 'completed')
+            ->sum(DB::raw('analytics_order_items.quantity * analytics_products.cost_price')), 2);
+        $allTimeGrossProfit = round($allTimeNetRevenue - $allTimeCogs, 2);
+        $allTimeMarginRate = $allTimeNetRevenue > 0 ? round($allTimeGrossProfit / $allTimeNetRevenue, 4) : 0.0;
 
         // 4. Calculate COGS via Order Items + Product Cost Prices
         $cogs = round((float) DB::table('analytics_order_items')
@@ -155,20 +184,30 @@ class FinancialAnalyticsTool extends AbstractGovernedTool
         $reportStr = implode("\n", $lines);
 
         return ToolResult::success([
-            'start_date'         => $startDate->toDateString(),
-            'end_date'           => $endDate->toDateString(),
-            'gross_sales'        => $grossSales,
-            'total_discount'     => $totalDiscount,
-            'net_revenue'        => $netRevenue,
+            'period_label'             => $periodLabel ?: $dateLabel,
+            'start_date'               => $startDate->toDateString(),
+            'end_date'                 => $endDate->toDateString(),
+            'completed_orders_count'   => $completedOrdersCount,
+            'pending_orders_count'     => $pendingOrdersCount,
+            'pending_orders_value'     => $pendingOrdersValue,
+            'gross_sales'              => $grossSales,
+            'total_discount'           => $totalDiscount,
+            'net_revenue'              => $netRevenue,
             // Sensitive financial metrics
-            'cogs'               => $cogs,
-            'gross_profit'       => $grossProfit,
-            'gross_margin_rate'  => $grossMarginRate,
-            'operating_expenses' => $operatingExpenses,
-            'net_profit'         => $netProfit,
-            'net_margin_rate'    => $netMarginRate,
-            'financial_note'     => $expenseNote,
-            'report'             => $reportStr,
+            'cogs'                     => $cogs,
+            'gross_profit'             => $grossProfit,
+            'gross_margin_rate'        => $grossMarginRate,
+            'operating_expenses'       => $operatingExpenses,
+            'net_profit'               => $netProfit,
+            'net_margin_rate'          => $netMarginRate,
+            'financial_note'           => $expenseNote,
+            'all_time_completed_count' => $allTimeCompletedCount,
+            'all_time_gross_sales'     => $allTimeGrossSales,
+            'all_time_net_revenue'     => $allTimeNetRevenue,
+            'all_time_cogs'            => $allTimeCogs,
+            'all_time_gross_profit'    => $allTimeGrossProfit,
+            'all_time_margin_rate'     => $allTimeMarginRate,
+            'report'                   => $reportStr,
         ], [
             'execution_time_ms' => $context->getElapsedMs(),
             'tool_name'         => $this->name(),

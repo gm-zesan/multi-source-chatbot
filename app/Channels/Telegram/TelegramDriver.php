@@ -12,7 +12,19 @@ class TelegramDriver implements ChannelDriver
 {
     public function verifyWebhook(Request $request): Response
     {
-        return response('OK');
+        return response('Webhook endpoint requires secret token verification (Planned)', 403);
+    }
+
+    public function verifyWebhookSignature(Request $request): bool
+    {
+        $secret = trim((string) config('services.telegram.webhook_secret', ''));
+        if ($secret === '') {
+            return false;
+        }
+
+        $headerSecret = (string) $request->header('X-Telegram-Bot-Api-Secret-Token', '');
+
+        return $headerSecret !== '' && hash_equals($secret, $headerSecret);
     }
     public function send(ChannelAccount $account,Conversation $conversation,string $message): array {
         return [];

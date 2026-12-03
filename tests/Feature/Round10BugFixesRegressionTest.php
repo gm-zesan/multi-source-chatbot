@@ -1,0 +1,245 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Enums\IngestionPurpose;
+use App\Enums\RoleEnum;
+use App\Models\AnalyticsCustomer;
+use App\Models\AnalyticsOrder;
+use App\Models\AnalyticsProduct;
+use App\Models\AnalyticsSalesperson;
+use App\Models\KnowledgeDocument;
+use App\Models\StructuredRecord;
+use App\Models\User;
+use App\Models\Workspace;
+use App\Services\Analytics\AnalyticsClient;
+use App\Services\Knowledge\KnowledgeDocumentService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Mockery;
+use Spatie\Permission\Models\Role;
+use Tests\TestCase;
+
+class Round10BugFixesRegressionTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function createOwnerWorkspace(): array
+    {
+        Role::firstOrCreate(['name' => RoleEnum::ADMIN->value, 'guard_name' => 'web']);
+        $ws = Workspace::create(['name' => 'Dhaka Boutique Test', 'slug' => 'dhaka-test']);
+        $user = User::factory()->create([
+            'workspace_id'      => $ws->id,
+            'email_verified_at' => now(),
+        ]);
+        $user->assignRole(RoleEnum::ADMIN->value);
+
+        return [$ws, $user];
+    }
+
+    public function test_virtual_cfo_compound_profit_and_stock_out_dead_stock_query_returns_real_metrics(): void
+    {
+        [$ws, $user] = $this->createOwnerWorkspace();
+
+        $soldProduct = AnalyticsProduct::create([
+            'workspace_id'   => $ws->id,
+            'name'           => 'Silk Jamdani',
+            'sku'            => 'JAM-01',
+            'unit_price'     => 4500,
+            'cost_price'     => 2800,
+            'stock_quantity' => 0,
+            'is_active'      => true,
+        ]);
+
+        AnalyticsProduct::create([
+            'workspace_id'   => $ws->id,
+            'name'           => 'Linen 3-Piece',
+            'sku'            => 'LIN-03',
+            'unit_price'     => 2200,
+            'cost_price'     => 1350,
+            'stock_quantity' => 10,
+            'is_active'      => true,
+        ]);
+
+        $customer = AnalyticsCustomer::create([
+            'workspace_id' => $ws->id,
+            'name'         => 'Test Buyer',
+            'phone'        => '01711000001',
+        ]);
+
+        $salesperson = AnalyticsSalesperson::create([
+            'workspace_id'  => $ws->id,
+            'name'          => 'Sales Rep',
+            'employee_code' => 'EMP-T1',
+            'target_amount' => 50000,
+            'is_active'     => true,
+        ]);
+
+        $completedOrder = AnalyticsOrder::create([
+            'workspace_id'   => $ws->id,
+            'customer_id'    => $customer->id,
+            'salesperson_id' => $salesperson->id,
+            'order_number'   => 'ORD-COMP-1',
+            'order_date'     => now()->subDays(2)->toDateString(),
+            'total_amount'   => 4500,
+            'discount'       => 0,
+            'net_amount'     => 4500,
+            'status'         => 'completed',
+        ]);
+
+        DB::table('analytics_order_items')->insert([
+            'order_id'   => $completedOrder->id,
+            'product_id' => $soldProduct->id,
+            'quantity'   => 1,
+            'unit_price' => 4500,
+            'subtotal'   => 4500,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        AnalyticsOrder::create([
+            'workspace_id'   => $ws->id,
+            'customer_id'    => $customer->id,
+            'salesperson_id' => $salesperson->id,
+            'order_number'   => 'ORD-PEND-1',
+            'order_date'     => now()->toDateString(),
+            'total_amount'   => 2200,
+            'discount'       => 0,
+            'net_amount'     => 2200,
+            'status'         => 'pending',
+        ]);
+
+        $response = $this->actingAs($user)->postJson(route('owner-ai.ask'), [
+            'question' => 'গত ৭ দিনের নিট লাভ ও মার্জিন কত? কোন পণ্য স্টক-আউট ও ডেড স্টক?',
+        ]);
+
+        $response->assertOk()
+            ->assertJsonPath('status', 'success')
+            ->assertJsonPath('mode', 'grounded_analytics_tools')
+            ->assertJsonPath('tools_executed', ['financial_analytics', 'inventory_analytics']);
+
+        $answer = $response->json('answer');
+        $this->assertStringContainsString('4,500.00', $answer);
+        $this->assertStringContainsString('1,700.00', $answer);
+        $this->assertStringContainsString('Silk Jamdani', $answer);
+        $this->assertStringContainsString('Linen 3-Piece', $answer);
+        $this->assertStringNotContainsString('))', $answer);
+        $this->assertStringNotContainsString('উপাত্ত সংগ্রহ করা হচ্ছে', $answer);
+    }
+
+    public function test_soft_deleting_knowledge_document_cleans_up_structured_records(): void
+    {
+        [$ws] = $this->createOwnerWorkspace();
+
+        $doc = KnowledgeDocument::create([
+            'id'                => '11111111-1111-4111-8111-111111111111',
+            'workspace_id'      => $ws->id,
+            'title'             => 'stale-test-csv',
+            'original_filename' => 'stale-test-csv.csv',
+            'file_path'         => 'documents/test/stale-test-csv.csv',
+            'mime_type'         => 'text/csv',
+            'file_size'         => 128,
+            'content_hash'      => hash('sha256', 'stale-test-csv'),
+            'source_id'         => '11111111-1111-4111-8111-111111111111',
+            'purpose'           => IngestionPurpose::DATA_ANALYTICS->value,
+            'is_active'         => true,
+        ]);
+
+        StructuredRecord::create([
+            'workspace_id'          => $ws->id,
+            'document_id'           => $doc->id,
+            'sheet_name'            => 'Default',
+            'row_index'             => 1,
+            'canonical_entity_name' => 'Ghost Test Product',
+            'canonical_quantity'    => 5,
+            'canonical_amount'      => 100,
+        ]);
+
+        $analyticsClient = Mockery::mock(AnalyticsClient::class);
+        $analyticsClient->shouldReceive('deleteSource')->once()->andReturn(['success' => true]);
+        $this->app->instance(AnalyticsClient::class, $analyticsClient);
+
+        app(KnowledgeDocumentService::class)->delete($doc);
+
+        $this->assertSame(0, StructuredRecord::where('document_id', $doc->id)->count());
+    }
+
+    public function test_channels_ui_disables_roadmap_connect_buttons_and_telegram_webhook_rejects_unsigned_post(): void
+    {
+        [, $user] = $this->createOwnerWorkspace();
+
+        $response = $this->actingAs($user)->get(route('channels.index'));
+        $response->assertOk();
+        $response->assertSee('Coming Soon (In Progress)');
+        $response->assertSee('Coming Soon (Planned)');
+        $response->assertDontSee('Connect WhatsApp');
+        $response->assertDontSee('Connect Telegram');
+        $response->assertDontSee('Connect TikTok');
+
+        $tgWebhook = $this->postJson('/webhook/telegram', ['update_id' => 1]);
+        $tgWebhook->assertStatus(403);
+    }
+
+    public function test_public_copy_consistency_for_sla_inbox_cookies_and_resources_guides(): void
+    {
+        $pricing = $this->withSession(['locale' => 'en'])->get(route('pricing'));
+        $pricing->assertOk();
+        $pricing->assertDontSee('99.9% Uptime SLA');
+        $pricing->assertSee('best-effort service basis');
+
+        $bi = $this->withSession(['locale' => 'en'])->get(route('business-intelligence'));
+        $bi->assertOk();
+        $bi->assertDontSee('99.98% Live');
+        $bi->assertSee('Live Operational Telemetry');
+
+        $inbox = $this->withSession(['locale' => 'en'])->get(route('unified-inbox'));
+        $inbox->assertOk();
+        $inbox->assertDontSee('merchant bKash payment instructions');
+        $inbox->assertDontSee('pay directly online at checkout');
+        $inbox->assertSee('Cash on Delivery');
+
+        $cookies = $this->withSession(['locale' => 'en'])->get(route('cookies'));
+        $cookies->assertOk();
+        $cookies->assertSee('agy_widget_visitor_id_ts');
+        $cookies->assertSee('24 Hours');
+        $cookies->assertSee('120 Minutes');
+
+        $bnCookies = $this->withSession(['locale' => 'bn'])->get(route('cookies'));
+        $bnCookies->assertOk();
+        $bnCookies->assertSee('কুকি / কী নাম');
+        $bnCookies->assertSee('১২০ মিনিট');
+        $bnCookies->assertSee('২৪ ঘণ্টা');
+
+        $chatJs = file_get_contents(public_path('widget/chat.js'));
+        $this->assertIsString($chatJs);
+        $this->assertStringContainsString('agy_widget_visitor_id_ts', $chatJs);
+        $this->assertStringContainsString('24 * 60 * 60 * 1000', $chatJs);
+
+        $resources = $this->withSession(['locale' => 'en'])->get(route('resources'));
+        $resources->assertOk();
+        $resources->assertSee(route('resources.show', 'spreadsheet-ingestion-guide'));
+        $resources->assertSee(route('resources.show', 'storefront-web-widget-embed'));
+        $resources->assertSee(route('resources.show', 'rbac-security-multi-tenancy'));
+        $resources->assertDontSee('/widget/bundle.js');
+
+        $guide = $this->withSession(['locale' => 'en'])->get(route('resources.show', 'storefront-web-widget-embed'));
+        $guide->assertOk();
+        $guide->assertSee('agy_widget_visitor_id');
+
+        $this->get('/resources/unknown-guide-slug')->assertStatus(404);
+
+        $sitemap = $this->get(route('sitemap'));
+        $sitemap->assertOk();
+        $sitemap->assertSee('/resources/spreadsheet-ingestion-guide');
+    }
+
+    public function test_email_verify_route_alias_redirects_to_verification_notice(): void
+    {
+        $unverified = User::factory()->unverified()->create();
+
+        $response = $this->actingAs($unverified)->get('/email/verify');
+        $response->assertRedirect('/verify-email');
+    }
+}

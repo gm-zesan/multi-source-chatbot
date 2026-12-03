@@ -1,8 +1,8 @@
 {{-- Floating Owner Virtual CFO AI Chat Widget --}}
-<div id="ownerAiWidgetRoot" class="fixed {{ request()->routeIs('conversations.*') ? 'bottom-20' : 'bottom-4' }} right-4 z-50 flex flex-col items-end print:hidden">
+<div id="ownerAiWidgetRoot" style="bottom: {{ request()->routeIs('conversations.*') ? '5rem' : '1rem' }}; right: 1rem;" class="fixed {{ request()->routeIs('conversations.*') ? 'bottom-20' : 'bottom-4' }} right-4 z-50 flex flex-col items-end print:hidden">
 
     {{-- Chat Window (Initially Hidden, restored via localStorage if left open) --}}
-    <div id="ownerAiWindow" class="hidden w-[92vw] sm:w-[420px] h-[540px] max-h-[80vh] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl flex flex-col overflow-hidden mb-3 transition-all duration-200 animate-in fade-in slide-in-from-bottom-4">
+    <div id="ownerAiWindow" class="hidden w-[calc(100vw-2rem)] sm:w-[420px] max-w-[420px] h-[540px] max-h-[80vh] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl flex flex-col overflow-hidden mb-3 transition-all duration-200 animate-in fade-in slide-in-from-bottom-4">
         
         {{-- Window Header --}}
         <div class="px-4 py-3 bg-gradient-to-r from-indigo-600 via-indigo-700 to-violet-800 text-white flex items-center justify-between shrink-0 shadow-sm">
@@ -134,8 +134,8 @@
                         <div class="w-6 h-6 rounded-md bg-indigo-100 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0 border border-indigo-200 dark:border-indigo-800">
                             <i class="ri-sparkling-fill text-xs"></i>
                         </div>
-                        <div class="bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/60 rounded-xl p-3 text-slate-700 dark:text-slate-200 max-w-[85%] space-y-1.5 shadow-sm">
-                            <div class="prose prose-xs dark:prose-invert max-w-none text-xs leading-relaxed">
+                        <div class="bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/60 rounded-xl p-3 text-slate-700 dark:text-slate-200 max-w-[85%] min-w-0 break-words space-y-1.5 shadow-sm">
+                            <div class="prose prose-xs dark:prose-invert max-w-none text-xs leading-relaxed break-words overflow-x-auto">
                                 ${formatted}
                             </div>
                             <div class="flex justify-end pt-1">

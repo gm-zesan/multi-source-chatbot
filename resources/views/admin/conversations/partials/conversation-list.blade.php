@@ -42,8 +42,7 @@
             @if(!empty($aiTags))
                 <div class="flex items-center gap-1 my-1 flex-wrap">
                     @foreach(array_slice($aiTags, 0, 2) as $tag)
-                        <span class="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded text-3xs font-medium {{ $tag['badge_classes'] }}">
-                            <span>{{ $tag['emoji'] }}</span>
+                        <span class="inline-flex items-center px-1.5 py-0.5 rounded text-3xs font-medium {{ $tag['badge_classes'] }}">
                             <span>{{ $tag['label'] }}</span>
                         </span>
                     @endforeach
@@ -71,7 +70,7 @@
 @endforeach
 
 @if ($conversations->hasPages())
-    <div class="p-2 border-t border-light-border dark:border-dark-border text-center">
-        {{ $conversations->links() }}
+    <div class="p-2.5 border-t border-light-border dark:border-dark-border bg-light-surface/70 dark:bg-dark-surface/70">
+        {{ $conversations->onEachSide(0)->links('vendor.pagination.compact-inbox') }}
     </div>
 @endif

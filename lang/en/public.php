@@ -245,6 +245,7 @@ return array (
     'pricing_faq_a4' => 'When your balance falls below BDT :rate, the AI pauses gracefully to prevent unexpected negative charges. You will receive a low-balance alert, and you can top-up at any time to resume instant AI auto-replies.',
     'transparent_answers' => 'Transparent Answers',
     'ai_messages' => 'AI Messages',
+    'sla_note' => 'Self-serve and early-access plans operate on a best-effort service basis under our Terms of Service; any custom uptime SLA applies only when explicitly executed in a written Enterprise contract.',
     'empty_plans' => 'No active pricing tiers configured yet.',
   ),
   'footer' => 
@@ -349,15 +350,15 @@ return array (
     'active_convs' => 'Active Conversations',
     'time_1m' => '1m ago',
     'time_12m' => '12m ago',
-    't1_msg' => '"Can I pay via bKash or COD?"',
+    't1_msg' => '"Is Cash on Delivery available in Dhaka?"',
     't2_msg' => '"Is parcel delivery available in Sylhet?"',
     'channel_label' => 'Channel: Storefront Web Widget / Session #9810',
     'ai_active' => 'AI Active',
     'take_over' => 'Pause AI',
     'c_timestamp' => 'Customer / 10:42 AM',
-    'c_msg' => '"Can I pay via bKash or Cash on Delivery for Dhaka orders?"',
+    'c_msg' => '"Do you deliver inside Dhaka with Cash on Delivery, and what is the charge?"',
     'ai_timestamp' => 'AI Assistant / 10:42 AM (Grounded)',
-    'ai_msg' => '"Yes! We accept Cash on Delivery inside Dhaka with zero advance fee. Our team can also share official merchant bKash payment instructions during order confirmation."',
+    'ai_msg' => '"Yes! Inside Dhaka we deliver via Cash on Delivery (BDT 70 charge, 1–2 working days) with zero advance fee. Share your name, phone number, and address here to confirm your order."',
     'cta_btn' => 'Streamline Your Customer Support',
   ),
   'bi' => 
@@ -374,7 +375,7 @@ return array (
     'overview_title' => 'Executive Performance Overview',
     'overview_sub' => 'Live Ingestion & Multi-Source Routing Metrics',
     'timeframe' => 'Timeframe: Last 30 Days',
-    'telemetry_live' => 'Telemetry: 99.98% Live',
+    'telemetry_live' => 'Live Operational Telemetry',
     'total_interactions' => 'Total Interactions',
     'vs_last_mo' => '+28.4% vs last mo',
     'auto_resolution' => 'Autonomous Resolution',
@@ -498,7 +499,99 @@ return array (
     'snippet_title' => '1-Line Embed Code Reference',
     'snippet_tag' => 'Platform Native',
     'snippet_comment' => '// Paste this script tag right before your </body> closing tag',
+    'read_guide' => 'Read Guide',
+    'back_to_resources' => 'Back to Resources',
+    'more_guides' => 'Related Technical Guides',
     'cta_btn' => 'View Frequently Asked Questions',
+  ),
+  'resources_guides' => 
+  array (
+    'spreadsheet-ingestion-guide' => 
+    array (
+      'title' => 'Spreadsheet Ingestion Guide',
+      'tag' => 'Architecture Guide / 5 min read',
+      'summary' => 'Learn how to structure multi-sheet Excel (.xlsx, .xls) and CSV catalogs with clear headers so our ingestion pipeline and Virtual CFO query your live stock and pricing accurately.',
+      'sections' => 
+      array (
+        0 => 
+        array (
+          'heading' => '1. Supported File Formats & Sheet Structure',
+          'body' => 'Upload .xlsx, .xls, or .csv workbooks with a single header row at the top of each worksheet. Both English and Bengali column headers (such as পণ্য, মূল্য, মজুদ, SKU, Category) are supported automatically.',
+          'bullets' => 
+          array (
+            0 => 'Include a clear product name column (Product Name / Title / পণ্য) and unit selling price column (Price / মূল্য).',
+            1 => 'Add a stock quantity column (Stock / মজুদ) and optional wholesale cost column (Cost Price / ক্রয়মূল্য) for profit and margin reporting.',
+            2 => 'Keep merged cells and multi-line subheaders out of data tables so each row represents a clean SKU or transaction record.',
+          ),
+        ),
+        1 => 
+        array (
+          'heading' => '2. Dynamic Column Mapping & Purpose Selection',
+          'body' => 'Each uploaded workbook can serve Sales & Support grounding or Virtual CFO analytics. During upload, our schema inspector proposes field roles and sensitivity classifications that you can confirm in the Knowledge Base console.',
+          'bullets' => 
+          array (
+            0 => 'Public fields (product title, category, retail price, stock status) ground customer answers safely.',
+            1 => 'Internal fields (wholesale COGS, margins, supplier notes) remain restricted to Business Owner executive tools.',
+          ),
+        ),
+        2 => 
+        array (
+          'heading' => '3. Live Stock Toggles & Catalog Updates',
+          'body' => 'When an item sells out between bulk spreadsheet uploads, toggle its stock status immediately inside Knowledge Base > Product Catalog. Customer-facing AI responses reflect stock-out state in subsequent new sessions.',
+          'bullets' => array (),
+        ),
+      ),
+    ),
+    'storefront-web-widget-embed' => 
+    array (
+      'title' => 'Storefront Web Widget Embed',
+      'tag' => 'Frontend Tutorial / 3 min read',
+      'summary' => 'Embed the lightweight floating AI chat bubble onto any HTML storefront, WordPress, or Shopify theme in under two minutes using a single async script tag.',
+      'sections' => 
+      array (
+        0 => 
+        array (
+          'heading' => '1. Locate Your Tenant Snippet',
+          'body' => 'Open Dashboard > Web Widget to copy your workspace-specific script snippet containing your unique data-account-id and endpoint URL.',
+          'bullets' => 
+          array (
+            0 => 'The loader script (/widget/chat.js) loads asynchronously without blocking storefront paint.',
+            1 => 'CORS headers allow embedding across authorized external storefront domains.',
+          ),
+        ),
+        1 => 
+        array (
+          'heading' => '2. Visitor Session Continuity (24h TTL)',
+          'body' => 'Each storefront visitor receives a client-side conversation identifier (agy_widget_visitor_id) stored in browser LocalStorage with a 24-hour expiration timestamp (agy_widget_visitor_id_ts) so active shoppers keep thread continuity across page reloads.',
+          'bullets' => array (),
+        ),
+      ),
+    ),
+    'rbac-security-multi-tenancy' => 
+    array (
+      'title' => 'RBAC Security & Multi-Tenancy',
+      'tag' => 'Security Whitepaper / 8 min read',
+      'summary' => 'How Entrepreneurs Automation isolates tenant catalogs, encrypts channel tokens at rest, and restricts sensitive wholesale COGS and margin data by workspace role.',
+      'sections' => 
+      array (
+        0 => 
+        array (
+          'heading' => '1. Strict Workspace Scoping',
+          'body' => 'Every product, FAQ, order, conversation, and semantic search index is partitioned by workspace_id at the database and retrieval query layer, ensuring zero cross-merchant data leakage.',
+          'bullets' => 
+          array (
+            0 => 'Business Owners see full executive financial analytics, API keys, billing wallet controls, and channel connections.',
+            1 => 'Support Staff & Store Managers are restricted from private platform billing, SuperAdmin logs, and channel credential mutations.',
+          ),
+        ),
+        1 => 
+        array (
+          'heading' => '2. Encrypted Secrets & Policy Projections',
+          'body' => 'Channel access tokens and API secrets are stored encrypted in the application database, while customer-facing chat pipelines apply field-level projection guards so internal cost prices and wholesale margins are never exposed in customer chat replies.',
+          'bullets' => array (),
+        ),
+      ),
+    ),
   ),
   'faq' => 
   array (
@@ -615,6 +708,21 @@ return array (
     's2_box1_desc' => 'These identifiers are strictly required for security, authentication, and CSRF token protection when navigating the website and administrative consoles. Without these tokens, authenticated features cannot function.',
     's2_box2_title' => 'B. Customer Web Chat Widget Storage',
     's2_box2_desc' => 'When customers interact with our embeddable web chat widget on your storefront, client storage is used exclusively to maintain conversation thread continuity across page refreshes.',
+    'col_identifier' => 'Identifier',
+    'col_type' => 'Type',
+    'col_purpose' => 'Purpose',
+    'col_duration' => 'Duration',
+    'type_cookie' => 'Cookie',
+    'type_local_storage' => 'LocalStorage',
+    'dur_120m' => '120 Minutes',
+    'dur_persistent' => 'Persistent',
+    'dur_24h' => '24 Hours',
+    'xsrf_purpose' => 'CSRF Security Verification',
+    'session_purpose' => 'Encrypted Session Identifier (HttpOnly, Lax)',
+    'locale_purpose' => 'Selected Language Preference (EN / BN)',
+    'theme_purpose' => 'Theme Selection (Dark / Light)',
+    'visitor_id_purpose' => 'Retains active chat conversation visitor identifier in LocalStorage (rotates after 24h)',
+    'visitor_ts_purpose' => 'Client timestamp used to enforce the 24-hour visitor identifier TTL',
     's3_title' => '3. Public Website Analytics & Measurement',
     's3_p1' => 'We do not load third-party advertising trackers or data-broker pixels on our website or administrative consoles; only strictly necessary session, CSRF, and language preference storage is used.',
     's4_title' => '4. Managing Your Storage Preferences',

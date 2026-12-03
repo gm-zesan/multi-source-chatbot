@@ -71,9 +71,21 @@ class InventoryAnalyticsTool extends AbstractGovernedTool
         $category = !empty($arguments['category']) ? trim((string) $arguments['category']) : null;
         $limit = min(max(1, (int) ($arguments['limit'] ?? 20)), 50);
 
-        // 2. Query Ingested Structured Inventory Records
+        // 2. Query Ingested Structured Inventory Records (only from active, non-deleted documents)
         $recordsQuery = StructuredRecord::where('workspace_id', $workspaceId)
-            ->whereNotNull('canonical_quantity');
+            ->whereNotNull('canonical_quantity')
+            ->where(function ($q) {
+                $q->whereNull('document_id')
+                    ->orWhereNotExists(function ($sub) {
+                        $sub->select(DB::raw(1))
+                            ->from('knowledge_documents')
+                            ->whereColumn('knowledge_documents.id', 'structured_records.document_id')
+                            ->where(function ($docQ) {
+                                $docQ->whereNotNull('knowledge_documents.deleted_at')
+                                    ->orWhere('knowledge_documents.is_active', false);
+                            });
+                    });
+            });
 
         if ($category !== null && $category !== '') {
             $recordsQuery->where('canonical_category', $category);
@@ -85,8 +97,8 @@ class InventoryAnalyticsTool extends AbstractGovernedTool
             return $this->aggregateFromStructuredRecords($recordsQuery, $threshold, $limit, $context);
         }
 
-        // 3. Graceful Fallback to Analytics Products Catalog
-        return $this->fallbackToProductCatalog($workspaceId, $category, $context);
+        // 3. Fallback to Live Analytics Products Catalog
+        return $this->fallbackToProductCatalog($workspaceId, $category, $threshold, $limit, $context);
     }
 
     /**
@@ -151,32 +163,116 @@ class InventoryAnalyticsTool extends AbstractGovernedTool
     }
 
     /**
-     * Fallback report when no physical inventory spreadsheet is ingested.
+     * Evaluate live product catalog inventory, stock-outs, low-stock alerts, and dead stock.
      */
     private function fallbackToProductCatalog(
         int $workspaceId,
         ?string $category,
+        int $threshold,
+        int $limit,
         AgentContext $context
     ): ToolResult {
         $catalogQuery = AnalyticsProduct::where('workspace_id', $workspaceId)
+            ->where('is_active', true)
             ->whereNull('deleted_at');
 
         if ($category !== null && $category !== '') {
             $catalogQuery->where('category', $category);
         }
 
-        $skuCount = $catalogQuery->count();
+        $products = (clone $catalogQuery)->orderBy('stock_quantity', 'asc')->get();
+        $skuCount = $products->count();
+
+        if ($skuCount === 0) {
+            return ToolResult::success([
+                'source'                    => 'catalog_metadata_only',
+                'status'                    => 'no_inventory_data_ingested',
+                'catalog_sku_count'         => 0,
+                'message'                   => 'No active products or inventory spreadsheets are currently configured for this workspace.',
+                'total_stock_units'         => 0,
+                'low_stock_count'           => 0,
+                'out_of_stock_count'        => 0,
+                'total_inventory_cost'      => 0.0,
+                'total_inventory_valuation' => 0.0,
+                'out_of_stock_items'        => [],
+                'low_stock_items'           => [],
+                'dead_stock_items'          => [],
+                'items'                     => [],
+            ], [
+                'execution_time_ms' => $context->getElapsedMs(),
+                'tool_name'         => $this->name(),
+            ]);
+        }
+
+        // Identify recent order activity (last 30 days) for dead-stock detection
+        $soldProductIds30d = DB::table('analytics_order_items')
+            ->join('analytics_orders', 'analytics_orders.id', '=', 'analytics_order_items.order_id')
+            ->where('analytics_orders.workspace_id', $workspaceId)
+            ->whereNotIn('analytics_orders.status', ['cancelled', 'refunded'])
+            ->where('analytics_orders.order_date', '>=', now()->subDays(30)->startOfDay()->toDateTimeString())
+            ->pluck('analytics_order_items.product_id')
+            ->unique()
+            ->flip();
+
+        $totalUnits = 0.0;
+        $totalCostValuation = 0.0;
+        $totalRetailValuation = 0.0;
+        $outOfStockItems = [];
+        $lowStockItems = [];
+        $deadStockItems = [];
+        $items = [];
+
+        foreach ($products as $p) {
+            $qty = (float) ($p->stock_quantity ?? 0);
+            $cost = (float) ($p->cost_price ?? 0);
+            $price = (float) ($p->unit_price ?? 0);
+
+            $totalUnits += max(0.0, $qty);
+            $totalCostValuation += max(0.0, $qty) * $cost;
+            $totalRetailValuation += max(0.0, $qty) * $price;
+
+            $status = $qty <= 0 ? 'out_of_stock' : ($qty <= $threshold ? 'low_stock' : 'in_stock');
+            $entry = [
+                'id'                 => $p->id,
+                'sku'                => $p->sku ?: 'N/A',
+                'name'               => $p->name,
+                'category'           => $p->category,
+                'quantity_available' => $qty,
+                'stock_status'       => $status,
+                'unit_price'         => round($price, 2),
+                'unit_cost'          => round($cost, 2),
+                'inventory_cost'     => round(max(0.0, $qty) * $cost, 2),
+            ];
+
+            if (count($items) < $limit) {
+                $items[] = $entry;
+            }
+            if ($qty <= 0) {
+                $outOfStockItems[] = $entry;
+            } elseif ($qty <= $threshold) {
+                $lowStockItems[] = $entry;
+            }
+
+            if ($qty > 0 && ! $soldProductIds30d->has($p->id)) {
+                $deadStockItems[] = $entry;
+            }
+        }
 
         return ToolResult::success([
-            'source'                    => 'catalog_metadata_only',
-            'status'                    => 'no_inventory_data_ingested',
-            'catalog_sku_count'         => $skuCount,
-            'message'                   => 'Product catalog is tracked, but physical inventory and stock levels require an uploaded inventory spreadsheet via the spreadsheet ingestion service.',
-            'total_stock_units'         => null,
-            'low_stock_count'           => 0,
-            'out_of_stock_count'        => 0,
-            'total_inventory_valuation' => null,
-            'items'                     => [],
+            'source'                    => 'live_product_catalog',
+            'status'                    => 'live_catalog_active',
+            'total_skus'                => $skuCount,
+            'total_stock_units'         => $totalUnits,
+            'low_stock_threshold'       => $threshold,
+            'low_stock_count'           => count($lowStockItems),
+            'out_of_stock_count'        => count($outOfStockItems),
+            'dead_stock_count'          => count($deadStockItems),
+            'total_inventory_cost'      => round($totalCostValuation, 2),
+            'total_inventory_valuation' => round($totalRetailValuation, 2),
+            'out_of_stock_items'        => $outOfStockItems,
+            'low_stock_items'           => $lowStockItems,
+            'dead_stock_items'          => $deadStockItems,
+            'items'                     => $items,
         ], [
             'execution_time_ms' => $context->getElapsedMs(),
             'tool_name'         => $this->name(),

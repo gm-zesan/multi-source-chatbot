@@ -17,23 +17,23 @@
         </a>
         <a href="{{ route('conversations.index', array_merge(request()->except('page'), ['tag' => 'hot_lead'])) }}"
            class="px-2 py-0.5 rounded-full whitespace-nowrap font-medium transition-colors {{ request('tag') === 'hot_lead' ? 'bg-rose-500 text-white' : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20' }}">
-            🔥 Hot Leads
+            Hot Leads
         </a>
         <a href="{{ route('conversations.index', array_merge(request()->except('page'), ['tag' => 'order_placed'])) }}"
            class="px-2 py-0.5 rounded-full whitespace-nowrap font-medium transition-colors {{ request('tag') === 'order_placed' ? 'bg-emerald-500 text-white' : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20' }}">
-            📦 Orders
+            Orders
         </a>
         <a href="{{ route('conversations.index', array_merge(request()->except('page'), ['tag' => 'price_inquiry'])) }}"
            class="px-2 py-0.5 rounded-full whitespace-nowrap font-medium transition-colors {{ request('tag') === 'price_inquiry' ? 'bg-blue-500 text-white' : 'bg-blue-500/10 text-blue-600 dark:text-blue-400 hover:bg-blue-500/20' }}">
-            💰 Prices
+            Prices
         </a>
         <a href="{{ route('conversations.index', array_merge(request()->except('page'), ['tag' => 'complaint'])) }}"
            class="px-2 py-0.5 rounded-full whitespace-nowrap font-medium transition-colors {{ request('tag') === 'complaint' ? 'bg-amber-500 text-white' : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 hover:bg-amber-500/20' }}">
-            ⚠️ Complaints
+            Complaints
         </a>
         <a href="{{ route('conversations.index', array_merge(request()->except('page'), ['tag' => 'needs_human'])) }}"
            class="px-2 py-0.5 rounded-full whitespace-nowrap font-medium transition-colors {{ request('tag') === 'needs_human' ? 'bg-purple-500 text-white' : 'bg-purple-500/10 text-purple-600 dark:text-purple-400 hover:bg-purple-500/20' }}">
-            🙋 Needs human
+            Needs human
         </a>
     </div>
 

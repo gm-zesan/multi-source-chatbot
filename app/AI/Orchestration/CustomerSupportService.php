@@ -462,15 +462,17 @@ class CustomerSupportService
             Log::warning('[CustomerSupportService] Telemetry dispatch failed safely (Observer pattern): ' . $e->getMessage());
         }
 
-        // Automated Order & Lead Extraction
-        try {
-            app(\App\Services\Commerce\OrderCaptureService::class)->extractAndCapture(
-                conversation: $conversation,
-                userMessage: $message->body,
-                aiResponse: $replyText,
-            );
-        } catch (\Throwable $eOrder) {
-            Log::warning('[CustomerSupportService] Order capture extraction non-fatal failure: ' . $eOrder->getMessage());
+        // Automated Order & Lead Extraction (skip when this turn is an order-status lookup)
+        if (($result['route'] ?? '') !== 'order_status') {
+            try {
+                app(\App\Services\Commerce\OrderCaptureService::class)->extractAndCapture(
+                    conversation: $conversation,
+                    userMessage: $message->body,
+                    aiResponse: $replyText,
+                );
+            } catch (\Throwable $eOrder) {
+                Log::warning('[CustomerSupportService] Order capture extraction non-fatal failure: ' . $eOrder->getMessage());
+            }
         }
 
         // Automated AI Lead Classification & Executive Summary
@@ -820,6 +822,70 @@ class CustomerSupportService
             ];
         }
 
+        // ── 0.65 Preflight Fast-Path: Customer Order Status & Verification Follow-up ──
+        if ($isCustomer) {
+            $statusLookup = \App\AI\Tools\CustomerOrderStatusTool::extractStatusLookupIntent($query, $conversation);
+            if ($statusLookup !== null) {
+                try {
+                    $toolArgs = array_filter([
+                        'order_number' => $statusLookup['order_number'] ?? null,
+                        'phone'        => $statusLookup['phone'] ?? null,
+                    ], static fn ($v) => $v !== null && $v !== '');
+                    $channelSlug = $conversation?->channelAccount?->channel?->slug ?? 'website';
+                    $agentContext = \App\AI\DTOs\AgentContext::forCustomer(
+                        workspaceId: $workspaceId,
+                        channel: $channelSlug,
+                        conversation: $conversation,
+                    );
+                    $toolRes = (new \App\AI\Tools\CustomerOrderStatusTool())->execute($toolArgs, $agentContext);
+
+                    $replyText = $toolRes->isSuccess()
+                        ? (string) ($toolRes->data['report'] ?? $toolRes->data['message'] ?? 'অর্ডারের তথ্য পাওয়া গেছে।')
+                        : (string) ($toolRes->error ?? 'নিরাপত্তার স্বার্থে অর্ডারের সাথে নিবন্ধিত মোবাইল নম্বরটি প্রদান করুন।');
+
+                    $totalE2eMs = round((microtime(true) - $t_start) * 1000, 2);
+
+                    return [
+                        'reply'                  => $replyText,
+                        'route'                  => 'order_status',
+                        'confidence'             => 1.0,
+                        'suggestions'            => [],
+                        'sources'                => [],
+                        'is_handoff'             => false,
+                        'memory_context'         => null,
+                        'business_context'       => null,
+                        'retrieval_hits'         => new \Illuminate\Database\Eloquent\Collection(),
+                        'top_hit'                => null,
+                        'answered'               => true,
+                        'answerability_decision' => null,
+                        'follow_up_decision'     => null,
+                        'raw_llm_response'       => [
+                            'provider'                 => config('ai.default', 'deepseek'),
+                            'model'                    => config('ai.default_model', 'deepseek-chat'),
+                            'raw_reply_text'           => $replyText,
+                            'prompt_tokens'            => 0,
+                            'completion_tokens'        => 0,
+                            'total_tokens'             => 0,
+                            'router_tokens'            => [],
+                            'agent_tokens'             => [],
+                            'grounded_documents_count' => 0,
+                            'grounded_faq_questions'   => [],
+                        ],
+                        'routing_telemetry'      => [
+                            'route'        => 'order_status',
+                            'confidence'   => 1.0,
+                            'intent'       => 'customer_order_status',
+                            'total_e2e_ms' => $totalE2eMs,
+                        ],
+                        'lexicon_telemetry'      => [],
+                        'latency_breakdown'      => ['router_ms' => 0.0, 'total_e2e_ms' => $totalE2eMs, 'total_ms' => $totalE2eMs],
+                    ];
+                } catch (\Throwable $eStatusFastPath) {
+                    Log::warning('[CustomerSupportService] Order status fastpath bypassed safely: ' . $eStatusFastPath->getMessage());
+                }
+            }
+        }
+
         // ── 0.7 Preflight Fast-Path: Customer Order Auto-Booking & Stock Guard ──────────
         if ($isCustomer && $conversation !== null) {
             $convTags = is_array($conversation->ai_tags)
@@ -845,7 +911,8 @@ class CustomerSupportService
                         ->filter(fn ($b) => trim((string) $b) !== trim($query))
                         ->take(6)
                         ->implode(' ');
-                    if (preg_match('/(?:অর্ডার|নিতে\s*চাই|কিনতে\s*চাই|নিব|নিবো|নেব|nibo|kinbo|order|ফোন\s*নম্বর|ডেলিভারি\s*ঠিকানা)/iu', $recentBodies)) {
+                    if (preg_match('/(?:নিতে\s*চাই|কিনতে\s*চাই|নিব|নিবো|নেব|nibo|kinbo|order\s*korte|order\s*korbo|অর্ডার\s*সম্পন্ন\s*করতে|ফোন\s*নম্বরটি\s*কি\s*শেয়ার\s*করবেন|ডেলিভারি\s*ঠিকানা)/iu', $recentBodies)
+                        && ! preg_match('/(?:স্ট্যাটাস\s*যাচাই\s*করা\s*যাচ্ছে\s*না|রেজিস্টার্ড\s*ফোন|নিবন্ধিত\s*মোবাইল\s*নম্বর)/iu', $recentBodies)) {
                         $hasPendingOrderPhone = true;
                     }
                 } catch (\Throwable) {}

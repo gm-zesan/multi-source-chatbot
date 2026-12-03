@@ -125,6 +125,10 @@
             @endforelse
         </div>
 
+        <p class="text-center text-2xs text-light-muted dark:text-dark-muted -mt-12">
+            {{ __('public.pricing.sla_note') }}
+        </p>
+
         {{-- Recharge Estimate Matrix --}}
         <div
             class="chamfer-card p-6 sm:p-8 rounded-2xl border border-light-border dark:border-dark-border bg-light-surface/40 dark:bg-dark-surface/40 space-y-5">

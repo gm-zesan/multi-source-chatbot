@@ -1697,6 +1697,7 @@ class KnowledgeDocumentService
             }
 
             $document->save();
+            \App\Models\StructuredRecord::where('document_id', $document->id)->delete();
             $document->delete();
         });
 

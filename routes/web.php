@@ -57,6 +57,7 @@ Route::controller(PublicPageController::class)->group(function () {
     Route::get('/about', 'about')->name('about');
     Route::get('/contact', 'contact')->name('contact');
     Route::get('/resources', 'resources')->name('resources');
+    Route::get('/resources/{slug}', 'resourceGuide')->name('resources.show');
     Route::get('/faq', 'faq')->name('faq');
     Route::get('/privacy', 'privacy')->name('privacy');
     Route::get('/terms', 'terms')->name('terms');

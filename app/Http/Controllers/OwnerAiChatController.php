@@ -83,7 +83,7 @@ class OwnerAiChatController extends Controller
         $startTime = microtime(true);
 
         $qLower = mb_strtolower($question);
-        $isDeterministicTarget = (bool) preg_match('/(?:আজকের|yesterday|গতকাল|সেলস|sales|বিক্রি|রেভিনিউ|revenue|স্টক|stock|ইনভেন্টরি|inventory|টপ|সেরা|বেশি\s*বিক্রি|চলছে|বাকি|due|ডিউ|কাস্টমার|balance|মেসেজ|message|কোটা|quota|খরচ|spend|ওয়ালেট|wallet|এটার|এটির|এর|ঐ)/iu', $qLower);
+        $isDeterministicTarget = (bool) preg_match('/(?:আজকের|yesterday|গতকাল|গত\s*৭|সেলস|sales|বিক্রি|রেভিনিউ|revenue|প্রফিট|লাভ|মার্জিন|profit|margin|cogs|লাভ-ক্ষতি|স্টক|stock|ইনভেন্টরি|inventory|ডেড\s*স্টক|dead\s*stock|টপ|সেরা|বেশি\s*বিক্রি|চলছে|বাকি|due|ডিউ|কাস্টমার|balance|মেসেজ|message|কোটা|quota|খরচ|spend|ওয়ালেট|wallet|এটার|এটির|এর|ঐ)/iu', $qLower);
 
         // ── Fast-path: Grounded Analytics & CFO Engine for precise real-time database figures (Instant 0-latency) ──
         if ($isDeterministicTarget) {
@@ -354,44 +354,28 @@ class OwnerAiChatController extends Controller
             return ['answer' => $answer, 'tools' => ['sales_analytics']];
         }
 
-        // 2. Stock / Low-stock inquiries
-        if (preg_match('/(?:স্টক|stock|ইনভেন্টরি|inventory|লো\s*স্টক|ফুরিয়ে)/iu', $q)) {
-            $res = $this->runtimeEngine->executeTool(
-                tool: $this->inventoryTool,
-                arguments: [
-                    'low_stock_threshold' => 10,
-                ],
-                context: $context,
-                agent: $this->agent
-            );
+        // 1.5 Combined or Individual Financial (Profit/Margin/P&L) & Inventory (Stock-Out / Low-Stock / Dead Stock) Inquiries
+        $wantsFinancial = (bool) preg_match('/(?:প্রফিট|লাভ|মার্জিন|profit|margin|cogs|লাভ-ক্ষতি|পিঅ্যান্ডএল|p&l|খরচ-লাভ)/iu', $q);
+        $wantsInventory = (bool) preg_match('/(?:স্টক|stock|ইনভেন্টরি|inventory|লো\s*স্টক|ফুরিয়ে|ডেড\s*স্টক|dead\s*stock)/iu', $q);
 
-            $data = $res->data;
-            $lowStockItems = $data['low_stock_products'] ?? $data['items'] ?? [];
-            if (empty($lowStockItems) && ($data['status'] ?? '') === 'no_inventory_data_ingested') {
-                $lowStockItems = \App\Models\AnalyticsProduct::where('workspace_id', $context->getWorkspaceId())
-                    ->where(function ($q) {
-                        $q->where('stock_quantity', '<=', 5)
-                          ->orWhereColumn('stock_quantity', '<=', 'reorder_threshold');
-                    })
-                    ->get()
-                    ->map(fn($p) => ['product_name' => $p->name, 'current_stock' => $p->stock_quantity])
-                    ->all();
-            }
-            $totalValuation = number_format((float) ($data['total_inventory_value'] ?? 0), 2);
+        if ($wantsFinancial || $wantsInventory) {
+            $sections = [];
+            $toolsExecuted = [];
 
-            if (empty($lowStockItems)) {
-                $answer = "✅ **ইনভেন্টরি অবস্থা সন্তোষজনক:**\n\nবর্তমানে কোনো পণ্যের মারাত্মক লো-স্টক নেই।\n- **মোট ইনভেন্টরি ভ্যালুয়েশন:** BDT {$totalValuation}\n\nসব পণ্যের পর্যাপ্ত স্টক রয়েছে।";
-            } else {
-                $answer = "⚠️ **লো-স্টক পণ্যের তালিকা ও সতর্কতা:**\n\n";
-                foreach (array_slice($lowStockItems, 0, 5) as $item) {
-                    $name = $item['name'] ?? $item['product_name'] ?? 'Product';
-                    $stock = $item['stock'] ?? $item['current_stock'] ?? $item['stock_quantity'] ?? 0;
-                    $answer .= "- **{$name}**: অবশিষ্ট স্টক মাত্র **{$stock}** টি\n";
-                }
-                $answer .= "\n💡 *পরামর্শ: গ্রাহকের অর্ডার বাতিল হওয়া রোধ করতে দ্রুত সাপ্লায়ারের কাছে রি-অর্ডার রিকুইজিশন তৈরি করুন।*";
+            if ($wantsFinancial) {
+                $sections[] = $this->buildFinancialReportSection($question, $context);
+                $toolsExecuted[] = 'financial_analytics';
             }
 
-            return ['answer' => $answer, 'tools' => ['inventory_analytics']];
+            if ($wantsInventory) {
+                $sections[] = $this->buildInventoryReportSection($question, $context);
+                $toolsExecuted[] = 'inventory_analytics';
+            }
+
+            return [
+                'answer' => implode("\n\n---\n\n", $sections),
+                'tools'  => $toolsExecuted,
+            ];
         }
 
         // 3. Top-selling / Product performance inquiries
@@ -458,31 +442,6 @@ class OwnerAiChatController extends Controller
                     . "💡 *পরামর্শ: আপনি 'আজকের সেলস', 'টপ সেলিং প্রোডাক্ট', 'ইনভেন্টরি স্টক' অথবা 'লাভ ও মার্জিন' সম্পর্কে জানতে পারেন।*";
 
             return ['answer' => $answer, 'tools' => ['customer_insights']];
-        }
-
-        // 5. Financial, Profit Margin & P&L Inquiries
-        if (preg_match('/(?:প্রফিট|লাভ|মার্জিন|profit|margin|cogs|লাভ-ক্ষতি|পিঅ্যান্ডএল|p&l|খরচ-লাভ)/iu', $q)) {
-            $res = $this->runtimeEngine->executeTool(
-                tool: $this->financialTool,
-                arguments: [],
-                context: $context,
-                agent: $this->agent
-            );
-
-            $data = $res->data;
-            $grossSales = number_format((float) ($data['gross_sales'] ?? 0), 2);
-            $cogs = number_format((float) ($data['cogs'] ?? 0), 2);
-            $grossProfit = number_format((float) ($data['gross_profit'] ?? 0), 2);
-            $marginRate = isset($data['gross_margin_rate']) ? round(((float) $data['gross_margin_rate']) * 100, 1) . '%' : '০%';
-
-            $answer = "📈 **ব্যবসার লাভ ও আর্থিক মার্জিন সারাংশ:**\n\n"
-                    . "- **সর্বমোট বিক্রয় (Gross Sales):** BDT {$grossSales}\n"
-                    . "- **পণ্যের পাইকারি খরচ (COGS):** BDT {$cogs}\n"
-                    . "- **গ্রস প্রফিট (Gross Profit):** BDT {$grossProfit}\n"
-                    . "- **গ্রস মার্জিন রেট:** {$marginRate}\n\n"
-                    . "💡 *পরামর্শ: উচ্চ মার্জিনের পণ্যগুলোতে ফোকাস বাড়িয়ে গড় মুনাফা বৃদ্ধি করা সম্ভব।*";
-
-            return ['answer' => $answer, 'tools' => ['financial_analytics']];
         }
 
         // 6. Employee & Salesperson Performance Inquiries
@@ -582,5 +541,133 @@ class OwnerAiChatController extends Controller
                 . "💡 *কৌশলগত পরামর্শ: আপনার ব্যবসায়ের চলতি পারফরম্যান্স বিশ্লেষণ করে পরামর্শ হলো—সর্বাধিক বিক্রিত পণ্যগুলোর স্টক বজায় রাখুন এবং পেন্ডিং অর্ডারগুলো দ্রুত গ্রাহকের ঠিকানায় ডেলিভারি সম্পন্ন করুন।*";
 
         return ['answer' => $answer, 'tools' => ['business_overview']];
+    }
+
+    /**
+     * Build grounded financial, profit, and margin summary for a natural language query.
+     */
+    private function buildFinancialReportSection(string $question, AgentContext $context): string
+    {
+        $res = $this->runtimeEngine->executeTool(
+            tool: $this->financialTool,
+            arguments: ['query' => $question],
+            context: $context,
+            agent: $this->agent
+        );
+
+        $data = $res->data;
+        $periodLabel = $data['period_label'] ?? (($data['start_date'] ?? '') . ' – ' . ($data['end_date'] ?? ''));
+        $completedCount = (int) ($data['completed_orders_count'] ?? 0);
+        $pendingCount = (int) ($data['pending_orders_count'] ?? 0);
+        $pendingValue = number_format((float) ($data['pending_orders_value'] ?? 0), 2);
+        $grossSales = number_format((float) ($data['gross_sales'] ?? 0), 2);
+        $cogs = number_format((float) ($data['cogs'] ?? 0), 2);
+        $grossProfit = number_format((float) ($data['gross_profit'] ?? 0), 2);
+        $grossMargin = round(((float) ($data['gross_margin_rate'] ?? 0)) * 100, 1) . '%';
+
+        $lines = [
+            "📈 **লাভ ও আর্থিক মার্জিন সারাংশ — {$periodLabel}:**",
+            "- **সম্পন্ন অর্ডার (Completed):** {$completedCount} টি",
+            "- **নিশ্চিত বিক্রয় (Gross Sales):** BDT {$grossSales}",
+            "- **পণ্যের ক্রয়মূল্য (COGS):** BDT {$cogs}",
+            "- **গ্রস প্রফিট (Gross Profit):** BDT {$grossProfit} (মার্জিন: {$grossMargin})",
+        ];
+
+        if (($data['net_profit'] ?? null) !== null) {
+            $netProfit = number_format((float) $data['net_profit'], 2);
+            $netMargin = round(((float) ($data['net_margin_rate'] ?? 0)) * 100, 1) . '%';
+            $opEx = number_format((float) ($data['operating_expenses'] ?? 0), 2);
+            $lines[] = "- **পরিচালন ব্যয় (Operating Expense):** BDT {$opEx}";
+            $lines[] = "- **নিট লাভ (Net Profit):** BDT {$netProfit} (নিট মার্জিন: {$netMargin})";
+        } else {
+            $lines[] = "- **নিট লাভ (Net Profit):** আলাদা অপারেটিং খরচের শিট আপলোড না থাকায় বর্তমান হিসাব গ্রস প্রফিট (`BDT {$grossProfit}`) ভিত্তিক।";
+        }
+
+        if ($pendingCount > 0) {
+            $lines[] = "- **পেন্ডিং/চলমান অর্ডার পাইপলাইন:** {$pendingCount} টি অর্ডার (মোট মূল্য: BDT {$pendingValue}) — ডেলিভারি সম্পন্ন হলে রেভিনিউতে যুক্ত হবে।";
+        }
+
+        $allTimeCount = (int) ($data['all_time_completed_count'] ?? 0);
+        if ($completedCount === 0 && $allTimeCount > 0) {
+            $allGross = number_format((float) ($data['all_time_gross_sales'] ?? 0), 2);
+            $allProfit = number_format((float) ($data['all_time_gross_profit'] ?? 0), 2);
+            $allMargin = round(((float) ($data['all_time_margin_rate'] ?? 0)) * 100, 1) . '%';
+            $lines[] = "- **সর্বমোট পূর্ববর্তী সম্পন্ন বিক্রয় ({$allTimeCount} টি অর্ডার):** BDT {$allGross} (লাভ: BDT {$allProfit}, মার্জিন: {$allMargin})";
+        }
+
+        return implode("\n", $lines);
+    }
+
+    /**
+     * Build grounded inventory health, stock-out, low-stock, and dead-stock summary.
+     */
+    private function buildInventoryReportSection(string $question, AgentContext $context): string
+    {
+        $res = $this->runtimeEngine->executeTool(
+            tool: $this->inventoryTool,
+            arguments: ['low_stock_threshold' => 10, 'limit' => 20],
+            context: $context,
+            agent: $this->agent
+        );
+
+        $data = $res->data;
+        $totalSkus = (int) ($data['total_skus'] ?? 0);
+        $totalUnits = (int) round((float) ($data['total_stock_units'] ?? 0));
+        $costVal = number_format((float) ($data['total_inventory_cost'] ?? 0), 2);
+        $retailVal = number_format((float) ($data['total_inventory_valuation'] ?? $data['total_inventory_value'] ?? 0), 2);
+
+        $items = $data['items'] ?? [];
+        $outOfStock = $data['out_of_stock_items'] ?? array_values(array_filter(
+            $items,
+            fn ($item) => (float) ($item['quantity_available'] ?? $item['stock'] ?? 0) <= 0
+        ));
+        $lowStock = $data['low_stock_items'] ?? array_values(array_filter(
+            $items,
+            fn ($item) => (float) ($item['quantity_available'] ?? $item['stock'] ?? 0) > 0
+                && (float) ($item['quantity_available'] ?? $item['stock'] ?? 0) <= 10
+        ));
+        $deadStock = $data['dead_stock_items'] ?? [];
+
+        $lines = [
+            "📦 **ইনভেন্টরি, স্টক-আউট ও ডেড স্টক সারাংশ:**",
+            "- **সক্রিয় SKU:** {$totalSkus} টি | **মোট মজুদ ইউনিট:** {$totalUnits} টি",
+            "- **মোট স্টক মূল্য (ক্রয়মূল্যে COGS):** BDT {$costVal} | **বিক্রয়মূল্যে:** BDT {$retailVal}",
+        ];
+
+        if (! empty($outOfStock)) {
+            $lines[] = "\n❌ **স্টক-আউট পণ্য (" . count($outOfStock) . " টি):**";
+            foreach (array_slice($outOfStock, 0, 5) as $item) {
+                $name = $item['name'] ?? $item['product_name'] ?? 'Product';
+                $sku = $item['sku'] ?? 'N/A';
+                $lines[] = "  • **{$name}** (`{$sku}`) — স্টক: **0** টি";
+            }
+        } else {
+            $lines[] = "\n✅ **স্টক-আউট পণ্য:** বর্তমানে কোনো পণ্য স্টক-আউট নয়।";
+        }
+
+        if (! empty($lowStock)) {
+            $lines[] = "\n⚠️ **লো-স্টক সতর্কতা (" . count($lowStock) . " টি):**";
+            foreach (array_slice($lowStock, 0, 5) as $item) {
+                $name = $item['name'] ?? $item['product_name'] ?? 'Product';
+                $qty = (int) round((float) ($item['quantity_available'] ?? $item['stock'] ?? 0));
+                $lines[] = "  • **{$name}** — অবশিষ্ট: **{$qty}** টি";
+            }
+        }
+
+        $wantsDeadStock = (bool) preg_match('/(?:ডেড\s*স্টক|dead\s*stock|অবিক্রিত|slow)/iu', $question);
+        if ($wantsDeadStock || ! empty($deadStock)) {
+            if (! empty($deadStock)) {
+                $lines[] = "\n⏸️ **সম্ভাব্য ডেড স্টক (গত ৩০ দিনে সম্পন্ন/নথিভুক্ত সেলস-আইটেমহীন মজুদ):**";
+                foreach (array_slice($deadStock, 0, 5) as $item) {
+                    $name = $item['name'] ?? $item['product_name'] ?? 'Product';
+                    $qty = (int) round((float) ($item['quantity_available'] ?? $item['stock'] ?? 0));
+                    $lines[] = "  • **{$name}** — অবিক্রিত মজুদ: **{$qty}** টি (ক্রয়মূল্য: BDT " . number_format((float) ($item['inventory_cost'] ?? 0), 2) . ")";
+                }
+            } else {
+                $lines[] = "\n✅ **ডেড স্টক:** গত ৩০ দিনে পজিটিভ মজুদে কোনো অবিক্রিত ডেড স্টক পাওয়া যায়নি।";
+            }
+        }
+
+        return implode("\n", $lines);
     }
 }

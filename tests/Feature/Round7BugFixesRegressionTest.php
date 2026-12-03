@@ -234,4 +234,81 @@ class Round7BugFixesRegressionTest extends TestCase
         $this->assertArrayHasKey('total', $metrics['overview']['ai_resolution']);
         $this->assertArrayHasKey('human_needed', $metrics['overview']['ai_resolution']);
     }
+
+    public function test_widget_multi_turn_order_status_verification_never_creates_new_order(): void
+    {
+        $ws = Workspace::create(['name' => 'Status Shop', 'slug' => 'status-shop']);
+        $ch = Channel::create(['slug' => 'website', 'name' => 'Website', 'is_active' => true]);
+        $acc = ChannelAccount::create([
+            'channel_id'   => $ch->id,
+            'workspace_id' => $ws->id,
+            'name'         => 'Web Widget',
+            'external_id'  => 'wid-status',
+            'access_token' => 'tok',
+        ]);
+
+        // Existing order created in Session 1
+        $sess1 = Conversation::create([
+            'channel_account_id' => $acc->id,
+            'external_user_id'   => 'vis_s1',
+            'customer_name'      => 'Nadia',
+            'status'             => 'open',
+            'last_direction'     => 'inbound',
+            'last_message'       => 'confirm',
+            'last_message_at'    => now(),
+        ]);
+        WorkspaceOrder::create([
+            'workspace_id'     => $ws->id,
+            'conversation_id'  => $sess1->id,
+            'order_number'     => 'ORD-261203-9J70',
+            'channel'          => 'website',
+            'customer_name'    => 'Nadia',
+            'customer_phone'   => '01911223344',
+            'delivery_address' => 'Chittagong Agrabad',
+            'product_summary'  => 'Linen 3-Piece',
+            'order_amount'     => 2200,
+            'delivery_fee'     => 130,
+            'status'           => 'pending',
+        ]);
+
+        // Different visitor Session 2 asks without phone, then sends ONLY phone number
+        $sess2 = Conversation::create([
+            'channel_account_id' => $acc->id,
+            'external_user_id'   => 'vis_s2',
+            'customer_name'      => 'Web Visitor',
+            'status'             => 'open',
+            'last_direction'     => 'inbound',
+            'last_message'       => '#ORD-261203-9J70 er status ki?',
+            'last_message_at'    => now(),
+        ]);
+        $msg1 = Message::create([
+            'conversation_id' => $sess2->id,
+            'direction'       => 'inbound',
+            'type'            => 'text',
+            'body'            => '#ORD-261203-9J70 er status ki?',
+            'status'          => 'delivered',
+        ]);
+
+        $css = app(\App\AI\Orchestration\CustomerSupportService::class);
+        $reply1 = $css->handleConversation($sess2, $msg1);
+        $this->assertNotNull($reply1);
+        $this->assertStringContainsString('নিবন্ধিত মোবাইল নম্বরটি প্রদান করুন', $reply1->body);
+        $this->assertSame('ORD-261203-9J70', $sess2->fresh()->metadata['pending_order_status_lookup']['order_number'] ?? null);
+        $this->assertSame(1, WorkspaceOrder::where('workspace_id', $ws->id)->count());
+
+        // Turn 2: Visitor sends ONLY phone number "01911223344"
+        $msg2 = Message::create([
+            'conversation_id' => $sess2->id,
+            'direction'       => 'inbound',
+            'type'            => 'text',
+            'body'            => '01911223344',
+            'status'          => 'delivered',
+        ]);
+        $reply2 = $css->handleConversation($sess2, $msg2);
+        $this->assertNotNull($reply2);
+        $this->assertStringContainsString('ORD-261203-9J70', $reply2->body);
+        $this->assertStringContainsString('Pending', $reply2->body);
+        $this->assertArrayNotHasKey('pending_order_status_lookup', $sess2->fresh()->metadata ?? []);
+        $this->assertSame(1, WorkspaceOrder::where('workspace_id', $ws->id)->count());
+    }
 }

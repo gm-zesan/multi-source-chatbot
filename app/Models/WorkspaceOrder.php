@@ -44,6 +44,17 @@ class WorkspaceOrder extends Model
         'captured_at'           => 'datetime',
     ];
 
+    protected static function booted(): void
+    {
+        static::deleted(function (WorkspaceOrder $order): void {
+            if (! empty($order->workspace_id) && ! empty($order->order_number)) {
+                AnalyticsOrder::where('workspace_id', $order->workspace_id)
+                    ->where('order_number', $order->order_number)
+                    ->delete();
+            }
+        });
+    }
+
     public function workspace(): BelongsTo
     {
         return $this->belongsTo(Workspace::class);

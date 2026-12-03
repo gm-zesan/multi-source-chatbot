@@ -88,10 +88,10 @@
                     <span class="text-2xs text-light-muted dark:text-dark-muted">১০০% ফ্রি লিমিট পলিসি কার্যকর</span>
                 </div>
                 <h3 class="text-xs font-bold text-light-text dark:text-dark-text flex items-center gap-1.5">
-                    <i class="ri-whatsapp-line text-emerald-500"></i> Meta WhatsApp & Messenger Free Quota Monitor
+                    <i class="ri-messenger-line text-brand-500"></i> Meta Messenger Live &amp; WhatsApp Quota Preview (In Progress)
                 </h3>
                 <p class="text-2xs text-light-text-secondary dark:text-dark-text-secondary max-w-2xl">
-                    মেটার অফিসিয়াল পলিসি অনুযায়ী প্রতি মাসে প্রথম ১,০০০টি WhatsApp কাস্টমার সার্ভিস মেসেজ এবং Facebook Messenger-এ ২৪ ঘণ্টার সকল রিপ্লাই সম্পূর্ণ ফ্রি ($০.০০ চার্জ)।
+                    Facebook Messenger-এ ২৪ ঘণ্টার কাস্টমার সার্ভিস রিপ্লাই বর্তমানে লাইভ ও ফ্রি ($০.০০ চার্জ)। WhatsApp Business Cloud API (প্রতি মাসে ১,০০০ ফ্রি সার্ভিস কনভারসেশন কোটা) বর্তমানে In Progress পর্যায়ে রয়েছে।
                 </p>
             </div>
             <div class="flex flex-wrap items-center gap-3 sm:gap-4 flex-shrink-0">
@@ -280,9 +280,9 @@
 
             <div class="p-3 bg-light-canvas/50 dark:bg-dark-canvas/50 border-t border-light-border dark:border-dark-border flex items-center justify-between">
                 <span class="text-3xs text-light-muted dark:text-dark-muted">Meta Cloud API</span>
-                <button type="button" class="app-btn app-btn-primary !h-7 !px-2.5 text-2xs flex items-center gap-1.5" data-bs-toggle="modal" data-bs-target="#connectWhatsAppModal">
-                    <i class="ri-add-line"></i>
-                    <span>Connect WhatsApp</span>
+                <button type="button" disabled class="app-btn app-btn-secondary !h-7 !px-2.5 text-2xs flex items-center gap-1.5 opacity-60 cursor-not-allowed">
+                    <i class="ri-time-line"></i>
+                    <span>Coming Soon (In Progress)</span>
                 </button>
             </div>
         </div>
@@ -400,9 +400,9 @@
 
             <div class="p-3 bg-light-canvas/50 dark:bg-dark-canvas/50 border-t border-light-border dark:border-dark-border flex items-center justify-between">
                 <span class="text-3xs text-light-muted dark:text-dark-muted">BotFather API</span>
-                <button type="button" class="app-btn app-btn-primary !h-7 !px-2.5 text-2xs flex items-center gap-1.5" data-bs-toggle="modal" data-bs-target="#connectTelegramModal">
-                    <i class="ri-add-line"></i>
-                    <span>Connect Telegram</span>
+                <button type="button" disabled class="app-btn app-btn-secondary !h-7 !px-2.5 text-2xs flex items-center gap-1.5 opacity-60 cursor-not-allowed">
+                    <i class="ri-road-map-line"></i>
+                    <span>Coming Soon (Planned)</span>
                 </button>
             </div>
         </div>
@@ -461,9 +461,9 @@
 
             <div class="p-3 bg-light-canvas/50 dark:bg-dark-canvas/50 border-t border-light-border dark:border-dark-border flex items-center justify-between">
                 <span class="text-3xs text-light-muted dark:text-dark-muted">TikTok for Business</span>
-                <button type="button" class="app-btn app-btn-primary !h-7 !px-2.5 text-2xs flex items-center gap-1.5" data-bs-toggle="modal" data-bs-target="#connectTikTokModal">
-                    <i class="ri-add-line"></i>
-                    <span>Connect TikTok</span>
+                <button type="button" disabled class="app-btn app-btn-secondary !h-7 !px-2.5 text-2xs flex items-center gap-1.5 opacity-60 cursor-not-allowed">
+                    <i class="ri-road-map-line"></i>
+                    <span>Coming Soon (Planned)</span>
                 </button>
             </div>
         </div>
@@ -527,179 +527,4 @@
     </div>
 </div>
 
-{{-- Modal: Connect WhatsApp Business --}}
-<div class="modal fade" id="connectWhatsAppModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content rounded-2xl border border-light-border dark:border-dark-border bg-light-surface dark:bg-dark-surface shadow-2xl p-5">
-            <div class="flex items-center justify-between pb-3 border-b border-light-border dark:border-dark-border mb-4">
-                <h3 class="text-sm font-bold text-light-text dark:text-dark-text flex items-center gap-2">
-                    <i class="ri-whatsapp-fill text-emerald-500"></i>
-                    <span>Connect WhatsApp Business Cloud API</span>
-                </h3>
-                <button type="button" class="text-light-muted hover:text-light-text dark:text-dark-muted dark:hover:text-dark-text" data-bs-dismiss="modal">
-                    <i class="ri-close-line text-lg"></i>
-                </button>
-            </div>
-
-            <form action="{{ route('channels.store') }}" method="POST">
-                @csrf
-                <input type="hidden" name="channel_slug" value="whatsapp">
-                <input type="hidden" name="workspace_id" value="{{ $workspace->id }}">
-
-                <div class="space-y-3.5">
-                    <div>
-                        <label for="wa_display_name" class="block text-xs font-semibold text-light-text dark:text-dark-text mb-1">
-                            Phone Label / Display Name <span class="text-rose-500">*</span>
-                        </label>
-                        <input type="text" id="wa_display_name" name="display_name" required placeholder="e.g. Sales Desk (+8801700000000)" class="app-input w-full text-xs">
-                    </div>
-
-                    <div>
-                        <label for="wa_external_id" class="block text-xs font-semibold text-light-text dark:text-dark-text mb-1">
-                            WhatsApp Phone Number ID <span class="text-rose-500">*</span>
-                        </label>
-                        <input type="text" id="wa_external_id" name="external_id" required placeholder="e.g. 109283746592817" class="app-input w-full text-xs font-mono">
-                        <p class="text-3xs text-light-muted dark:text-dark-muted mt-1">Found in Meta App Dashboard &gt; WhatsApp &gt; API Setup &gt; Phone number ID.</p>
-                    </div>
-
-                    <div>
-                        <label for="wa_access_token" class="block text-xs font-semibold text-light-text dark:text-dark-text mb-1">
-                            System User Access Token <span class="text-rose-500">*</span>
-                        </label>
-                        <textarea id="wa_access_token" name="access_token" required rows="3" placeholder="EAAB..." class="app-textarea w-full text-xs font-mono"></textarea>
-                    </div>
-
-                    <div>
-                        <label for="wa_waba_id" class="block text-xs font-semibold text-light-text dark:text-dark-text mb-1">
-                            WhatsApp Business Account (WABA) ID <span class="text-3xs text-light-muted">(Optional)</span>
-                        </label>
-                        <input type="text" id="wa_waba_id" name="settings[waba_id]" placeholder="e.g. 109283746500000" class="app-input w-full text-xs font-mono">
-                    </div>
-
-                    <div class="p-2.5 rounded-lg bg-light-canvas/70 dark:bg-dark-canvas/70 border border-light-border dark:border-dark-border text-3xs space-y-1">
-                        <div class="font-semibold text-light-text dark:text-dark-text">Meta App Credentials Configured:</div>
-                        <div class="text-light-muted dark:text-dark-muted font-mono">App ID: 1769498847715600 | Secret: ••••••••</div>
-                        <div class="text-light-muted dark:text-dark-muted font-mono">Webhook URL: <span class="text-brand-500 select-all">{{ $webhookUrls['whatsapp'] }}</span></div>
-                    </div>
-                </div>
-
-                <div class="mt-5 pt-3 border-t border-light-border dark:border-dark-border flex justify-end gap-2">
-                    <button type="button" class="app-btn app-btn-secondary text-xs" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="app-btn app-btn-primary text-xs flex items-center gap-1.5">
-                        <i class="ri-checkbox-circle-line"></i>
-                        <span>Save & Connect WhatsApp</span>
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-
-{{-- Modal: Connect Telegram --}}
-<div class="modal fade" id="connectTelegramModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content rounded-2xl border border-light-border dark:border-dark-border bg-light-surface dark:bg-dark-surface shadow-2xl p-5">
-            <div class="flex items-center justify-between pb-3 border-b border-light-border dark:border-dark-border mb-4">
-                <h3 class="text-sm font-bold text-light-text dark:text-dark-text flex items-center gap-2">
-                    <i class="ri-telegram-fill text-sky-400"></i>
-                    <span>Connect Telegram Bot</span>
-                </h3>
-                <button type="button" class="text-light-muted hover:text-light-text dark:text-dark-muted dark:hover:text-dark-text" data-bs-dismiss="modal">
-                    <i class="ri-close-line text-lg"></i>
-                </button>
-            </div>
-
-            <form action="{{ route('channels.store') }}" method="POST">
-                @csrf
-                <input type="hidden" name="channel_slug" value="telegram">
-                <input type="hidden" name="workspace_id" value="{{ $workspace->id }}">
-
-                <div class="space-y-3.5">
-                    <div>
-                        <label for="tg_display_name" class="block text-xs font-semibold text-light-text dark:text-dark-text mb-1">
-                            Bot Username / Label <span class="text-rose-500">*</span>
-                        </label>
-                        <input type="text" id="tg_display_name" name="display_name" required placeholder="@YourBrandBot" class="app-input w-full text-xs">
-                    </div>
-
-                    <div>
-                        <label for="tg_external_id" class="block text-xs font-semibold text-light-text dark:text-dark-text mb-1">
-                            Bot Username (without @) <span class="text-rose-500">*</span>
-                        </label>
-                        <input type="text" id="tg_external_id" name="external_id" required placeholder="YourBrandBot" class="app-input w-full text-xs font-mono">
-                    </div>
-
-                    <div>
-                        <label for="tg_access_token" class="block text-xs font-semibold text-light-text dark:text-dark-text mb-1">
-                            BotFather API Token <span class="text-rose-500">*</span>
-                        </label>
-                        <input type="text" id="tg_access_token" name="access_token" required placeholder="123456789:ABCdefGHIjklMNO..." class="app-input w-full text-xs font-mono">
-                    </div>
-                </div>
-
-                <div class="mt-5 pt-3 border-t border-light-border dark:border-dark-border flex justify-end gap-2">
-                    <button type="button" class="app-btn app-btn-secondary text-xs" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="app-btn app-btn-primary text-xs flex items-center gap-1.5">
-                        <i class="ri-checkbox-circle-line"></i>
-                        <span>Save & Connect Telegram</span>
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-
-{{-- Modal: Connect TikTok --}}
-<div class="modal fade" id="connectTikTokModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content rounded-2xl border border-light-border dark:border-dark-border bg-light-surface dark:bg-dark-surface shadow-2xl p-5">
-            <div class="flex items-center justify-between pb-3 border-b border-light-border dark:border-dark-border mb-4">
-                <h3 class="text-sm font-bold text-light-text dark:text-dark-text flex items-center gap-2">
-                    <i class="ri-tiktok-fill text-pink-500"></i>
-                    <span>Connect TikTok for Business</span>
-                </h3>
-                <button type="button" class="text-light-muted hover:text-light-text dark:text-dark-muted dark:hover:text-dark-text" data-bs-dismiss="modal">
-                    <i class="ri-close-line text-lg"></i>
-                </button>
-            </div>
-
-            <form action="{{ route('channels.store') }}" method="POST">
-                @csrf
-                <input type="hidden" name="channel_slug" value="tiktok">
-                <input type="hidden" name="workspace_id" value="{{ $workspace->id }}">
-
-                <div class="space-y-3.5">
-                    <div>
-                        <label for="tt_display_name" class="block text-xs font-semibold text-light-text dark:text-dark-text mb-1">
-                            TikTok Account Handle / Title <span class="text-rose-500">*</span>
-                        </label>
-                        <input type="text" id="tt_display_name" name="display_name" required placeholder="@YourBrandOfficial" class="app-input w-full text-xs">
-                    </div>
-
-                    <div>
-                        <label for="tt_external_id" class="block text-xs font-semibold text-light-text dark:text-dark-text mb-1">
-                            TikTok Open ID / Business ID <span class="text-rose-500">*</span>
-                        </label>
-                        <input type="text" id="tt_external_id" name="external_id" required placeholder="tt_open_id_12345" class="app-input w-full text-xs font-mono">
-                    </div>
-
-                    <div>
-                        <label for="tt_access_token" class="block text-xs font-semibold text-light-text dark:text-dark-text mb-1">
-                            Access Token <span class="text-rose-500">*</span>
-                        </label>
-                        <input type="password" id="tt_access_token" name="access_token" required placeholder="act.tiktok_access_token_..." class="app-input w-full text-xs font-mono">
-                    </div>
-                </div>
-
-                <div class="mt-5 pt-3 border-t border-light-border dark:border-dark-border flex justify-end gap-2">
-                    <button type="button" class="app-btn app-btn-secondary text-xs" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="app-btn app-btn-primary text-xs flex items-center gap-1.5">
-                        <i class="ri-checkbox-circle-line"></i>
-                        <span>Save & Connect TikTok</span>
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
 @endsection

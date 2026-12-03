@@ -45,7 +45,7 @@
                 <span class="text-text-secondary font-medium">Knowledge Base</span>
             </div>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
             @can(\App\Enums\Permissions\FAQPermission::UPDATE->value)
                 <button type="button" class="app-btn app-btn-secondary" id="btn-reindex-all" onclick="triggerReindexAll()">
                     <i class="ri-refresh-line" id="reindex-btn-icon"></i>
@@ -66,7 +66,7 @@
     </div>
 
     {{-- Content Type Navigation Pills --}}
-    <div class="flex items-center gap-1 p-1 bg-surface border border-border rounded-lg overflow-x-auto w-fit">
+    <div class="flex flex-wrap items-center gap-1.5 p-1.5 bg-surface border border-border rounded-lg w-full sm:w-fit max-w-full">
         @if ($canViewFaqs)
             <button type="button" class="kb-pill-btn app-btn {{ $activeTab === 'faqs' ? 'app-btn-primary' : 'app-btn-secondary' }} text-xs" id="tab-btn-faqs" onclick="switchTab('faqs')">
                 <i class="ri-question-answer-line"></i> FAQs (Q&A)
@@ -124,7 +124,7 @@
                         <thead>
                             <tr>
                                 <th style="width: 70px;" class="no-sort">
-                                    <div class="flex items-center gap-2">
+                                    <div class="flex flex-wrap items-center gap-2">
                                         <input type="checkbox" class="app-checkbox app-select-all-checkbox" title="Select All">
                                         <span>#</span>
                                     </div>
@@ -177,7 +177,7 @@
                         <thead>
                             <tr>
                                 <th style="width: 70px;" class="no-sort">
-                                    <div class="flex items-center gap-2">
+                                    <div class="flex flex-wrap items-center gap-2">
                                         <input type="checkbox" class="app-checkbox app-select-all-checkbox" title="Select All">
                                         <span>#</span>
                                     </div>
@@ -338,7 +338,7 @@
             <div class="modal-dialog w-full max-w-5xl app-card shadow-modal overflow-hidden transition-all duration-200 my-auto">
                 <div class="modal-content border-0 bg-transparent flex flex-col max-h-[90vh]">
                     <div class="app-card-header flex items-center justify-between border-b border-light-border dark:border-dark-border px-4 py-3 bg-light-surface dark:bg-dark-surface">
-                        <div class="flex items-center gap-2">
+                        <div class="flex flex-wrap items-center gap-2">
                             <i id="modalFileIcon" class="ri-file-search-line text-brand-500 text-lg"></i>
                             <div>
                                 <h5 class="text-xs font-semibold text-light-text dark:text-dark-text mb-0" id="documentDetailsModalLabel">Document Preview & Details</h5>
@@ -526,7 +526,7 @@
                                 <i class="ri-download-2-line"></i> Download Original File
                             </a>
                         </div>
-                        <div class="flex items-center gap-2">
+                        <div class="flex flex-wrap items-center gap-2">
                             @if(Auth::user()?->isSuperAdmin())
                                 <a href="{{ route('simulator.index') }}"
                                     class="app-btn app-btn-primary !h-7 !text-2xs flex items-center gap-1" id="modalAskSimulatorBtn">
@@ -545,7 +545,7 @@
             <div class="modal-dialog w-full max-w-5xl app-card shadow-modal overflow-hidden transition-all duration-200 my-auto">
                 <div class="modal-content border-0 bg-transparent flex flex-col max-h-[90vh]">
                     <div class="app-card-header flex items-center justify-between border-b border-light-border dark:border-dark-border px-4 py-3 bg-light-surface dark:bg-dark-surface">
-                        <div class="flex items-center gap-2">
+                        <div class="flex flex-wrap items-center gap-2">
                             <i class="ri-table-line text-amber-500 text-lg"></i>
                             <div>
                                 <h5 class="text-xs font-semibold text-light-text dark:text-dark-text mb-0" id="spreadsheetMappingModalLabel">Confirm Spreadsheet Schema & Column Mappings</h5>

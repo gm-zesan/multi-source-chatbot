@@ -55,37 +55,37 @@
                         <div class="overflow-x-auto">
                             <table class="w-full text-left text-xs font-mono">
                                 <thead>
-                                    <tr class="border-b border-light-border dark:border-dark-border text-light-muted dark:text-dark-muted">
-                                        <th class="py-2">Identifier</th>
-                                        <th class="py-2">Type</th>
-                                        <th class="py-2">Purpose</th>
-                                        <th class="py-2">Duration</th>
+                                    <tr class="border-b border-light-border dark:border-dark-border text-light-muted dark:text-dark-muted font-sans">
+                                        <th class="py-2">{{ __('public.cookies.col_identifier') }}</th>
+                                        <th class="py-2">{{ __('public.cookies.col_type') }}</th>
+                                        <th class="py-2">{{ __('public.cookies.col_purpose') }}</th>
+                                        <th class="py-2">{{ __('public.cookies.col_duration') }}</th>
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-light-border/40 dark:divide-dark-border/40 text-light-text dark:text-dark-text">
                                     <tr>
                                         <td class="py-2 text-brand-600 dark:text-brand-400 font-bold">XSRF-TOKEN</td>
-                                        <td class="py-2">Cookie</td>
-                                        <td class="py-2 font-sans">CSRF Security Verification</td>
-                                        <td class="py-2">Session</td>
+                                        <td class="py-2 font-sans">{{ __('public.cookies.type_cookie') }}</td>
+                                        <td class="py-2 font-sans">{{ __('public.cookies.xsrf_purpose') }}</td>
+                                        <td class="py-2 font-sans">{{ __('public.cookies.dur_120m') }}</td>
                                     </tr>
                                     <tr>
                                         <td class="py-2 text-brand-600 dark:text-brand-400 font-bold">laravel-session</td>
-                                        <td class="py-2">Cookie</td>
-                                        <td class="py-2 font-sans">Encrypted Session Identifier (HttpOnly, Lax)</td>
-                                        <td class="py-2">120 Minutes</td>
+                                        <td class="py-2 font-sans">{{ __('public.cookies.type_cookie') }}</td>
+                                        <td class="py-2 font-sans">{{ __('public.cookies.session_purpose') }}</td>
+                                        <td class="py-2 font-sans">{{ __('public.cookies.dur_120m') }}</td>
                                     </tr>
                                     <tr>
                                         <td class="py-2 text-brand-600 dark:text-brand-400 font-bold">app_locale</td>
-                                        <td class="py-2">Cookie</td>
-                                        <td class="py-2 font-sans">Selected Language Preference (EN / BN)</td>
-                                        <td class="py-2">Persistent</td>
+                                        <td class="py-2 font-sans">{{ __('public.cookies.type_cookie') }}</td>
+                                        <td class="py-2 font-sans">{{ __('public.cookies.locale_purpose') }}</td>
+                                        <td class="py-2 font-sans">{{ __('public.cookies.dur_persistent') }}</td>
                                     </tr>
                                     <tr>
                                         <td class="py-2 text-brand-600 dark:text-brand-400 font-bold">agy_admin_theme</td>
-                                        <td class="py-2">LocalStorage</td>
-                                        <td class="py-2 font-sans">Theme Selection (Dark / Light)</td>
-                                        <td class="py-2">Persistent</td>
+                                        <td class="py-2 font-sans">{{ __('public.cookies.type_local_storage') }}</td>
+                                        <td class="py-2 font-sans">{{ __('public.cookies.theme_purpose') }}</td>
+                                        <td class="py-2 font-sans">{{ __('public.cookies.dur_persistent') }}</td>
                                     </tr>
                                 </tbody>
                             </table>
@@ -104,8 +104,13 @@
                                 <tbody class="divide-y divide-light-border/40 dark:divide-dark-border/40 text-light-text dark:text-dark-text">
                                     <tr>
                                         <td class="py-2 text-sky-600 dark:text-sky-400 font-bold w-1/4">agy_widget_visitor_id</td>
-                                        <td class="py-2 font-sans">Retains active chat conversation visitor identifier in LocalStorage</td>
-                                        <td class="py-2 w-1/4">Persistent</td>
+                                        <td class="py-2 font-sans">{{ __('public.cookies.visitor_id_purpose') }}</td>
+                                        <td class="py-2 w-1/4 font-sans">{{ __('public.cookies.dur_24h') }}</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="py-2 text-sky-600 dark:text-sky-400 font-bold w-1/4">agy_widget_visitor_id_ts</td>
+                                        <td class="py-2 font-sans">{{ __('public.cookies.visitor_ts_purpose') }}</td>
+                                        <td class="py-2 w-1/4 font-sans">{{ __('public.cookies.dur_24h') }}</td>
                                     </tr>
                                 </tbody>
                             </table>

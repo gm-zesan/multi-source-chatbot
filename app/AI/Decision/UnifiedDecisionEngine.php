@@ -198,37 +198,14 @@ class UnifiedDecisionEngine implements DecisionEngineInterface
 
         // ── 0.7 Preflight Fast-Path: Customer Order Auto-Booking ───────────────
         if ($request->isCustomer && $request->conversation !== null) {
-            $convTags = is_array($request->conversation->ai_tags)
-                ? $request->conversation->ai_tags
-                : (json_decode((string) ($request->conversation->ai_tags ?? '[]'), true) ?: []);
-            $hasPendingOrderPhone = in_array('needs_phone', $convTags, true);
-            $normalizedQueryDigits = strtr($cleanQuery, ['০'=>'0','১'=>'1','২'=>'2','৩'=>'3','৪'=>'4','৫'=>'5','৬'=>'6','৭'=>'7','৮'=>'8','৯'=>'9']);
-            $hasPhoneNumber = (bool) preg_match('/(?:\+?88\s*0?|0)\s*1[3-9](?:[\s\-]*\d){8}/u', $normalizedQueryDigits, $mPhone);
-            $extractedPhone = $hasPhoneNumber ? preg_replace('/[^\d]/', '', (string) $mPhone[0]) : '';
-            if (strlen($extractedPhone) === 13 && str_starts_with($extractedPhone, '880')) {
-                $extractedPhone = substr($extractedPhone, 2);
-            }
-
-            $hasOrderIntent = (bool) preg_match('/(?:নিতে\s*চাই|কিনতে\s*চাই|কিনব|কিনবো|নিব|নিবো|নেব|অর্ডার\s*করব|অর্ডার\s*করতে\s*চাই|অর্ডার\s*দিতে\s*চাই|অর্ডার\s*নিব|অর্ডার\s*কনফার্ম|কনফার্ম\s*করো|কনফার্ম\s*করুন|বুকিং\s*দিন|পাঠিয়ে\s*দিন|পাঠান|order\s*korte\s*chai|order\s*korbo|confirm\s*koro|ok\s*confirm|confirm\s*order|nibo|kinbo|book\s*now|buy\s*now)/iu', $cleanQuery);
-            $hasExplicitStatusWords = (bool) preg_match('/(?:status|স্ট্যাটাস|অবস্থা|কবে\s*পাব|ট্র্যাক|track|tracking|কোথায়|কোথায়|পৌঁছাবে|ডেলিভারি\s*হয়েছে|ডেলিভারি\s*হয়েছে|ডেলিভারি\s*কবে|হস্তান্তর)/iu', $cleanQuery);
-            $hasOrderRefLookup = (bool) (
-                preg_match('/\b(ORD-[0-9A-Za-z\-]+)/i', $cleanQuery, $mOrdFast) ||
-                preg_match('/#\s*([0-9A-Za-z\-]{4,})/i', $cleanQuery, $mOrdFast) ||
-                preg_match('/(?:অর্ডার\s*(?:নম্বর|নং|আইডি|id|code))\s*[:=\-]?\s*([0-9A-Za-z\-]+)/ui', $cleanQuery, $mOrdFast)
-            );
-            $extractedOrdFast = $mOrdFast[1] ?? $mOrdFast[0] ?? '';
-            $isNotStatusInquiry = ! $hasExplicitStatusWords && ! ($hasOrderRefLookup && ! $hasOrderIntent);
-
-            // Deterministic Order Status Lookup Fast-Path (prevents order-capture hijacking & LLM misrouting)
-            if (! $isNotStatusInquiry && ($extractedOrdFast !== '' || ($hasExplicitStatusWords && $extractedPhone !== ''))) {
+            // Deterministic Order Status Lookup Fast-Path (handles Turn 1 status queries & Turn N+1 phone verifications)
+            $statusLookup = \App\AI\Tools\CustomerOrderStatusTool::extractStatusLookupIntent($cleanQuery, $request->conversation);
+            if ($statusLookup !== null) {
                 $latency = round((microtime(true) - $tStart) * 1000, 2);
-                $toolArgs = [];
-                if ($extractedOrdFast !== '') {
-                    $toolArgs['order_number'] = $extractedOrdFast;
-                }
-                if ($extractedPhone !== '') {
-                    $toolArgs['phone'] = $extractedPhone;
-                }
+                $toolArgs = array_filter([
+                    'order_number' => $statusLookup['order_number'] ?? null,
+                    'phone'        => $statusLookup['phone'] ?? null,
+                ], static fn ($v) => $v !== null && $v !== '');
 
                 return new DecisionResult(
                     schemaVersion: DecisionResult::SCHEMA_VERSION,
@@ -253,9 +230,17 @@ class UnifiedDecisionEngine implements DecisionEngineInterface
                 );
             }
 
-            if ($isNotStatusInquiry && ! $hasPendingOrderPhone && ($hasPhoneNumber || preg_match('/(?:confirm|কনফার্ম)/iu', $cleanQuery))) {
+            $convTags = is_array($request->conversation->ai_tags)
+                ? $request->conversation->ai_tags
+                : (json_decode((string) ($request->conversation->ai_tags ?? '[]'), true) ?: []);
+            $hasPendingOrderPhone = in_array('needs_phone', $convTags, true);
+            $normalizedQueryDigits = strtr($cleanQuery, ['০'=>'0','১'=>'1','২'=>'2','৩'=>'3','৪'=>'4','৫'=>'5','৬'=>'6','৭'=>'7','৮'=>'8','৯'=>'9']);
+            $hasPhoneNumber = (bool) preg_match('/(?:\+?88\s*0?|0)\s*1[3-9](?:[\s\-]*\d){8}/u', $normalizedQueryDigits);
+            $hasOrderIntent = (bool) preg_match('/(?:নিতে\s*চাই|কিনতে\s*চাই|কিনব|কিনবো|নিব|নিবো|নেব|অর্ডার\s*করব|অর্ডার\s*করতে\s*চাই|অর্ডার\s*দিতে\s*চাই|অর্ডার\s*নিব|অর্ডার\s*কনফার্ম|কনফার্ম\s*করো|কনফার্ম\s*করুন|বুকিং\s*দিন|পাঠিয়ে\s*দিন|পাঠান|order\s*korte\s*chai|order\s*korbo|confirm\s*koro|ok\s*confirm|confirm\s*order|nibo|kinbo|book\s*now|buy\s*now)/iu', $cleanQuery);
+
+            if (! $hasPendingOrderPhone && ($hasPhoneNumber || preg_match('/(?:confirm|কনফার্ম)/iu', $cleanQuery))) {
                 try {
-                    // Exclude the current inbound message itself when inspecting prior dialogue turns
+                    // Exclude the current inbound message itself and order-status verification dialogues
                     $recentBodies = $request->conversation->messages()
                         ->latest('id')
                         ->take(7)
@@ -263,13 +248,14 @@ class UnifiedDecisionEngine implements DecisionEngineInterface
                         ->filter(fn ($b) => trim((string) $b) !== $cleanQuery)
                         ->take(6)
                         ->implode(' ');
-                    if (preg_match('/(?:অর্ডার|নিতে\s*চাই|কিনতে\s*চাই|নিব|নিবো|নেব|nibo|kinbo|order|ফোন\s*নম্বর|ডেলিভারি\s*ঠিকানা)/iu', $recentBodies)) {
+                    if (preg_match('/(?:নিতে\s*চাই|কিনতে\s*চাই|নিব|নিবো|নেব|nibo|kinbo|order\s*korte|order\s*korbo|অর্ডার\s*সম্পন্ন\s*করতে|ফোন\s*নম্বরটি\s*কি\s*শেয়ার\s*করবেন|ডেলিভারি\s*ঠিকানা)/iu', $recentBodies)
+                        && ! preg_match('/(?:স্ট্যাটাস\s*যাচাই\s*করা\s*যাচ্ছে\s*না|রেজিস্টার্ড\s*ফোন|নিবন্ধিত\s*মোবাইল\s*নম্বর)/iu', $recentBodies)) {
                         $hasPendingOrderPhone = true;
                     }
                 } catch (\Throwable) {}
             }
 
-            if ($isNotStatusInquiry && ($hasOrderIntent || ($hasPendingOrderPhone && ($hasPhoneNumber || preg_match('/(?:confirm|কনফার্ম)/iu', $cleanQuery))))) {
+            if ($hasOrderIntent || ($hasPendingOrderPhone && ($hasPhoneNumber || preg_match('/(?:confirm|কনফার্ম)/iu', $cleanQuery)))) {
                 try {
                     $orderCapture = app(\App\Services\Commerce\OrderCaptureService::class);
                     $capturedOrder = $orderCapture->extractAndCapture(

@@ -90,6 +90,34 @@ class PublicPageController extends Controller
         return view('public.resources');
     }
 
+    public function resourceGuide(string $slug): View
+    {
+        $slugToKey = [
+            'spreadsheet-ingestion-guide' => 'g1',
+            'storefront-web-widget-embed' => 'g2',
+            'rbac-security-multi-tenancy' => 'g3',
+        ];
+
+        abort_unless(isset($slugToKey[$slug]), 404);
+
+        $guideKey = $slugToKey[$slug];
+        $guides = collect($slugToKey)->map(function (string $key, string $itemSlug) {
+            return [
+                'slug'  => $itemSlug,
+                'key'   => $key,
+                'title' => __("public.resources.{$key}_title"),
+                'tag'   => __("public.resources.{$key}_tag"),
+            ];
+        })->values()->all();
+
+        return view('public.resource-guide', [
+            'slug'     => $slug,
+            'guideKey' => $guideKey,
+            'guide'    => __("public.resources_guides.{$slug}"),
+            'guides'   => $guides,
+        ]);
+    }
+
     public function faq(): View
     {
         return view('public.faq');

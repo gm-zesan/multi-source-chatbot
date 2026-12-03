@@ -54,6 +54,107 @@ class CustomerOrderStatusTool extends AbstractGovernedTool
         ];
     }
 
+    /**
+     * Parse customer query + conversation state into order lookup parameters if this turn is an order-status inquiry
+     * (including Turn N+1 phone verification follow-ups).
+     *
+     * @return array{order_number?: string, phone?: string, from_pending_verification?: bool, is_status_inquiry: bool}|null
+     */
+    public static function extractStatusLookupIntent(string $query, ?\App\Models\Conversation $conversation = null): ?array
+    {
+        $clean = trim($query);
+        if ($clean === '') {
+            return null;
+        }
+
+        $normalizedDigits = strtr($clean, ['০'=>'0','১'=>'1','২'=>'2','৩'=>'3','৪'=>'4','৫'=>'5','৬'=>'6','৭'=>'7','৮'=>'8','৯'=>'9']);
+        $hasPhone = (bool) preg_match('/(?:\+?88\s*0?|0)\s*1[3-9](?:[\s\-]*\d){8}/u', $normalizedDigits, $mPhone);
+        $phone = $hasPhone ? (preg_replace('/[^\d]/', '', (string) $mPhone[0]) ?? '') : '';
+        if (strlen($phone) === 13 && str_starts_with($phone, '880')) {
+            $phone = substr($phone, 2);
+        }
+
+        $hasOrderIntent = (bool) preg_match('/(?:নিতে\s*চাই|কিনতে\s*চাই|কিনব|কিনবো|নিব|নিবো|নেব|অর্ডার\s*করব|অর্ডার\s*করতে\s*চাই|অর্ডার\s*দিতে\s*চাই|অর্ডার\s*নিব|অর্ডার\s*কনফার্ম|কনফার্ম\s*করো|কনফার্ম\s*করুন|বুকিং\s*দিন|পাঠিয়ে\s*দিন|পাঠান|order\s*korte\s*chai|order\s*korbo|confirm\s*koro|ok\s*confirm|confirm\s*order|nibo|kinbo|book\s*now|buy\s*now)/iu', $clean);
+        $hasExplicitStatusWords = (bool) preg_match('/(?:status|স্ট্যাটাস|অবস্থা|কবে\s*পাব|ট্র্যাক|track|tracking|কোথায়|কোথায়|পৌঁছাবে|ডেলিভারি\s*হয়েছে|ডেলিভারি\s*হয়েছে|ডেলিভারি\s*কবে|হস্তান্তর)/iu', $clean);
+
+        $extractedOrd = '';
+        if (
+            preg_match('/\b(ORD-[0-9A-Za-z\-]+)/i', $clean, $mOrd) ||
+            preg_match('/#\s*([0-9A-Za-z\-]{4,})/i', $clean, $mOrd) ||
+            preg_match('/(?:অর্ডার\s*(?:নম্বর|নং|আইডি|id|code))\s*[:=\-]?\s*([0-9A-Za-z\-]+)/ui', $clean, $mOrd)
+        ) {
+            $extractedOrd = trim((string) ($mOrd[1] ?? $mOrd[0] ?? ''));
+        }
+        $hasOrderRef = $extractedOrd !== '';
+
+        // Turn N+1: Conversation paused waiting for phone verification for an order status lookup
+        if ($conversation !== null) {
+            $pending = $conversation->metadata['pending_order_status_lookup'] ?? null;
+            if (is_array($pending) && ! empty($pending['order_number'])) {
+                $expired = isset($pending['expires_at']) && now()->toIso8601String() > (string) $pending['expires_at'];
+                if ($expired) {
+                    static::clearPendingStatusLookup($conversation);
+                } elseif ($phone !== '' && ! $hasOrderIntent) {
+                    return [
+                        'order_number'              => (string) $pending['order_number'],
+                        'phone'                     => $phone,
+                        'from_pending_verification' => true,
+                        'is_status_inquiry'         => true,
+                    ];
+                }
+            }
+        }
+
+        if (! $hasExplicitStatusWords && ! ($hasOrderRef && ! $hasOrderIntent)) {
+            return null;
+        }
+
+        if ($extractedOrd === '' && ! ($hasExplicitStatusWords && $phone !== '')) {
+            return null;
+        }
+
+        $result = ['is_status_inquiry' => true];
+        if ($extractedOrd !== '') {
+            $result['order_number'] = $extractedOrd;
+        }
+        if ($phone !== '') {
+            $result['phone'] = $phone;
+        }
+
+        return $result;
+    }
+
+    public static function setPendingStatusLookup(?\App\Models\Conversation $conversation, string $orderNumber): void
+    {
+        if ($conversation === null || trim($orderNumber) === '') {
+            return;
+        }
+
+        $meta = is_array($conversation->metadata) ? $conversation->metadata : [];
+        $meta['pending_order_status_lookup'] = [
+            'order_number' => trim($orderNumber),
+            'expires_at'   => now()->addMinutes(15)->toIso8601String(),
+        ];
+        $conversation->metadata = $meta;
+        if ($conversation->exists) {
+            $conversation->save();
+        }
+    }
+
+    public static function clearPendingStatusLookup(?\App\Models\Conversation $conversation): void
+    {
+        if ($conversation === null || empty($conversation->metadata['pending_order_status_lookup'])) {
+            return;
+        }
+
+        $meta = is_array($conversation->metadata) ? $conversation->metadata : [];
+        unset($meta['pending_order_status_lookup']);
+        $conversation->metadata = $meta;
+        if ($conversation->exists) {
+            $conversation->save();
+        }
+    }
+
     public function execute(array $arguments, AgentContext $context): ToolResult
     {
         // 1. SLA Deadline Guard
@@ -121,8 +222,11 @@ class CustomerOrderStatusTool extends AbstractGovernedTool
 
                     if (! $isPhoneVerified) {
                         \Illuminate\Support\Facades\Cache::put($rateKey, $failures + 1, now()->addMinutes(15));
+                        static::setPendingStatusLookup($context->conversation, (string) $wsOrder->order_number);
+
                         return ToolResult::failure('নিরাপত্তার স্বার্থে অর্ডারের সাথে নিবন্ধিত মোবাইল নম্বরটি প্রদান করুন (Security Verification Required)।');
                     }
+                    static::clearPendingStatusLookup($context->conversation);
                 }
             }
 

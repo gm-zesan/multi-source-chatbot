@@ -11,8 +11,7 @@
                         $aiTags = $conversation->getAiTagObjects();
                     @endphp
                     @foreach($aiTags as $tag)
-                        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-3xs font-semibold {{ $tag['badge_classes'] }}">
-                            <span>{{ $tag['emoji'] }}</span>
+                        <span class="inline-flex items-center px-1.5 py-0.5 rounded text-3xs font-semibold {{ $tag['badge_classes'] }}">
                             <span>{{ $tag['label'] }}</span>
                         </span>
                     @endforeach

@@ -8,10 +8,19 @@
     var defaultGreeting = '\u0986\u09b8\u09b8\u09be\u09b2\u09be\u09ae\u09c1 \u0986\u09b2\u09be\u0987\u0995\u09c1\u09ae! \u0986\u09aa\u09a8\u09be\u0995\u09c7 \u0995\u09c0\u09ad\u09be\u09ac\u09c7 \u09b8\u09be\u09b9\u09be\u09af\u09cd\u09af \u0995\u09b0\u09a4\u09c7 \u09aa\u09be\u09b0\u09bf?';
     var greetingText = scriptTag && scriptTag.getAttribute('data-greeting') ? scriptTag.getAttribute('data-greeting') : defaultGreeting;
 
-    var visitorId = localStorage.getItem('agy_widget_visitor_id');
-    if (!visitorId) {
-        visitorId = 'vis_' + Math.random().toString(36).substring(2, 12) + Date.now().toString(36);
-        localStorage.setItem('agy_widget_visitor_id', visitorId);
+    var VISITOR_KEY = 'agy_widget_visitor_id';
+    var VISITOR_TS_KEY = 'agy_widget_visitor_id_ts';
+    var VISITOR_TTL_MS = 24 * 60 * 60 * 1000;
+    var visitorId = localStorage.getItem(VISITOR_KEY);
+    var visitorTs = parseInt(localStorage.getItem(VISITOR_TS_KEY) || '0', 10);
+    var nowMs = Date.now();
+
+    if (!visitorId || (visitorTs > 0 && (nowMs - visitorTs) >= VISITOR_TTL_MS)) {
+        visitorId = 'vis_' + Math.random().toString(36).substring(2, 12) + nowMs.toString(36);
+        localStorage.setItem(VISITOR_KEY, visitorId);
+        localStorage.setItem(VISITOR_TS_KEY, String(nowMs));
+    } else if (!visitorTs) {
+        localStorage.setItem(VISITOR_TS_KEY, String(nowMs));
     }
 
     // Styles
