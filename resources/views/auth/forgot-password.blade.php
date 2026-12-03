@@ -12,7 +12,7 @@
                 Reset Password
             </h1>
             <p class="text-xs sm:text-sm text-light-muted dark:text-dark-muted mt-1">
-                Enter your verified work email to receive password reset instructions
+                Enter your registered email address to receive password reset instructions
             </p>
         </div>
 

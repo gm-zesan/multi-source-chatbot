@@ -207,6 +207,11 @@
                                         <a href="tel:{{ $order->customer_phone }}" class="text-2xs font-mono text-brand-500 hover:underline flex items-center gap-1">
                                             <i class="ri-phone-line"></i> {{ $order->customer_phone }}
                                         </a>
+                                        @if($order->hasVerifiedPhoneFormat())
+                                            <span class="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 text-3xs font-semibold" title="Valid 11-digit Bangladesh mobile number">
+                                                <i class="ri-verified-badge-line"></i> Verified
+                                            </span>
+                                        @endif
                                         @if($order->getWhatsAppUrl())
                                             <a href="{{ $order->getWhatsAppUrl() }}" target="_blank" class="w-5 h-5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500 hover:text-white flex items-center justify-center text-xs transition" title="Message on WhatsApp">
                                                 <i class="ri-whatsapp-line"></i>
@@ -309,6 +314,7 @@
                                             'status'           => strtoupper((string) $order->status),
                                             'customer_name'    => $order->customer_name ?: 'Valued Customer',
                                             'customer_phone'   => $order->customer_phone ?: 'N/A',
+                                            'phone_verified'   => $order->hasVerifiedPhoneFormat(),
                                             'delivery_address' => $order->delivery_address ?: 'Pending customer address',
                                             'product_summary'  => $order->product_summary ?: 'General Order',
                                             'qty'              => $orderQty,
@@ -510,7 +516,15 @@
                     <div><span class="text-light-muted dark:text-dark-muted block text-3xs">Channel</span><strong id="detailChannel"></strong></div>
                     <div><span class="text-light-muted dark:text-dark-muted block text-3xs">Status</span><strong id="detailStatus"></strong></div>
                     <div><span class="text-light-muted dark:text-dark-muted block text-3xs">Customer</span><strong id="detailCustomer"></strong></div>
-                    <div><span class="text-light-muted dark:text-dark-muted block text-3xs">Phone</span><strong id="detailPhone" class="font-mono"></strong></div>
+                    <div>
+                        <span class="text-light-muted dark:text-dark-muted block text-3xs">Phone</span>
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <strong id="detailPhone" class="font-mono"></strong>
+                            <span id="detailPhoneVerified" class="hidden inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 text-3xs font-semibold">
+                                <i class="ri-verified-badge-line"></i> Verified
+                            </span>
+                        </div>
+                    </div>
                 </div>
                 <div class="p-2.5 rounded-lg bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-dark-border">
                     <span class="text-light-muted dark:text-dark-muted block text-3xs">Delivery Address</span>
@@ -676,6 +690,11 @@
         $('#detailStatus').text(data.status || '');
         $('#detailCustomer').text(data.customer_name || '');
         $('#detailPhone').text(data.customer_phone || '');
+        if (data.phone_verified) {
+            $('#detailPhoneVerified').removeClass('hidden');
+        } else {
+            $('#detailPhoneVerified').addClass('hidden');
+        }
         $('#detailAddress').text(data.delivery_address || '');
         $('#detailProduct').text(data.product_summary || '');
         $('#detailQty').text(data.qty || 1);

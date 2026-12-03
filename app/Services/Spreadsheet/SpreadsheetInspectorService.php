@@ -283,6 +283,9 @@ class SpreadsheetInspectorService
                 if ($encoding !== 'UTF-8' && $encoding !== 'ASCII') {
                     $cellStr = mb_convert_encoding($cellStr, 'UTF-8', $encoding);
                 }
+                if ($scanCount === 0) {
+                    $cellStr = (string) preg_replace('/^\x{FEFF}/u', '', $cellStr);
+                }
                 $cleaned[] = trim($cellStr);
             }
             $rawRows[] = $cleaned;
@@ -789,7 +792,7 @@ class SpreadsheetInspectorService
 
         // 1. Amount / Price / Financial
         if (preg_match('/\b(price|cost|rate|amount|fee|charge|charges|fare|rent|rental|salary|wage|total|subtotal|balance|due|commission|revenue|profit|turnover|net|gross)\b/i', $h)
-            || preg_match('/(দাম|মূল্য|টাকা|ফি|খরচ|বেতন|কমিশন|ব্যয়|আয়|লাভ|মুনাফা|মোট|ভাড়া)/u', $h)) {
+            || preg_match('/(দাম|মূল্য|দর|রেট|টাকা|ফি|খরচ|বেতন|কমিশন|ব্যয়|ব্যয়|আয়|আয়|লাভ|মুনাফা|মোট|ভাড়া|ভাড়া)/u', $h)) {
             $scores[self::CATEGORY_AMOUNT] += 0.65;
         }
         if ($type === 'currency') {
@@ -801,7 +804,7 @@ class SpreadsheetInspectorService
 
         // 2. Quantity / Stock / Units
         if (preg_match('/\b(qty|quantity|stock|units|count|pieces|pcs|volume)\b/i', $h)
-            || preg_match('/(স্টক|পরিমাণ|সংখ্যা|পিস|একক)/u', $h)) {
+            || preg_match('/(স্টক|মজুদ|মজুত|পরিমাণ|সংখ্যা|পিস|একক)/u', $h)) {
             $scores[self::CATEGORY_QUANTITY] += 0.70;
         }
 
@@ -959,7 +962,7 @@ class SpreadsheetInspectorService
                     $sensitivity = self::SENSITIVITY_INTERNAL;
                     $candidateRoles[] = ['role' => 'unit_cost', 'confidence' => 0.85, 'entity' => 'product', 'sensitivity' => self::SENSITIVITY_INTERNAL];
                     $candidateRoles[] = ['role' => 'line_total', 'confidence' => 0.40, 'entity' => 'order', 'sensitivity' => self::SENSITIVITY_INTERNAL];
-                } elseif (preg_match('/\b(sell|selling|sale|unit_price|mrp|retail|price|tag_price|rate)\b|বিক্রয়\s*মূল্য|বিক্রয়\s*মূল্য|বিক্রয়\s*দাম|দাম|মূল্য/ui', $h)) {
+                } elseif (preg_match('/\b(sell|selling|sale|unit_price|mrp|retail|price|tag_price|rate)\b|বিক্রয়\s*মূল্য|বিক্রয়\s*মূল্য|বিক্রয়\s*দাম|বিক্রয়\s*দাম|দাম|মূল্য|দর|রেট/ui', $h)) {
                     $semanticRole = 'selling_price';
                     $entityType = 'product';
                     $sensitivity = self::SENSITIVITY_PUBLIC;
@@ -1384,11 +1387,22 @@ class SpreadsheetInspectorService
 
     private function detectEncoding(string $path): string
     {
-        $content = file_get_contents($path, false, null, 0, 4096) ?: '';
+        $content = file_get_contents($path, false, null, 0, 8192) ?: '';
         if (str_starts_with($content, "\xEF\xBB\xBF")) {
             return 'UTF-8'; // UTF-8 with BOM
         }
-        $enc = mb_detect_encoding($content, ['UTF-8', 'ISO-8859-1', 'Windows-1252', 'ASCII'], true);
+
+        // Avoid splitting a trailing multi-byte UTF-8 character at the read boundary
+        $lastNewline = strrpos($content, "\n");
+        $sample = ($lastNewline !== false && $lastNewline > 0)
+            ? substr($content, 0, $lastNewline)
+            : $content;
+
+        if ($sample !== '' && mb_check_encoding($sample, 'UTF-8')) {
+            return 'UTF-8';
+        }
+
+        $enc = mb_detect_encoding($sample, ['UTF-8', 'Windows-1252', 'ISO-8859-1', 'ASCII'], true);
         return $enc ?: 'UTF-8';
     }
 

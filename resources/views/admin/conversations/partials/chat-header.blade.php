@@ -100,6 +100,13 @@
             @endif
         </form>
 
+        {{-- Conversation Export Buttons (CSV / Excel / PDF) --}}
+        <div class="hidden sm:flex items-center gap-1" title="Export Conversation Transcript">
+            <a href="{{ route('export.conversation', ['conversation' => $conversation->id, 'format' => 'csv']) }}" class="app-btn app-btn-secondary !h-7 !px-2 !text-3xs font-mono" title="Export CSV">CSV</a>
+            <a href="{{ route('export.conversation', ['conversation' => $conversation->id, 'format' => 'xlsx']) }}" class="app-btn app-btn-secondary !h-7 !px-2 !text-3xs font-mono" title="Export Excel">Excel</a>
+            <a href="{{ route('export.conversation', ['conversation' => $conversation->id, 'format' => 'pdf']) }}" class="app-btn app-btn-secondary !h-7 !px-2 !text-3xs font-mono" title="Export PDF">PDF</a>
+        </div>
+
         {{-- AI Reply Button --}}
         <form action="{{ route('conversations.ai-reply', $conversation->id) }}" method="POST" class="inline">
             @csrf

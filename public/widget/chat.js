@@ -147,6 +147,7 @@
     var renderedMessageIds = {};
     var pollTimer = null;
     var inFlightPoll = false;
+    var inFlightSend = false;
     var messagesEndpoint = apiEndpoint.replace(/\/chat\/?$/, '/messages');
     if (messagesEndpoint === apiEndpoint) {
         messagesEndpoint = '/widget/messages';
@@ -159,6 +160,19 @@
     function appendMessage(text, isUser, msgId) {
         if (msgId && renderedMessageIds[msgId]) {
             return;
+        }
+        if (msgId && isUser) {
+            var pendingNodes = messagesEl.querySelectorAll('.agy-msg-inbound[data-pending-inbound="1"]');
+            for (var i = 0; i < pendingNodes.length; i++) {
+                if ((pendingNodes[i].textContent || '').trim() === String(text).trim()) {
+                    pendingNodes[i].removeAttribute('data-pending-inbound');
+                    renderedMessageIds[msgId] = true;
+                    if (msgId > lastMessageId) {
+                        lastMessageId = msgId;
+                    }
+                    return;
+                }
+            }
         }
         if (msgId) {
             renderedMessageIds[msgId] = true;
@@ -174,7 +188,7 @@
     }
 
     function pollMessages() {
-        if (inFlightPoll) return;
+        if (inFlightPoll || inFlightSend) return;
         inFlightPoll = true;
         var params = new URLSearchParams({ visitor_id: visitorId });
         if (accountId) params.set('channel_account_id', accountId);
@@ -230,10 +244,12 @@
 
     function sendMessage() {
         var text = inputEl.value.trim();
-        if (!text) return;
+        if (!text || inFlightSend) return;
+        inFlightSend = true;
         inputEl.value = '';
         var tempNode = document.createElement('div');
         tempNode.className = 'agy-msg agy-msg-inbound';
+        tempNode.setAttribute('data-pending-inbound', '1');
         tempNode.textContent = text;
         messagesEl.appendChild(tempNode);
         messagesEl.scrollTop = messagesEl.scrollHeight;
@@ -262,9 +278,11 @@
         })
         .then(function (res) { return res.json(); })
         .then(function (data) {
+            inFlightSend = false;
             var typing = document.getElementById('agy-typing-indicator');
             if (typing) typing.remove();
             if (data && data.inbound_id) {
+                tempNode.removeAttribute('data-pending-inbound');
                 renderedMessageIds[data.inbound_id] = true;
                 if (data.inbound_id > lastMessageId) lastMessageId = data.inbound_id;
             }
@@ -276,6 +294,7 @@
             startPolling();
         })
         .catch(function (err) {
+            inFlightSend = false;
             console.error('Widget send error:', err);
             var typing = document.getElementById('agy-typing-indicator');
             if (typing) typing.remove();

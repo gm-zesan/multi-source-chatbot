@@ -225,8 +225,8 @@
                 <div class="h-8 mt-1" id="sparklineAi"></div>
                 <div
                     class="flex items-center justify-between pt-1.5 mt-1 border-t border-light-border dark:border-dark-border text-2xs text-light-muted dark:text-dark-muted">
-                    <span>Resolved without human</span>
-                    <span class="text-emerald-500 font-medium">Automated</span>
+                    <span>{{ number_format($metrics['overview']['ai_resolution']['handled'] ?? 0) }} / {{ number_format($metrics['overview']['ai_resolution']['total'] ?? 0) }} resolved by AI</span>
+                    <span class="text-emerald-500 font-medium">{{ number_format($metrics['overview']['ai_resolution']['human_needed'] ?? 0) }} need human</span>
                 </div>
             </div>
 

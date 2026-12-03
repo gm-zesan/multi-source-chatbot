@@ -93,6 +93,14 @@ class WorkspaceOrder extends Model
         return strlen($cleaned) === 11 ? $cleaned : substr($cleaned, 0, 11);
     }
 
+    /**
+     * Check whether the order contains a valid 11-digit BD customer mobile number.
+     */
+    public function hasVerifiedPhoneFormat(): bool
+    {
+        return (bool) preg_match('/^01[3-9]\d{8}$/', $this->getFormatted11DigitPhone());
+    }
+
     public function getCleanPhone(): ?string
     {
         if (empty($this->customer_phone)) {

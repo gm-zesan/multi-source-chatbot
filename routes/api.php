@@ -15,8 +15,11 @@ use Illuminate\Support\Facades\Route;
 */
 
 // Web Chat Widget Synchronous Interaction Route (Public, rate-limited to 60 req/min)
-Route::post('/v1/widget/chat', [WidgetChatController::class, 'chat'])->middleware('throttle:60,1')->name('api.v1.widget.chat');
-Route::post('/widget/chat', [WidgetChatController::class, 'chat'])->middleware('throttle:60,1')->name('api.widget.chat.v1');
+Route::middleware([\App\Http\Middleware\WidgetCors::class])->group(function () {
+    Route::match(['POST', 'OPTIONS'], '/v1/widget/chat', [WidgetChatController::class, 'chat'])->middleware('throttle:60,1')->name('api.v1.widget.chat');
+    Route::match(['POST', 'OPTIONS'], '/widget/chat', [WidgetChatController::class, 'chat'])->middleware('throttle:60,1')->name('api.widget.chat.v1');
+    Route::match(['GET', 'OPTIONS'], '/v1/widget/messages', [WidgetChatController::class, 'messages'])->middleware('throttle:120,1')->name('api.v1.widget.messages');
+});
 
 // Inbound Courier Status Webhooks (Steadfast, Pathao)
 Route::post('/v1/courier/webhook/steadfast', [\App\Http\Controllers\WorkspaceCourierController::class, 'handleSteadfastWebhook'])->name('api.courier.webhook.steadfast');

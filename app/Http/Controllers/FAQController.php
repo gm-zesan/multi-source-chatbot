@@ -54,7 +54,15 @@ class FAQController extends Controller
      */
     public function store(StoreFAQRequest $request): RedirectResponse
     {
-        $this->faqService->create($request->validated());
+        $faq = $this->faqService->create($request->validated());
+
+        if (! app()->runningUnitTests() && $faq->lifecycle_status === \App\Enums\FaqLifecycleStatus::SYNCING) {
+            try {
+                \App\Jobs\FAQIndexJob::dispatchSync($faq, 'index');
+            } catch (\Throwable) {
+                // Async queue job dispatched by FAQService remains as fallback
+            }
+        }
 
         $targetRoute = ($request->input('redirect_to') === 'hub' || str_contains((string) $request->header('referer'), 'knowledge-base'))
             ? route('knowledge-base.index', ['tab' => 'faqs'])
@@ -83,7 +91,15 @@ class FAQController extends Controller
     {
         $this->authorizeWorkspace($faq);
 
-        $this->faqService->update($faq, $request->validated());
+        $faq = $this->faqService->update($faq, $request->validated());
+
+        if (! app()->runningUnitTests() && $faq->lifecycle_status === \App\Enums\FaqLifecycleStatus::SYNCING) {
+            try {
+                \App\Jobs\FAQIndexJob::dispatchSync($faq, 'update');
+            } catch (\Throwable) {
+                // Async queue job remains as fallback
+            }
+        }
 
         $targetRoute = ($request->input('redirect_to') === 'hub' || str_contains((string) $request->header('referer'), 'knowledge-base'))
             ? route('knowledge-base.index', ['tab' => 'faqs'])

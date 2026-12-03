@@ -136,6 +136,19 @@ class FinalResponseGenerator
         // ── 5. Tool Execution Results Processing ────────────────────────────
         if (!$execution->success || empty($execution->toolResults)) {
             $errorMessage = $execution->errorMessage ?? 'ডেটা লোড করতে সাময়িক সমস্যা হয়েছে।';
+            $layer = (string) ($decision->decisionMetadata['layer'] ?? '');
+            $isCustomerOrderStatus = in_array($layer, ['customer_order_status_fastpath', 'fallback_customer_order_status'], true)
+                || (!empty($decision->toolCalls) && ($decision->toolCalls[0]->tool ?? '') === 'customer_order_status');
+
+            if ($isCustomerOrderStatus) {
+                return $this->defaultContract([
+                    'reply'       => $errorMessage,
+                    'route'       => 'order_status',
+                    'confidence'  => 0.9,
+                    'answered'    => true,
+                ]);
+            }
+
             return $this->defaultContract([
                 'reply'       => "ব্যবসায়িক অ্যানালিটিক্স সিস্টেম: আপনার কোয়েরি প্রসেস করতে সাময়িক সমস্যা হয়েছে (" . $errorMessage . ")।",
                 'route'       => $decision->toRouteType()->value,

@@ -102,8 +102,10 @@
                 <div class="text-light-muted dark:text-dark-muted">{{ __('public.resources.snippet_comment') }}</div>
                 <div class="text-sky-400">&lt;<span class="text-rose-400">script</span> <span
                         class="text-amber-400">src</span>=<span
-                        class="text-emerald-400">"{{ url('/widget/bundle.js') }}"</span> <span
-                        class="text-amber-400">data-account</span>=<span class="text-emerald-400">"YOUR_TENANT_KEY"</span>
+                        class="text-emerald-400">"{{ url('/widget/chat.js') }}"</span> <span
+                        class="text-amber-400">data-endpoint</span>=<span
+                        class="text-emerald-400">"{{ url('/widget/chat') }}"</span> <span
+                        class="text-amber-400">data-account-id</span>=<span class="text-emerald-400">"YOUR_TENANT_KEY"</span>
                     <span class="text-amber-400">async</span>&gt;&lt;/<span class="text-rose-400">script</span>&gt;
                 </div>
             </div>

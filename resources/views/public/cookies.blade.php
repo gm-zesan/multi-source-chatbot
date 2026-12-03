@@ -70,10 +70,16 @@
                                         <td class="py-2">Session</td>
                                     </tr>
                                     <tr>
-                                        <td class="py-2 text-brand-600 dark:text-brand-400 font-bold">ea_session</td>
+                                        <td class="py-2 text-brand-600 dark:text-brand-400 font-bold">laravel-session</td>
                                         <td class="py-2">Cookie</td>
-                                        <td class="py-2 font-sans">Encrypted Session Identifier</td>
+                                        <td class="py-2 font-sans">Encrypted Session Identifier (HttpOnly, Lax)</td>
                                         <td class="py-2">120 Minutes</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="py-2 text-brand-600 dark:text-brand-400 font-bold">app_locale</td>
+                                        <td class="py-2">Cookie</td>
+                                        <td class="py-2 font-sans">Selected Language Preference (EN / BN)</td>
+                                        <td class="py-2">Persistent</td>
                                     </tr>
                                     <tr>
                                         <td class="py-2 text-brand-600 dark:text-brand-400 font-bold">agy_admin_theme</td>
@@ -97,9 +103,9 @@
                             <table class="w-full text-left text-xs font-mono">
                                 <tbody class="divide-y divide-light-border/40 dark:divide-dark-border/40 text-light-text dark:text-dark-text">
                                     <tr>
-                                        <td class="py-2 text-sky-600 dark:text-sky-400 font-bold w-1/4">ea_chat_session</td>
-                                        <td class="py-2 font-sans">Retains active chat conversation UUID</td>
-                                        <td class="py-2 w-1/4">24 Hours</td>
+                                        <td class="py-2 text-sky-600 dark:text-sky-400 font-bold w-1/4">agy_widget_visitor_id</td>
+                                        <td class="py-2 font-sans">Retains active chat conversation visitor identifier in LocalStorage</td>
+                                        <td class="py-2 w-1/4">Persistent</td>
                                     </tr>
                                 </tbody>
                             </table>

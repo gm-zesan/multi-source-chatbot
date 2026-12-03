@@ -828,19 +828,30 @@ class CustomerSupportService
             $hasPendingOrderPhone = in_array('needs_phone', $convTags, true);
             $hasPhoneNumber = (bool) preg_match('/(?:\+?88\s*0?|0)\s*1[3-9](?:[\s\-]*\d){8}/u', strtr($query, ['০'=>'0','১'=>'1','২'=>'2','৩'=>'3','৪'=>'4','৫'=>'5','৬'=>'6','৭'=>'7','৮'=>'8','৯'=>'9']));
 
-            if (! $hasPendingOrderPhone && ($hasPhoneNumber || preg_match('/(?:confirm|কনফার্ম)/iu', $query))) {
+            $hasOrderIntent = (bool) preg_match('/(?:নিতে\s*চাই|কিনতে\s*চাই|কিনব|কিনবো|নিব|নিবো|নেব|অর্ডার\s*করব|অর্ডার\s*করতে\s*চাই|অর্ডার\s*দিতে\s*চাই|অর্ডার\s*নিব|অর্ডার\s*কনফার্ম|কনফার্ম\s*করো|কনফার্ম\s*করুন|বুকিং\s*দিন|পাঠিয়ে\s*দিন|পাঠান|order\s*korte\s*chai|order\s*korbo|confirm\s*koro|ok\s*confirm|confirm\s*order|nibo|kinbo|book\s*now|buy\s*now)/iu', $query);
+            $hasExplicitStatusWords = (bool) preg_match('/(?:status|স্ট্যাটাস|অবস্থা|কবে\s*পাব|ট্র্যাক|track|tracking|কোথায়|কোথায়|পৌঁছাবে|ডেলিভারি\s*হয়েছে|ডেলিভারি\s*হয়েছে|ডেলিভারি\s*কবে|হস্তান্তর)/iu', $query);
+            $hasOrderRefLookup = (bool) (
+                preg_match('/\b(ORD-[0-9A-Za-z\-]+)/i', $query) ||
+                preg_match('/#\s*([0-9A-Za-z\-]{4,})/i', $query)
+            );
+            $isNotStatusInquiry = ! $hasExplicitStatusWords && ! ($hasOrderRefLookup && ! $hasOrderIntent);
+
+            if ($isNotStatusInquiry && ! $hasPendingOrderPhone && ($hasPhoneNumber || preg_match('/(?:confirm|কনফার্ম)/iu', $query))) {
                 try {
-                    $recentBodies = $conversation->messages()->latest('id')->take(6)->pluck('body')->implode(' ');
+                    $recentBodies = $conversation->messages()
+                        ->latest('id')
+                        ->take(7)
+                        ->pluck('body')
+                        ->filter(fn ($b) => trim((string) $b) !== trim($query))
+                        ->take(6)
+                        ->implode(' ');
                     if (preg_match('/(?:অর্ডার|নিতে\s*চাই|কিনতে\s*চাই|নিব|নিবো|নেব|nibo|kinbo|order|ফোন\s*নম্বর|ডেলিভারি\s*ঠিকানা)/iu', $recentBodies)) {
                         $hasPendingOrderPhone = true;
                     }
                 } catch (\Throwable) {}
             }
 
-            $hasOrderIntent = (bool) preg_match('/(?:নিতে\s*চাই|কিনতে\s*চাই|কিনব|কিনবো|নিব|নিবো|নেব|অর্ডার\s*করব|অর্ডার\s*করতে\s*চাই|অর্ডার\s*দিতে\s*চাই|অর্ডার\s*নিব|অর্ডার\s*কনফার্ম|কনফার্ম\s*করো|কনফার্ম\s*করুন|বুকিং\s*দিন|পাঠিয়ে\s*দিন|পাঠান|order\s*korte\s*chai|order\s*korbo|confirm\s*koro|ok\s*confirm|confirm\s*order|nibo|kinbo|book\s*now|buy\s*now)/iu', $query);
-            $isNotStatusInquiry = ! preg_match('/(?:status|স্ট্যাটাস|অবস্থা|কবে\s*পাব|ট্র্যাকিং|tracking|কোথায়|পৌঁছাবে|ডেলিভারি\s*হয়েছে|ডেলিভারি\s*কবে|হস্তান্তর)/iu', $query);
-
-            if (($hasOrderIntent && $isNotStatusInquiry) || ($hasPendingOrderPhone && ($hasPhoneNumber || preg_match('/(?:confirm|কনফার্ম)/iu', $query)))) {
+            if ($isNotStatusInquiry && ($hasOrderIntent || ($hasPendingOrderPhone && ($hasPhoneNumber || preg_match('/(?:confirm|কনফার্ম)/iu', $query))))) {
                 try {
                     $orderCapture = app(\App\Services\Commerce\OrderCaptureService::class);
                     $capturedOrder = $orderCapture->extractAndCapture(

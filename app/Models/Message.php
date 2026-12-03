@@ -77,4 +77,61 @@ class Message extends Model
 
         return ! empty($error) ? $error : 'মেটার জিরো-চার্জ সুরক্ষা পলিসি অনুযায়ী বার্তাটি স্থগিত রাখা হয়েছে।';
     }
+
+    /**
+     * Determine whether an outbound message was sent manually by a human agent.
+     */
+    public function isHumanAgentReply(): bool
+    {
+        if ($this->direction !== 'outbound') {
+            return false;
+        }
+
+        $meta = is_array($this->metadata) ? $this->metadata : [];
+        if (($meta['sender_type'] ?? null) === 'human') {
+            return true;
+        }
+
+        return empty($meta['model'])
+            && empty($meta['router_type'])
+            && empty($meta['source'])
+            && empty($meta['route']);
+    }
+
+    /**
+     * Resolve human-readable sender label for transcript exports.
+     */
+    public function exportSenderLabel(?string $customerName = null): string
+    {
+        if ($this->direction === 'inbound') {
+            return $customerName ?: 'Customer';
+        }
+
+        if ($this->isHumanAgentReply()) {
+            $meta = is_array($this->metadata) ? $this->metadata : [];
+            $staffName = trim((string) ($meta['sender_name'] ?? ''));
+
+            return $staffName !== '' ? "Human Agent ({$staffName})" : 'Human Agent';
+        }
+
+        return 'AI Assistant';
+    }
+
+    /**
+     * Resolve normalized route badge label for transcript exports.
+     */
+    public function exportRouteLabel(): string
+    {
+        if ($this->direction === 'inbound') {
+            return 'INBOUND';
+        }
+
+        if ($this->isHumanAgentReply()) {
+            return 'HUMAN';
+        }
+
+        $meta = is_array($this->metadata) ? $this->metadata : [];
+
+        return strtoupper((string) ($meta['route'] ?? 'REPLY'));
+    }
 }

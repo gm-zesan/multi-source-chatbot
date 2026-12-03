@@ -423,7 +423,7 @@ class BusinessSourceOfTruthService
                     if (empty($mergedProducts[$k]['price']) && !empty($p['price'])) {
                         $mergedProducts[$k]['price'] = $p['price'];
                     }
-                    if (empty($mergedProducts[$k]['stock']) && !empty($p['stock'])) {
+                    if ((!array_key_exists('stock', $mergedProducts[$k]) || $mergedProducts[$k]['stock'] === null) && isset($p['stock']) && $p['stock'] !== null) {
                         $mergedProducts[$k]['stock'] = $p['stock'];
                     }
                     if (empty($mergedProducts[$k]['specs']) && !empty($p['specs'])) {

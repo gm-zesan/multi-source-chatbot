@@ -189,7 +189,7 @@
                     <h4 class="text-xs font-semibold text-light-text dark:text-dark-text">
                         {{ __('public.pricing.pricing_faq_q1', ['rate' => number_format($mRate, 2)]) }}</h4>
                     <p class="pt-1.5 text-2xs text-light-muted dark:text-dark-muted leading-relaxed">
-                        {{ __('public.pricing.pricing_faq_a1') }}
+                        {{ __('public.pricing.pricing_faq_a1', ['rate' => number_format($mRate, 2)]) }}
                     </p>
                 </div>
 

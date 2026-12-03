@@ -796,7 +796,7 @@
 
                     <div class="chamfer-card p-3.5 rounded-xl bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-white/[0.08]">
                         <div class="text-3xs font-mono uppercase text-light-muted dark:text-dark-muted">{{ __('public.home.roi_first_response') }}</div>
-                        <div class="text-xl sm:text-2xl font-bold font-mono text-sky-500 mt-1">&lt; 2s (Est.)</div>
+                        <div class="text-xl sm:text-2xl font-bold font-mono text-sky-500 mt-1">~2–4s (Est.)</div>
                         <div class="text-3xs text-light-muted dark:text-dark-muted mt-0.5">{{ __('public.home.roi_vs_manual') }}</div>
                     </div>
 

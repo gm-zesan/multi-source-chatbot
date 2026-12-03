@@ -43,4 +43,12 @@ class EventServiceProvider extends ServiceProvider
     {
         parent::boot();
     }
+
+    /**
+     * Disable automatic event discovery so explicit $listen mappings never register listeners twice.
+     */
+    public function shouldDiscoverEvents(): bool
+    {
+        return false;
+    }
 }

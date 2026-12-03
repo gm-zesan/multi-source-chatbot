@@ -124,8 +124,12 @@ class FAQIndexJob implements ShouldQueue
             $capturedUpdatedAt = $this->faq->updated_at;
             $capturedContentHash = hash('sha256', $this->faq->question . "\0" . $this->faq->answer . "\0" . $this->faq->workspace_id);
 
+            // Sync with active=true because newly created/edited SYNCING FAQs transition to ACTIVE on success
+            $faqToSync = clone $this->faq;
+            $faqToSync->is_active = true;
+
             // Step 2: Direct Vector Synchronization to Typesense & Python AI Retrieval Engine
-            $synced = $retrievalClient->syncFaq($this->faq);
+            $synced = $retrievalClient->syncFaq($faqToSync);
 
             // Check if authoritative database state was modified while remote sync was in-flight
             $currentFaq = FAQ::withTrashed()->find($this->faq->id);

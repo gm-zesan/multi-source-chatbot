@@ -70,15 +70,40 @@ class DashboardService
             $convSparkline[] = (clone $convQuery)->whereDate('created_at', $d)->count();
         }
 
-        // 2. AI Resolution Rate
-        $aiHandledConv = (clone $convQuery)->whereNull('assigned_to_user_id')->count();
+        // 2. AI Resolution Rate (exclude assigned, AI-paused, or conversations with pending unanswered questions)
+        $unresolvedConvIds = UnansweredQuestion::when($workspaceId, fn($q) => $q->where('workspace_id', $workspaceId))
+            ->where('status', 'pending')
+            ->whereNotNull('conversation_id')
+            ->pluck('conversation_id')
+            ->unique()
+            ->all();
+
+        $pausedConvIds = (clone $convQuery)
+            ->whereNull('assigned_to_user_id')
+            ->whereNotNull('metadata')
+            ->get(['id', 'metadata'])
+            ->filter(static fn (Conversation $c): bool => $c->hasActiveAiPause())
+            ->pluck('id')
+            ->all();
+
+        $excludedConvIds = array_values(array_unique(array_merge($unresolvedConvIds, $pausedConvIds)));
+
+        $aiResolvedBase = (clone $convQuery)->whereNull('assigned_to_user_id');
+        if (! empty($excludedConvIds)) {
+            $aiResolvedBase->whereNotIn('id', $excludedConvIds);
+        }
+        $aiHandledConv = $aiResolvedBase->count();
         $aiResolutionRate = $totalConversations > 0 ? round(($aiHandledConv / $totalConversations) * 100, 1) : 100.0;
 
         $aiSparkline = [];
         for ($i = 6; $i >= 0; $i--) {
             $d = $today->copy()->subDays($i)->toDateString();
             $dayTotal = (clone $convQuery)->whereDate('created_at', $d)->count();
-            $dayAi = (clone $convQuery)->whereDate('created_at', $d)->whereNull('assigned_to_user_id')->count();
+            $dayAiQuery = (clone $convQuery)->whereDate('created_at', $d)->whereNull('assigned_to_user_id');
+            if (! empty($excludedConvIds)) {
+                $dayAiQuery->whereNotIn('id', $excludedConvIds);
+            }
+            $dayAi = $dayAiQuery->count();
             $aiSparkline[] = $dayTotal > 0 ? round(($dayAi / $dayTotal) * 100, 1) : 100.0;
         }
 
@@ -119,9 +144,12 @@ class DashboardService
                 'sparkline'  => $convSparkline,
             ],
             'ai_resolution' => [
-                'rate'       => $aiResolutionRate,
-                'growth'     => $convGrowth >= 0 ? +2.4 : -1.2,
-                'sparkline'  => $aiSparkline,
+                'rate'         => $aiResolutionRate,
+                'handled'      => $aiHandledConv,
+                'total'        => $totalConversations,
+                'human_needed' => max(0, $totalConversations - $aiHandledConv),
+                'growth'       => $convGrowth >= 0 ? +2.4 : -1.2,
+                'sparkline'    => $aiSparkline,
             ],
             'revenue' => [
                 'total'      => $totalRevenue,

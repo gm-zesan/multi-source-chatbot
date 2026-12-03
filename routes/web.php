@@ -100,16 +100,18 @@ Route::get('/integrations/tiktok/connect', [TikTokOAuthController::class, 'conne
 Route::get('/integrations/tiktok/callback', [TikTokOAuthController::class, 'callback'])
     ->name('integrations.tiktok.callback');
 
-Route::get('/widget/chat.js', function () {
-    return response()->file(public_path('widget/chat.js'), [
-        'Content-Type'  => 'application/javascript; charset=utf-8',
-        'Cache-Control' => 'public, max-age=3600',
-    ]);
-})->name('widget.js');
-Route::post('/widget/chat', [WidgetChatController::class, 'chat'])->middleware('throttle:60,1')->name('widget.chat');
-Route::get('/widget/messages', [WidgetChatController::class, 'messages'])->middleware('throttle:120,1')->name('widget.messages');
-Route::get('/widget/chat', fn () => redirect()->route('widget.demo'));
-Route::post('/api/v1/widget/chat', [WidgetChatController::class, 'chat'])->middleware('throttle:60,1')->name('api.widget.chat');
+Route::middleware([\App\Http\Middleware\WidgetCors::class])->group(function () {
+    Route::get('/widget/chat.js', function () {
+        return response()->file(public_path('widget/chat.js'), [
+            'Content-Type'  => 'application/javascript; charset=utf-8',
+            'Cache-Control' => 'public, max-age=3600',
+        ]);
+    })->name('widget.js');
+    Route::match(['POST', 'OPTIONS'], '/widget/chat', [WidgetChatController::class, 'chat'])->middleware('throttle:60,1')->name('widget.chat');
+    Route::match(['GET', 'OPTIONS'], '/widget/messages', [WidgetChatController::class, 'messages'])->middleware('throttle:120,1')->name('widget.messages');
+    Route::get('/widget/chat', fn () => redirect()->route('widget.demo'));
+    Route::match(['POST', 'OPTIONS'], '/api/v1/widget/chat', [WidgetChatController::class, 'chat'])->middleware('throttle:60,1')->name('api.widget.chat');
+});
 Route::get('/widget/demo', [WidgetChatController::class, 'demo'])->name('widget.demo');
 
 /*

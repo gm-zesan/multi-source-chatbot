@@ -16,15 +16,20 @@
                 Pay only for what you use. Real-time ৳{{ number_format((float)$wallet->rate_per_message, 2) }} BDT per AI message deduction across all connected channels.
             </p>
         </div>
+        @php
+            $canRechargeWallet = $canRecharge ?? false;
+        @endphp
         <div class="flex items-center gap-2">
             <button type="button" onclick="openPaidServiceComingSoonModal()" class="app-btn app-btn-secondary flex items-center gap-1.5 shadow-sm !text-xs">
                 <i class="ri-flashlight-line text-amber-500"></i>
                 <span>পেইড সার্ভিস (Coming Soon)</span>
             </button>
-            <button type="button" class="app-btn app-btn-primary flex items-center gap-2 shadow-sm" data-bs-toggle="modal" data-bs-target="#rechargeWalletModal">
-                <i class="ri-add-circle-line text-base"></i>
-                <span>Recharge Wallet</span>
-            </button>
+            @if($canRechargeWallet)
+                <button type="button" class="app-btn app-btn-primary flex items-center gap-2 shadow-sm" data-bs-toggle="modal" data-bs-target="#rechargeWalletModal">
+                    <i class="ri-add-circle-line text-base"></i>
+                    <span>Recharge Wallet</span>
+                </button>
+            @endif
         </div>
     </div>
 
@@ -86,25 +91,37 @@
                 <div>
                     <strong class="text-xs font-bold block">Prepaid Balance Depleted — AI Messaging Paused</strong>
                     <p class="text-2xs text-rose-700 dark:text-rose-300 mt-0.5">
-                        Your wallet balance is ৳{{ number_format($wallet->balance, 2) }}, which is below the minimum message cost (৳{{ number_format((float)$wallet->rate_per_message, 2) }}). Automated AI replies on Facebook, WhatsApp, Web Widget, and API are temporarily paused until recharged.
+                        Your wallet balance is ৳{{ number_format($wallet->balance, 2) }}, which is below the minimum message cost (৳{{ number_format((float)$wallet->rate_per_message, 2) }}). Automated AI replies on Facebook Messenger, Web Widget, and REST API are temporarily paused until recharged.
                     </p>
                 </div>
             </div>
-            <button type="button" class="app-btn app-btn-primary flex-shrink-0 !bg-rose-600 hover:!bg-rose-700 !text-white text-xs" data-bs-toggle="modal" data-bs-target="#rechargeWalletModal">
-                <i class="ri-flashlight-line"></i> Recharge Now
-            </button>
+            @if($canRechargeWallet)
+                <button type="button" class="app-btn app-btn-primary flex-shrink-0 !bg-rose-600 hover:!bg-rose-700 !text-white text-xs" data-bs-toggle="modal" data-bs-target="#rechargeWalletModal">
+                    <i class="ri-flashlight-line"></i> Recharge Now
+                </button>
+            @else
+                <button type="button" onclick="openPaidServiceComingSoonModal()" class="app-btn app-btn-secondary flex-shrink-0 text-xs">
+                    <i class="ri-customer-service-2-line"></i> Contact Support
+                </button>
+            @endif
         </div>
     @elseif($wallet->isLowBalance())
         <div class="p-3.5 rounded-xl border border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-between gap-3">
             <div class="flex items-center gap-2.5">
                 <i class="ri-error-warning-fill text-lg flex-shrink-0"></i>
                 <div class="text-2xs">
-                    <strong>Low Balance Alert:</strong> Your balance is under ৳{{ number_format($wallet->low_balance_threshold, 2) }}. You have approximately <strong>{{ $remainingMessages }}</strong> AI messages left. Please recharge to avoid service disruption.
+                    <strong>Low Balance Alert:</strong> Your balance is under ৳{{ number_format($wallet->low_balance_threshold, 2) }}. You have approximately <strong>{{ $remainingMessages }}</strong> AI messages left. Please top up via support to avoid service disruption.
                 </div>
             </div>
-            <button type="button" class="app-btn app-btn-secondary !h-7 !px-2.5 text-2xs flex-shrink-0" data-bs-toggle="modal" data-bs-target="#rechargeWalletModal">
-                Quick Top-Up
-            </button>
+            @if($canRechargeWallet)
+                <button type="button" class="app-btn app-btn-secondary !h-7 !px-2.5 text-2xs flex-shrink-0" data-bs-toggle="modal" data-bs-target="#rechargeWalletModal">
+                    Quick Top-Up
+                </button>
+            @else
+                <button type="button" onclick="openPaidServiceComingSoonModal()" class="app-btn app-btn-secondary !h-7 !px-2.5 text-2xs flex-shrink-0">
+                    Top-Up Coming Soon
+                </button>
+            @endif
         </div>
     @endif
 
@@ -205,7 +222,7 @@
                     Fixed ৳{{ number_format((float)$wallet->rate_per_message, 2) }} BDT per AI Message Response
                 </h3>
                 <p class="text-2xs text-light-text-secondary dark:text-dark-text-secondary max-w-3xl leading-relaxed">
-                    No costly recurring commitments. You only pay <strong>৳{{ number_format((float)$wallet->rate_per_message, 2) }}</strong> whenever the AI agent formulates an intelligent answer for your customers on Facebook Messenger, WhatsApp Business, TikTok, Website Live Widget, or via Developer API.
+                    No costly recurring commitments. You only pay <strong>৳{{ number_format((float)$wallet->rate_per_message, 2) }}</strong> whenever the AI agent formulates an intelligent answer for your customers on Facebook Messenger, Website Live Widget, or via Developer API.
                 </p>
             </div>
             <div class="flex items-center gap-2 flex-shrink-0">
@@ -222,7 +239,8 @@
         </div>
     </div>
 
-    {{-- Quick Recharge Preset Cards --}}
+    {{-- Quick Recharge Preset Cards (Superadmin / when Self-Serve Gateway active) --}}
+    @if($canRechargeWallet)
     <div class="app-card p-4">
         <div class="flex items-center justify-between mb-3">
             <div>
@@ -255,6 +273,34 @@
             @endforeach
         </div>
     </div>
+    @else
+    <div class="app-card p-4">
+        <div class="flex items-center justify-between mb-3">
+            <div>
+                <h3 class="text-xs font-bold text-light-text dark:text-dark-text">Upcoming Message Bundles (Reference)</h3>
+                <p class="text-3xs text-light-muted dark:text-dark-muted">Online self-serve recharge is coming soon. Contact support for manual workspace balance top-ups.</p>
+            </div>
+            <span class="app-badge app-badge-warning text-3xs font-mono uppercase">Coming Soon</span>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            @foreach($rechargePresets as $preset)
+                @php
+                    $presetMsgs = (int) floor($preset / (float) $wallet->rate_per_message);
+                @endphp
+                <div class="p-3.5 rounded-xl border border-light-border/70 dark:border-dark-border/70 bg-light-canvas/40 dark:bg-dark-canvas/40 opacity-85 flex flex-col items-center justify-center text-center">
+                    <span class="text-base font-black text-light-text dark:text-dark-text">
+                        ৳ {{ number_format($preset) }}
+                    </span>
+                    <span class="text-2xs text-emerald-600 dark:text-emerald-400 font-semibold mt-0.5">
+                        {{ number_format($presetMsgs) }} AI Messages
+                    </span>
+                    <span class="text-3xs text-amber-500 mt-1">Self-Serve Coming Soon</span>
+                </div>
+            @endforeach
+        </div>
+    </div>
+    @endif
 
     {{-- Transaction Ledger Table --}}
     <div class="app-card overflow-hidden">
@@ -457,11 +503,18 @@
                 </div>
 
                 <div class="mt-5 pt-3 border-t border-light-border dark:border-dark-border flex justify-end gap-2">
-                    <button type="button" class="app-btn app-btn-secondary text-xs" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="app-btn app-btn-primary text-xs flex items-center gap-1.5 shadow-md">
-                        <i class="ri-check-line"></i>
-                        <span>Confirm & Recharge</span>
-                    </button>
+                    <button type="button" class="app-btn app-btn-secondary text-xs" data-bs-dismiss="modal">Close</button>
+                    @if(auth()->user()?->hasRole(\App\Enums\RoleEnum::SUPERADMIN->value) || config('services.billing.self_serve_enabled', false))
+                        <button type="submit" class="app-btn app-btn-primary text-xs flex items-center gap-1.5 shadow-md">
+                            <i class="ri-check-line"></i>
+                            <span>Confirm & Recharge</span>
+                        </button>
+                    @else
+                        <button type="button" disabled class="app-btn app-btn-secondary opacity-60 cursor-not-allowed text-xs flex items-center gap-1.5" title="Automated payment gateway coming soon">
+                            <i class="ri-time-line"></i>
+                            <span>Coming Soon</span>
+                        </button>
+                    @endif
                 </div>
             </form>
         </div>

@@ -167,7 +167,7 @@ class AnalyticsDashboardController extends Controller
             ];
         }
 
-        // 4. Inventory Health
+        // 4. Inventory Health (AnalyticsProduct + StructuredRecord fallback)
         $productsQuery = AnalyticsProduct::where('workspace_id', $workspaceId)->where('is_active', true);
         $totalProducts = (clone $productsQuery)->count();
         $outOfStockCount = 0;
@@ -177,7 +177,47 @@ class AnalyticsDashboardController extends Controller
             $outOfStockCount = (clone $productsQuery)->where('stock_quantity', '<=', 0)->count();
             $lowStockCount = (clone $productsQuery)->where('stock_quantity', '>', 0)->where('stock_quantity', '<=', 5)->count();
         }
+
+        $srProductsQuery = \App\Models\StructuredRecord::where('workspace_id', $workspaceId)
+            ->whereNotNull('canonical_entity_name');
+        $srTotal = (clone $srProductsQuery)->count();
+        if ($srTotal > 0) {
+            $totalProducts += $srTotal;
+            $srOos = (clone $srProductsQuery)
+                ->where(function ($q) {
+                    $q->where('canonical_status', 'out_of_stock')
+                      ->orWhere('canonical_quantity', '<=', 0);
+                })->count();
+            $outOfStockCount += $srOos;
+            $lowStockCount += (clone $srProductsQuery)
+                ->where('canonical_status', '!=', 'out_of_stock')
+                ->where('canonical_quantity', '>', 0)
+                ->where('canonical_quantity', '<=', 5)
+                ->count();
+        }
         $inStockCount = max(0, $totalProducts - $outOfStockCount);
+
+        // 4b. Unfulfilled Demand Clusters & Out-of-Stock Inquiries
+        $demandClusters = \App\Models\UnansweredQuestion::where('workspace_id', $workspaceId)
+            ->where('status', 'pending')
+            ->orderByDesc('occurrence_count')
+            ->orderByDesc('updated_at')
+            ->limit(8)
+            ->get(['id', 'original_question', 'occurrence_count', 'updated_at'])
+            ->map(fn ($uq) => [
+                'question'   => $uq->original_question,
+                'count'      => (int) $uq->occurrence_count,
+                'updated_at' => $uq->updated_at?->diffForHumans() ?? 'Recently',
+            ])
+            ->values()
+            ->all();
+
+        $outOfStockItems = AnalyticsProduct::where('workspace_id', $workspaceId)
+            ->where('is_active', true)
+            ->where('stock_quantity', '<=', 0)
+            ->get(['name', 'sku'])
+            ->map(fn ($p) => ['name' => $p->name, 'sku' => $p->sku ?: 'N/A'])
+            ->all();
 
         // 5. Customers Insights
         $totalCustomers = AnalyticsCustomer::where('workspace_id', $workspaceId)->count();
@@ -294,6 +334,8 @@ class AnalyticsDashboardController extends Controller
                 'repeat_rate' => $repeatRate,
             ],
             'sales_reps' => $salesReps,
+            'demand_clusters' => $demandClusters,
+            'out_of_stock_items' => $outOfStockItems,
         ];
     }
 

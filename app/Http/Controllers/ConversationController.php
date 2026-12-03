@@ -50,7 +50,39 @@ class ConversationController extends Controller
         }
 
         if ($request->filled('tag')) {
-            $query->whereJsonContains('ai_tags', (string) $request->input('tag'));
+            $tag = (string) $request->input('tag');
+            if ($tag === 'needs_human') {
+                $pendingUqConvIds = \App\Models\UnansweredQuestion::when(
+                    $user && ! $user->hasRole(RoleEnum::SUPERADMIN->value),
+                    fn ($uq) => $uq->where('workspace_id', (int) $user->workspace_id)
+                )
+                    ->where('status', 'pending')
+                    ->whereNotNull('conversation_id')
+                    ->pluck('conversation_id')
+                    ->unique()
+                    ->all();
+
+                $pausedConvIds = (clone $query)
+                    ->whereNotNull('metadata')
+                    ->get(['id', 'metadata'])
+                    ->filter(static fn (Conversation $c): bool => $c->hasActiveAiPause())
+                    ->pluck('id')
+                    ->all();
+
+                $query->where(function ($q) use ($pendingUqConvIds, $pausedConvIds) {
+                    $q->whereNotNull('assigned_to_user_id')
+                      ->orWhereJsonContains('ai_tags', 'human_handoff')
+                      ->orWhereJsonContains('ai_tags', 'needs_human');
+                    if (! empty($pausedConvIds)) {
+                        $q->orWhereIn('id', $pausedConvIds);
+                    }
+                    if (! empty($pendingUqConvIds)) {
+                        $q->orWhereIn('id', $pendingUqConvIds);
+                    }
+                });
+            } else {
+                $query->whereJsonContains('ai_tags', $tag);
+            }
         }
 
         if ($request->filled('assigned_to')) {
@@ -127,6 +159,11 @@ class ConversationController extends Controller
 
         // Send message to external platform
         $response = $driver->send($conversation->channelAccount, $conversation, $message);
+        if (! is_array($response)) {
+            $response = [];
+        }
+        $response['sender_type'] = 'human';
+        $response['sender_name'] = Auth::user()?->name ?: 'Human Agent';
 
         // Save staff outgoing message
         $this->conversationService->saveOutgoing(

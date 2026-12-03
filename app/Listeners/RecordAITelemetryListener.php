@@ -24,9 +24,23 @@ class RecordAITelemetryListener
         try {
             $telemetry = $event->telemetry;
             $workspaceId = $event->workspaceId;
+            $turnId = (string) ($telemetry['turn_id'] ?? '');
             $route = strtolower((string) ($telemetry['route'] ?? 'unknown'));
             $gateStatus = strtolower((string) ($telemetry['answerability_decision']['status'] ?? 'bypassed'));
             $latencyMs = (float) ($telemetry['total_time_ms'] ?? 0.0);
+
+            // Prevent duplicate persistence when both orchestrator and service emit telemetry for the same turn
+            if ($turnId !== '') {
+                if (! Cache::add("ai_telemetry_turn:{$workspaceId}:{$turnId}", true, 120)) {
+                    return;
+                }
+            } else {
+                $msgAnchor = $event->outboundMessage?->id ?? ($event->conversation?->messages()->latest('id')->value('id') ?? 0);
+                $fallbackKey = 'ai_telemetry_fallback:' . md5("{$workspaceId}|" . ($event->conversation?->id ?? 0) . "|{$msgAnchor}|{$event->query}|{$route}");
+                if (! Cache::add($fallbackKey, true, 10)) {
+                    return;
+                }
+            }
 
             // 1. Live Structured Logging
             Log::info('[AITelemetry] Observability event received', [
@@ -190,25 +204,32 @@ class RecordAITelemetryListener
                 // Domain Abstention Detection:
                 // When retrieval confidence is low (< 0.35) and the assistant generates an explicit abstention,
                 // the question represents missing knowledge and must be tracked for merchant triage.
+                // Do NOT flag explicit catalog stock-out + price replies (e.g. "দাম ৳৪,৫০০, বর্তমানে স্টকে নেই") as unanswered failures.
                 if ($finalScore < 0.35) {
                     $reply = mb_strtolower((string) $event->reply);
-                    $abstentionPhrases = [
-                        'নিশ্চিত করা যাচ্ছে না',
-                        'তথ্য নেই',
-                        'স্টকে নেই',
-                        'স্টকে আছে কি না',
-                        'দুঃখিত',
-                        'প্রদত্ত তথ্যে নেই',
-                        'আমাদের জানা নেই',
-                        'সাপোর্ট টিমের সাথে যোগাযোগ',
-                        'পাওয়া যাবে না',
-                        'out of stock',
-                        'cannot confirm',
-                    ];
-                    foreach ($abstentionPhrases as $phrase) {
-                        if (str_contains($reply, $phrase)) {
-                            $isUnanswered = true;
-                            break;
+                    $hasCatalogPriceStockReply = ($answered === true)
+                        && preg_match('/(?:৳|bdt|\d{2,})/ui', $reply)
+                        && preg_match('/(?:স্টকে নেই|স্টক আউট|out of stock)/ui', $reply)
+                        && ! str_contains($reply, 'সাপোর্ট টিমের সাথে যোগাযোগ')
+                        && ! str_contains($reply, 'তথ্য নেই');
+
+                    if (! $hasCatalogPriceStockReply) {
+                        $abstentionPhrases = [
+                            'নিশ্চিত করা যাচ্ছে না',
+                            'তথ্য নেই',
+                            'স্টকে আছে কি না',
+                            'দুঃখিত',
+                            'প্রদত্ত তথ্যে নেই',
+                            'আমাদের জানা নেই',
+                            'সাপোর্ট টিমের সাথে যোগাযোগ',
+                            'পাওয়া যাবে না',
+                            'cannot confirm',
+                        ];
+                        foreach ($abstentionPhrases as $phrase) {
+                            if (str_contains($reply, $phrase)) {
+                                $isUnanswered = true;
+                                break;
+                            }
                         }
                     }
                 }

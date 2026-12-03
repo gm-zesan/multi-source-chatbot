@@ -233,7 +233,7 @@
                     @if($waAccounts->count() > 0)
                         <span class="app-badge app-badge-success text-3xs uppercase">{{ $waAccounts->count() }} Connected</span>
                     @else
-                        <span class="app-badge app-badge-secondary text-3xs uppercase">Not Connected</span>
+                        <span class="app-badge app-badge-warning text-3xs uppercase">In Progress</span>
                     @endif
                 </div>
 
@@ -365,7 +365,7 @@
                     @if($tgAccounts->count() > 0)
                         <span class="app-badge app-badge-success text-3xs uppercase">{{ $tgAccounts->count() }} Connected</span>
                     @else
-                        <span class="app-badge app-badge-secondary text-3xs uppercase">Not Connected</span>
+                        <span class="app-badge app-badge-secondary text-3xs uppercase">Planned</span>
                     @endif
                 </div>
 
@@ -420,7 +420,7 @@
                     @if($ttAccounts->count() > 0)
                         <span class="app-badge app-badge-success text-3xs uppercase">{{ $ttAccounts->count() }} Connected</span>
                     @else
-                        <span class="app-badge app-badge-secondary text-3xs uppercase">Not Connected</span>
+                        <span class="app-badge app-badge-secondary text-3xs uppercase">Planned</span>
                     @endif
                 </div>
 

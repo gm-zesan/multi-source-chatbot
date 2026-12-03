@@ -4,8 +4,9 @@
     <meta charset="utf-8">
     <title>{{ $title }}</title>
     <style>
+        @page { margin: 14mm; }
         body {
-            font-family: 'DejaVu Sans', 'Helvetica Neue', Arial, sans-serif;
+            font-family: 'Kohinoor Bangla', 'Bangla Sangam MN', 'Noto Sans Bengali', 'DejaVu Sans', 'Helvetica Neue', Arial, sans-serif;
             font-size: 11px;
             color: #1e293b;
             line-height: 1.5;
@@ -84,18 +85,24 @@
     </div>
 
     <div class="messages-list">
+        @php
+            $tz = config('app.timezone', 'Asia/Dhaka');
+        @endphp
         @foreach($messages as $msg)
             @php
                 $isInbound = $msg->direction === 'inbound';
-                $sender = $isInbound ? ($conversation->customer_name ?? 'Customer') : 'AI Multi-Source Support';
-                $route = $msg->response['route'] ?? null;
+                $isHuman = $msg->isHumanAgentReply();
+                $sender = $msg->exportSenderLabel($conversation->customer_name);
+                $route = $msg->exportRouteLabel();
             @endphp
-            <div class="message-box {{ $isInbound ? 'inbound' : 'outbound' }}">
+            <div class="message-box {{ $isInbound ? 'inbound' : 'outbound' }}" style="break-inside: avoid;">
                 <div class="msg-header">
                     <span class="sender-name">{{ $sender }} ({{ strtoupper($msg->direction) }})</span>
-                    <span>{{ $msg->created_at?->format('Y-m-d H:i:s') }}</span>
-                    @if($route)
-                        <span class="badge">Route: {{ strtoupper($route) }}</span>
+                    <span>{{ $msg->created_at?->copy()->timezone($tz)->format('Y-m-d H:i:s') }}</span>
+                    @if($isHuman)
+                        <span class="badge" style="background-color:#dcfce7;color:#166534;">HUMAN REPLY</span>
+                    @elseif(!$isInbound && $route)
+                        <span class="badge">Route: {{ $route }}</span>
                     @endif
                 </div>
                 <div class="msg-body">{{ $msg->body }}</div>

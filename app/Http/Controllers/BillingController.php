@@ -56,6 +56,9 @@ class BillingController extends Controller
             ->latest('id')
             ->paginate(15);
 
+        $selfServeEnabled = (bool) config('services.billing.self_serve_enabled', false);
+        $canRecharge = $user->hasRole(RoleEnum::SUPERADMIN->value) || $selfServeEnabled;
+
         return view('admin.billing.index', [
             'workspace'               => $workspace,
             'wallet'                  => $wallet,
@@ -64,6 +67,7 @@ class BillingController extends Controller
             'messagesThisMonth'       => $messagesThisMonth,
             'transactions'            => $transactions,
             'rechargePresets'         => [500, 1000, 2000, 5000],
+            'canRecharge'             => $canRecharge,
         ]);
     }
 
@@ -77,6 +81,13 @@ class BillingController extends Controller
 
         if (! $user || (! $user->hasRole(RoleEnum::SUPERADMIN->value) && ! $user->hasRole(RoleEnum::ADMIN->value))) {
             abort(403, 'Unauthorized. Only workspace business owners can recharge wallets.');
+        }
+
+        // Prevent unverified self-serve wallet top-up when no payment gateway is active
+        $selfServeEnabled = (bool) config('services.billing.self_serve_enabled', false);
+        if (! $user->hasRole(RoleEnum::SUPERADMIN->value) && ! $selfServeEnabled) {
+            return redirect()->route('billing.index')
+                ->with('error', 'Online self-serve wallet recharge is coming soon. Please contact support to top up your workspace wallet.');
         }
 
         $validated = $request->validate([

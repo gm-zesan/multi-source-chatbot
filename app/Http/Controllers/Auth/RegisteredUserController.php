@@ -47,7 +47,7 @@ class RegisteredUserController extends Controller
             'name'          => ['required', 'string', 'max:255'],
             'business_name' => ['required', 'string', 'max:150'],
             'email'         => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:'.User::class],
-            'password'      => ['required', 'confirmed', Rules\Password::defaults()],
+            'password'      => ['required', 'confirmed', Rules\Password::min(8)->letters()->numbers()],
         ]);
 
         $user = $this->provisioningService->provisionNewTenant(

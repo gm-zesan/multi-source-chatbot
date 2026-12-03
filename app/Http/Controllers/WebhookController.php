@@ -30,7 +30,12 @@ class WebhookController extends Controller
     public function handle(Request $request, ?string $channel = null)
     {
         $channel = $channel ?? (string) ($request->route('channel') ?: 'facebook');
-        $driver = ChannelManager::driver($channel);
+
+        try {
+            $driver = ChannelManager::driver($channel);
+        } catch (\InvalidArgumentException $e) {
+            return response('Unsupported channel', 404);
+        }
 
         // Webhook verification (Meta/Facebook)
         if ($request->isMethod('GET')) {

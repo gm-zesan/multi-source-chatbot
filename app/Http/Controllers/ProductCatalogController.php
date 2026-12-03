@@ -209,19 +209,26 @@ class ProductCatalogController extends Controller
             $currentQty = $record->canonical_quantity !== null ? (int) $record->canonical_quantity : null;
             $currentStatus = $record->canonical_status;
             $currentlyInStock = ($currentStatus !== 'out_of_stock') && ($currentQty === null || $currentQty > 0);
+            $customAttrs = is_array($record->custom_attributes) ? $record->custom_attributes : [];
 
             if ($currentlyInStock) {
-                // Toggle OFF -> Out of stock
+                // Preserve prior positive quantity before marking Out of Stock
+                if ($currentQty !== null && $currentQty > 0) {
+                    $customAttrs['previous_stock_quantity'] = $currentQty;
+                }
+                $record->custom_attributes = $customAttrs;
                 $record->canonical_quantity = 0;
                 $record->canonical_status = 'out_of_stock';
                 $newInStock = false;
                 $newQty = 0;
             } else {
-                // Toggle ON -> In stock
-                $record->canonical_quantity = ($currentQty !== null && $currentQty > 0) ? $currentQty : 10;
+                // Toggle ON -> restore previous stock quantity when available
+                $prevQty = isset($customAttrs['previous_stock_quantity']) ? (int) $customAttrs['previous_stock_quantity'] : 0;
+                $restoredQty = ($currentQty !== null && $currentQty > 0) ? $currentQty : ($prevQty > 0 ? $prevQty : 10);
+                $record->canonical_quantity = $restoredQty;
                 $record->canonical_status = 'in_stock';
                 $newInStock = true;
-                $newQty = (int) $record->canonical_quantity;
+                $newQty = $restoredQty;
             }
 
             $record->save();
@@ -232,17 +239,27 @@ class ProductCatalogController extends Controller
                 return response()->json(['success' => false, 'message' => 'Product not found.'], 404);
             }
 
-            $currentlyInStock = $product->is_active && ($product->stock_quantity === null || $product->stock_quantity > 0);
+            $currentQty = $product->stock_quantity !== null ? (int) $product->stock_quantity : null;
+            $currentlyInStock = $product->is_active && ($currentQty === null || $currentQty > 0);
+            $meta = is_array($product->source_metadata) ? $product->source_metadata : [];
+
             if ($currentlyInStock) {
+                // Preserve prior positive quantity and keep is_active=true so AI knows item exists (Out of Stock)
+                if ($currentQty !== null && $currentQty > 0) {
+                    $meta['previous_stock_quantity'] = $currentQty;
+                }
+                $product->source_metadata = $meta;
                 $product->stock_quantity = 0;
-                $product->is_active = false;
+                $product->is_active = true;
                 $newInStock = false;
                 $newQty = 0;
             } else {
-                $product->stock_quantity = ($product->stock_quantity > 0) ? $product->stock_quantity : 10;
+                $prevQty = isset($meta['previous_stock_quantity']) ? (int) $meta['previous_stock_quantity'] : 0;
+                $restoredQty = ($currentQty !== null && $currentQty > 0) ? $currentQty : ($prevQty > 0 ? $prevQty : 10);
+                $product->stock_quantity = $restoredQty;
                 $product->is_active = true;
                 $newInStock = true;
-                $newQty = (int) $product->stock_quantity;
+                $newQty = $restoredQty;
             }
 
             $product->save();
@@ -299,7 +316,7 @@ class ProductCatalogController extends Controller
             }
 
             $product->stock_quantity = $qty;
-            $product->is_active = $isInStock;
+            $product->is_active = true;
             $product->save();
         } else {
             return response()->json(['success' => false, 'message' => 'Invalid product identifier prefix.'], 400);

@@ -31,6 +31,10 @@
            class="px-2 py-0.5 rounded-full whitespace-nowrap font-medium transition-colors {{ request('tag') === 'complaint' ? 'bg-amber-500 text-white' : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 hover:bg-amber-500/20' }}">
             ⚠️ Complaints
         </a>
+        <a href="{{ route('conversations.index', array_merge(request()->except('page'), ['tag' => 'needs_human'])) }}"
+           class="px-2 py-0.5 rounded-full whitespace-nowrap font-medium transition-colors {{ request('tag') === 'needs_human' ? 'bg-purple-500 text-white' : 'bg-purple-500/10 text-purple-600 dark:text-purple-400 hover:bg-purple-500/20' }}">
+            🙋 Needs human
+        </a>
     </div>
 
     <div class="conversation-list flex-1 overflow-y-auto scrollbar py-1">

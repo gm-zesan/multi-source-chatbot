@@ -129,23 +129,23 @@ class ExportService
      */
     public function exportConversation(Conversation $conversation, string $format = 'pdf'): Response|StreamedResponse
     {
-        $messages = $conversation->messages()->orderBy('created_at', 'asc')->get();
+        $messages = $conversation->messages()->orderBy('created_at', 'asc')->orderBy('id', 'asc')->get();
         $title = 'Conversation Transcript - ' . ($conversation->customer_name ?? 'Customer #' . $conversation->id);
         $filename = 'conversation-' . $conversation->id . '-' . date('Ymd-His');
 
         $headers = ['Time', 'Sender', 'Type', 'Route', 'Message'];
         $rows = [];
+        $tz = config('app.timezone', 'Asia/Dhaka');
 
         foreach ($messages as $msg) {
-            $sender = $msg->direction === 'inbound' ? ($conversation->customer_name ?? 'Customer') : 'AI Assistant';
-            $meta = $msg->response ?? [];
-            $route = $meta['route'] ?? ($msg->direction === 'inbound' ? 'INBOUND' : 'REPLY');
+            $sender = $msg->exportSenderLabel($conversation->customer_name);
+            $route = $msg->exportRouteLabel();
 
             $rows[] = [
-                $msg->created_at?->format('Y-m-d H:i:s') ?? '',
+                $msg->created_at?->copy()->timezone($tz)->format('Y-m-d H:i:s') ?? '',
                 $sender,
                 strtoupper((string) $msg->type),
-                strtoupper((string) $route),
+                $route,
                 $msg->body ?? '',
             ];
         }
@@ -155,7 +155,7 @@ class ExportService
             'Customer'        => $conversation->customer_name ?? 'N/A',
             'Channel'         => $conversation->channelAccount?->channel?->name ?? 'Web Chat',
             'Total Messages'  => $messages->count(),
-            'Exported At'     => date('Y-m-d H:i:s'),
+            'Exported At'     => now($tz)->format('Y-m-d H:i:s'),
         ];
 
         return match (strtolower($format)) {
@@ -316,12 +316,10 @@ class ExportService
             'summary'   => $summary,
             'headers'   => $headers,
             'rows'      => $rows,
-            'timestamp' => date('Y-m-d H:i:s'),
+            'timestamp' => now(config('app.timezone', 'Asia/Dhaka'))->format('Y-m-d H:i:s'),
         ])->render();
 
-        $pdf = Pdf::loadHTML($html)->setPaper('a4', 'portrait');
-
-        return response($pdf->output(), 200, [
+        return response($this->renderHtmlToPdf($html), 200, [
             'Content-Type'        => 'application/pdf',
             'Content-Disposition' => "attachment; filename=\"{$filename}.pdf\"",
         ]);
@@ -336,14 +334,89 @@ class ExportService
             'conversation' => $conversation,
             'messages'     => $messages,
             'title'        => $title,
-            'timestamp'    => date('Y-m-d H:i:s'),
+            'timestamp'    => now(config('app.timezone', 'Asia/Dhaka'))->format('Y-m-d H:i:s'),
         ])->render();
 
-        $pdf = Pdf::loadHTML($html)->setPaper('a4', 'portrait');
-
-        return response($pdf->output(), 200, [
+        return response($this->renderHtmlToPdf($html), 200, [
             'Content-Type'        => 'application/pdf',
             'Content-Disposition' => "attachment; filename=\"{$filename}.pdf\"",
         ]);
+    }
+
+    /**
+     * Render HTML to PDF using headless Chromium (preserves complex Bengali script/ligatures)
+     * with automatic DomPDF fallback when browser binary is absent or in unit tests.
+     */
+    private function renderHtmlToPdf(string $html): string
+    {
+        if (! app()->runningUnitTests()) {
+            $chromeCandidates = array_filter([
+                config('services.pdf.chrome_binary'),
+                '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+                '/usr/bin/google-chrome',
+                '/usr/bin/chromium',
+                '/usr/bin/chromium-browser',
+            ]);
+
+            foreach ($chromeCandidates as $binary) {
+                if (is_string($binary) && is_file($binary) && is_executable($binary)) {
+                    $token = bin2hex(random_bytes(8));
+                    $tmpDir = sys_get_temp_dir() . "/pdf_render_{$token}";
+                    $htmlFile = "{$tmpDir}/doc.html";
+                    $pdfFile = "{$tmpDir}/doc.pdf";
+                    $profDir = "{$tmpDir}/profile";
+
+                    @mkdir($profDir, 0700, true);
+                    file_put_contents($htmlFile, $html);
+
+                    try {
+                        $process = new \Symfony\Component\Process\Process([
+                            $binary,
+                            '--headless=new',
+                            '--disable-gpu',
+                            '--no-sandbox',
+                            '--no-pdf-header-footer',
+                            "--user-data-dir={$profDir}",
+                            "--print-to-pdf={$pdfFile}",
+                            'file://' . $htmlFile,
+                        ]);
+                        $process->setTimeout(25);
+                        $process->run();
+
+                        if ($process->isSuccessful() && is_file($pdfFile) && filesize($pdfFile) > 500) {
+                            $bytes = file_get_contents($pdfFile);
+                            if (is_string($bytes) && str_starts_with($bytes, '%PDF')) {
+                                return $bytes;
+                            }
+                        }
+                    } catch (\Throwable) {
+                        // Fall through cleanly to DomPDF fallback
+                    } finally {
+                        @unlink($htmlFile);
+                        @unlink($pdfFile);
+                        $this->deleteDirectory($tmpDir);
+                    }
+
+                    break;
+                }
+            }
+        }
+
+        return Pdf::loadHTML($html)->setPaper('a4', 'portrait')->output();
+    }
+
+    private function deleteDirectory(string $dir): void
+    {
+        if (! is_dir($dir)) {
+            return;
+        }
+        foreach (scandir($dir) ?: [] as $item) {
+            if ($item === '.' || $item === '..') {
+                continue;
+            }
+            $path = $dir . DIRECTORY_SEPARATOR . $item;
+            is_dir($path) ? $this->deleteDirectory($path) : @unlink($path);
+        }
+        @rmdir($dir);
     }
 }

@@ -4,8 +4,9 @@
     <meta charset="utf-8">
     <title>{{ $title }}</title>
     <style>
+        @page { margin: 14mm; }
         body {
-            font-family: 'DejaVu Sans', 'Helvetica Neue', Arial, sans-serif;
+            font-family: 'Kohinoor Bangla', 'Bangla Sangam MN', 'Noto Sans Bengali', 'DejaVu Sans', 'Helvetica Neue', Arial, sans-serif;
             font-size: 11px;
             color: #1e293b;
             line-height: 1.4;

@@ -63,6 +63,10 @@ return [
         'scopes' => env('TIKTOK_OAUTH_SCOPES', 'user.info.basic'),
     ],
 
+    'billing' => [
+        'self_serve_enabled' => env('BILLING_SELF_SERVE_ENABLED', false),
+    ],
+
     'memory_service' => [
         'url' => env('PYTHON_MEMORY_SERVICE_URL', 'http://127.0.0.1:8002'),
         'timeout' => (int) env('MEMORY_SERVICE_TIMEOUT', 3),

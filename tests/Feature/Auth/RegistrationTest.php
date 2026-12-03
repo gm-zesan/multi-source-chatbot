@@ -110,4 +110,18 @@ class RegistrationTest extends TestCase
         $response = $this->get(route('workspaces.index'));
         $response->assertStatus(403);
     }
+
+    public function test_registration_rejects_weak_numeric_only_password(): void
+    {
+        $response = $this->post('/register', [
+            'name'                  => 'Weak Pass User',
+            'business_name'         => 'Test Shop',
+            'email'                 => 'weak@example.com',
+            'password'              => '12345678',
+            'password_confirmation' => '12345678',
+        ]);
+
+        $response->assertSessionHasErrors('password');
+        $this->assertGuest();
+    }
 }

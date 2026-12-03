@@ -38,6 +38,31 @@ class WhatsAppDriver implements ChannelDriver
     }
 
     /**
+     * Verify Meta HMAC SHA-256 Webhook Signature on inbound POST requests.
+     */
+    public function verifyWebhookSignature(Request $request): bool
+    {
+        $appSecret = config('services.whatsapp.client_secret') ?: config('services.facebook.client_secret');
+        if (empty($appSecret)) {
+            if (app()->environment('production')) {
+                Log::emergency('[WhatsAppDriver] Inbound webhook rejected: WHATSAPP_CLIENT_SECRET is missing in production');
+                return false;
+            }
+            return true;
+        }
+
+        $hubSignature = $request->header('X-Hub-Signature-256');
+        if (empty($hubSignature) || ! str_starts_with($hubSignature, 'sha256=')) {
+            return false;
+        }
+
+        $expectedHash = hash_hmac('sha256', $request->getContent(), $appSecret);
+        $providedHash = substr($hubSignature, 7);
+
+        return hash_equals($expectedHash, $providedHash);
+    }
+
+    /**
      * Send outbound message via WhatsApp Cloud API.
      */
     public function send(ChannelAccount $account, Conversation $conversation, string $message): array

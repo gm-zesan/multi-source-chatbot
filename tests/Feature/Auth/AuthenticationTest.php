@@ -51,4 +51,23 @@ class AuthenticationTest extends TestCase
         $this->assertGuest();
         $response->assertRedirect('/');
     }
+
+    public function test_login_rate_limits_after_five_failed_attempts_with_429(): void
+    {
+        $user = User::factory()->create();
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->post('/login', [
+                'email'    => $user->email,
+                'password' => 'wrong-password',
+            ])->assertSessionHasErrors('email');
+        }
+
+        $locked = $this->post('/login', [
+            'email'    => $user->email,
+            'password' => 'wrong-password',
+        ]);
+
+        $locked->assertStatus(429);
+    }
 }

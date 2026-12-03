@@ -83,12 +83,26 @@ class Conversation extends Model
 
     public function messages(): HasMany
     {
-        return $this->hasMany(Message::class);
+        return $this->hasMany(Message::class)->orderBy('created_at')->orderBy('id');
     }
 
     public function orders(): HasMany
     {
         return $this->hasMany(WorkspaceOrder::class);
+    }
+
+    /**
+     * Check whether AI auto-replies are currently paused without mutating persistence.
+     */
+    public function hasActiveAiPause(): bool
+    {
+        if (! (bool) ($this->metadata['ai_paused'] ?? false)) {
+            return false;
+        }
+
+        $until = $this->metadata['ai_paused_until'] ?? null;
+
+        return ! $until || ! \Carbon\Carbon::parse($until)->isPast();
     }
 
     public function isAiPaused(): bool
@@ -98,9 +112,9 @@ class Conversation extends Model
             return false;
         }
 
-        $until = $this->metadata['ai_paused_until'] ?? null;
-        if ($until && \Carbon\Carbon::parse($until)->isPast()) {
+        if (! $this->hasActiveAiPause()) {
             $this->resumeAi();
+
             return false;
         }
 

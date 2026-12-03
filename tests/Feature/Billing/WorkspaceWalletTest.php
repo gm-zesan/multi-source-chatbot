@@ -186,8 +186,26 @@ class WorkspaceWalletTest extends TestCase
         $response->assertSee('Coming Soon', false);
     }
 
-    public function test_recharge_endpoint_validates_and_credits_wallet(): void
+    public function test_recharge_endpoint_blocks_unverified_merchant_when_disabled_and_allows_when_enabled(): void
     {
+        $this->actingAs($this->merchant)->get(route('billing.index'))->assertOk();
+        config(['services.billing.self_serve_enabled' => false]);
+
+        $blockedResponse = $this->actingAs($this->merchant)
+            ->post(route('billing.recharge'), [
+                'amount'  => 1000,
+                'gateway' => 'nagad',
+                'trx_id'  => 'NAGAD_TRX_777',
+            ]);
+
+        $blockedResponse->assertRedirect(route('billing.index'));
+        $blockedResponse->assertSessionHas('error');
+
+        $wallet = WorkspaceWallet::where('workspace_id', $this->workspace->id)->first();
+        $this->assertEquals(50.00, (float) $wallet->balance);
+
+        config(['services.billing.self_serve_enabled' => true]);
+
         $response = $this->actingAs($this->merchant)
             ->post(route('billing.recharge'), [
                 'amount'  => 1000,
@@ -198,7 +216,7 @@ class WorkspaceWalletTest extends TestCase
         $response->assertRedirect(route('billing.index'));
         $response->assertSessionHas('success');
 
-        $wallet = WorkspaceWallet::where('workspace_id', $this->workspace->id)->first();
+        $wallet->refresh();
         $this->assertEquals(1050.00, (float) $wallet->balance); // 50 starter + 1000
     }
 

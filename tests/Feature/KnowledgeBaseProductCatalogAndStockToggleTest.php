@@ -172,7 +172,7 @@ class KnowledgeBaseProductCatalogAndStockToggleTest extends TestCase
         ]);
 
         $this->recordA->refresh();
-        $this->assertTrue((int) $this->recordA->canonical_quantity > 0);
+        $this->assertSame(15, (int) $this->recordA->canonical_quantity);
         $this->assertSame('in_stock', $this->recordA->canonical_status);
     }
 

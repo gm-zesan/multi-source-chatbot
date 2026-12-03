@@ -111,7 +111,7 @@
                     class="p-4 rounded-xl bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-dark-border">
                     <div class="text-3xs text-light-muted dark:text-dark-muted uppercase font-bold">
                         {{ __('public.bi.avg_latency') }}</div>
-                    <div class="text-xl sm:text-2xl font-bold text-brand-500 mt-1">218ms</div>
+                    <div class="text-xl sm:text-2xl font-bold text-brand-500 mt-1">~2–4s</div>
                     <div class="text-3xs text-emerald-500 mt-1">{{ __('public.bi.sub_second') }}</div>
                 </div>
 

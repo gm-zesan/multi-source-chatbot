@@ -360,6 +360,77 @@
             </div>
         </div>
     </div>
+
+    {{-- Row 4: Demand Clustering & Out-of-Stock Gap Alerts --}}
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="app-card overflow-hidden">
+            <div class="app-card-header flex items-center justify-between">
+                <div class="flex items-center gap-1.5 text-xs font-semibold text-light-text dark:text-dark-text">
+                    <i class="ri-radar-line text-amber-500"></i>
+                    <span>Unfulfilled Customer Demand Clusters</span>
+                </div>
+                <a href="{{ route('unanswered-questions.index') }}" class="text-2xs text-brand-500 hover:underline">Manage Backlog</a>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="app-table">
+                    <thead>
+                        <tr>
+                            <th>Customer Inquiry</th>
+                            <th class="text-right">Mentions</th>
+                            <th class="text-right">Last Asked</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse(($initialData['demand_clusters'] ?? []) as $cluster)
+                            <tr>
+                                <td class="text-xs text-light-text dark:text-dark-text">{{ $cluster['question'] }}</td>
+                                <td class="text-right"><span class="app-badge app-badge-warning font-mono">{{ $cluster['count'] }}</span></td>
+                                <td class="text-right text-2xs text-light-muted dark:text-dark-muted">{{ $cluster['updated_at'] }}</td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="3" class="text-center text-light-muted dark:text-dark-muted py-6 text-xs">No unfulfilled demand clusters detected yet.</td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="app-card overflow-hidden">
+            <div class="app-card-header flex items-center justify-between">
+                <div class="flex items-center gap-1.5 text-xs font-semibold text-light-text dark:text-dark-text">
+                    <i class="ri-error-warning-line text-rose-500"></i>
+                    <span>Currently Out-of-Stock Items</span>
+                </div>
+                <a href="{{ route('knowledge-base.index', ['tab' => 'product_catalog']) }}" class="text-2xs text-brand-500 hover:underline">Manage Catalog</a>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="app-table">
+                    <thead>
+                        <tr>
+                            <th>Product</th>
+                            <th>SKU</th>
+                            <th class="text-right">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse(($initialData['out_of_stock_items'] ?? []) as $oos)
+                            <tr>
+                                <td class="text-xs font-medium text-light-text dark:text-dark-text">{{ $oos['name'] }}</td>
+                                <td><code class="text-2xs text-light-muted dark:text-dark-muted font-mono">{{ $oos['sku'] }}</code></td>
+                                <td class="text-right"><span class="app-badge app-badge-danger">Stock Out</span></td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="3" class="text-center text-light-muted dark:text-dark-muted py-6 text-xs">All active catalog items are currently in stock.</td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
 </div>
 @endsection
 

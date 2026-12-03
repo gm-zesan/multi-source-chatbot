@@ -43,7 +43,8 @@ class LoginRequest extends FormRequest
         $this->ensureIsNotRateLimited();
 
         if (! Auth::attempt($this->only('email', 'password'), $this->boolean('remember'))) {
-            RateLimiter::hit($this->throttleKey());
+            RateLimiter::hit($this->throttleKey(), 60);
+            RateLimiter::hit($this->accountThrottleKey(), 60);
 
             throw ValidationException::withMessages([
                 'email' => trans('auth.failed'),
@@ -51,6 +52,7 @@ class LoginRequest extends FormRequest
         }
 
         RateLimiter::clear($this->throttleKey());
+        RateLimiter::clear($this->accountThrottleKey());
     }
 
     /**
@@ -60,20 +62,30 @@ class LoginRequest extends FormRequest
      */
     public function ensureIsNotRateLimited(): void
     {
-        if (! RateLimiter::tooManyAttempts($this->throttleKey(), 5)) {
+        $ipExceeded = RateLimiter::tooManyAttempts($this->throttleKey(), 5);
+        $acctExceeded = RateLimiter::tooManyAttempts($this->accountThrottleKey(), 5);
+
+        if (! $ipExceeded && ! $acctExceeded) {
             return;
         }
 
         event(new Lockout($this));
 
-        $seconds = RateLimiter::availableIn($this->throttleKey());
-
-        throw ValidationException::withMessages([
-            'email' => trans('auth.throttle', [
-                'seconds' => $seconds,
-                'minutes' => ceil($seconds / 60),
-            ]),
+        $key = $acctExceeded ? $this->accountThrottleKey() : $this->throttleKey();
+        $seconds = max(1, RateLimiter::availableIn($key));
+        $message = trans('auth.throttle', [
+            'seconds' => $seconds,
+            'minutes' => ceil($seconds / 60),
         ]);
+
+        if ($this->expectsJson()) {
+            throw ValidationException::withMessages(['email' => $message])->status(429);
+        }
+
+        throw new \Illuminate\Http\Exceptions\HttpResponseException(
+            response(view('auth.login', ['errors' => (new \Illuminate\Support\ViewErrorBag())->put('default', new \Illuminate\Support\MessageBag(['email' => $message]))]), 429)
+                ->header('Retry-After', (string) $seconds)
+        );
     }
 
     /**
@@ -82,5 +94,13 @@ class LoginRequest extends FormRequest
     public function throttleKey(): string
     {
         return Str::transliterate(Str::lower($this->string('email')).'|'.$this->ip());
+    }
+
+    /**
+     * Account-scoped throttle key so rotating proxy IPs cannot bypass brute-force protection.
+     */
+    public function accountThrottleKey(): string
+    {
+        return 'login_account:' . Str::transliterate(Str::lower($this->string('email')));
     }
 }

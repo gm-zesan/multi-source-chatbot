@@ -160,6 +160,8 @@ class CustomerOrderStatusTool extends AbstractGovernedTool
             };
 
             $amount = (float) ($wsOrder->order_amount ?? 0);
+            $deliveryFee = (float) ($wsOrder->delivery_fee ?? 0);
+            $grandTotal = $amount + $deliveryFee;
             $safeItems = [
                 [
                     'product_name' => $wsOrder->product_summary ?: 'Standard Item',
@@ -176,7 +178,13 @@ class CustomerOrderStatusTool extends AbstractGovernedTool
             ];
 
             if ($amount > 0) {
-                $lines[] = "- মোট মূল্য: ৳" . number_format($amount, 2);
+                $lines[] = "- পণ্যের মূল্য: ৳" . number_format($amount, 2);
+            }
+            if ($deliveryFee > 0) {
+                $lines[] = "- ডেলিভারি চার্জ: ৳" . number_format($deliveryFee, 2);
+            }
+            if ($grandTotal > 0) {
+                $lines[] = "- সর্বমোট মূল্য: ৳" . number_format($grandTotal, 2);
             }
             if (! empty($wsOrder->courier_provider)) {
                 $lines[] = "- কুরিয়ার সার্ভিস: " . ucfirst((string) $wsOrder->courier_provider);
@@ -190,7 +198,10 @@ class CustomerOrderStatusTool extends AbstractGovernedTool
             if (! empty($deliveryAddress)) {
                 $lines[] = "- ডেলিভারি ঠিকানা: {$deliveryAddress}";
             }
-            $lines[] = "- আনুমানিক সময়: সাধারণত অর্ডারের ২-৩ কার্যদিবসের মধ্যে ডেলিভারি সম্পন্ন হয়।";
+            $etaLine = $deliveryFee > 0 && $deliveryFee <= 80
+                ? 'সাধারণত ১-২ কার্যদিবসের মধ্যে ডেলিভারি সম্পন্ন হয়।'
+                : 'সাধারণত ২-৩ কার্যদিবসের মধ্যে ডেলিভারি সম্পন্ন হয়।';
+            $lines[] = "- আনুমানিক সময়: {$etaLine}";
             $reportStr = implode("\n", $lines);
 
             return ToolResult::success([
