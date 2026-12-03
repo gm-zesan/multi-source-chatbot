@@ -59,10 +59,22 @@ class WebhookController extends Controller
         }
 
         // Resolve channel account ID synchronously (lightweight DB query)
-        $account = $this->resolver->resolve(
-            $channel,
-            $driver->extractAccountId($payload),
-        );
+        $accountId = $driver->extractAccountId($payload);
+
+        try {
+            $account = $this->resolver->resolve(
+                $channel,
+                $accountId,
+            );
+        } catch (\RuntimeException $e) {
+            Log::info('[Webhook] Ignoring event for unmapped or disconnected channel account', [
+                'channel'    => $channel,
+                'account_id' => $accountId,
+                'error'      => $e->getMessage(),
+            ]);
+
+            return response('EVENT_IGNORED', 200);
+        }
 
         // Dispatch a single job — everything else is event-driven
         ReceiveMessengerWebhookJob::dispatch(

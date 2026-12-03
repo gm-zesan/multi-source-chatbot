@@ -106,17 +106,23 @@ class ChannelIntegrationController extends Controller
         $workspace = Workspace::findOrFail($workspaceId);
         $channel = Channel::where('slug', $validated['channel_slug'])->firstOrFail();
 
+        $externalId = trim($validated['external_id']);
+        $settings = $validated['settings'] ?? [];
+        if ($channel->slug === 'facebook' && empty($settings['page_id'])) {
+            $settings['page_id'] = $externalId;
+        }
+
         $account = ChannelAccount::updateOrCreate(
             [
                 'workspace_id' => $workspace->id,
                 'channel_id'   => $channel->id,
-                'external_id'  => trim($validated['external_id']),
+                'external_id'  => $externalId,
             ],
             [
                 'name'         => $validated['display_name'],
                 'display_name' => $validated['display_name'],
                 'access_token' => trim($validated['access_token']),
-                'settings'     => $validated['settings'] ?? [],
+                'settings'     => $settings,
                 'is_active'    => true,
             ]
         );
@@ -160,6 +166,37 @@ class ChannelIntegrationController extends Controller
         }
 
         $name = $channelAccount->display_name ?: $channelAccount->name;
+        $channelAccount->loadMissing('channel');
+
+        // Best-effort Meta webhook unsubscribe when disconnecting a Facebook Page with a real token
+        if ($channelAccount->channel?->slug === 'facebook') {
+            $token = $channelAccount->access_token;
+            $pageId = $channelAccount->settings['page_id'] ?? $channelAccount->external_id;
+
+            if (! empty($token) && ! empty($pageId) && ! str_starts_with($token, 'dummy_')) {
+                try {
+                    $resp = \Illuminate\Support\Facades\Http::timeout(3)->delete(
+                        "https://graph.facebook.com/v21.0/{$pageId}/subscribed_apps",
+                        ['access_token' => $token]
+                    );
+
+                    if (! $resp->successful()) {
+                        \Illuminate\Support\Facades\Log::warning('[Channels] Meta subscribed_apps unsubscribe returned non-2xx', [
+                            'channel_account_id' => $channelAccount->id,
+                            'page_id'            => $pageId,
+                            'status'             => $resp->status(),
+                        ]);
+                    }
+                } catch (\Throwable $e) {
+                    \Illuminate\Support\Facades\Log::warning('[Channels] Meta subscribed_apps unsubscribe failed', [
+                        'channel_account_id' => $channelAccount->id,
+                        'page_id'            => $pageId,
+                        'error'              => $e->getMessage(),
+                    ]);
+                }
+            }
+        }
+
         $channelAccount->delete();
 
         return redirect()->back()->with('success', "Channel '{$name}' has been disconnected.");

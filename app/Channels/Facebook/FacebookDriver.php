@@ -143,7 +143,7 @@ class FacebookDriver implements ChannelDriver
     }
 
     public function extractAccountId(array $payload): string {
-        return $payload['entry'][0]['id'];
+        return (string) ($payload['entry'][0]['id'] ?? '');
     }
 
     public function getUserProfile(ChannelAccount $account,string $psid): array {

@@ -313,4 +313,35 @@ class Round10BugFixesRegressionTest extends TestCase
         // Should NOT mark as UNAVAILABLE because an active FAQ matches, and should NOT throw on missing is_published column
         $this->assertTrue($context === null || !str_contains($context, 'UNAVAILABLE / NOT FOUND'));
     }
+
+    public function test_webhook_returns_200_event_ignored_for_disconnected_or_unmapped_facebook_page(): void
+    {
+        \Illuminate\Support\Facades\Queue::fake();
+        \Illuminate\Support\Facades\Config::set('services.facebook.client_secret', 'test_meta_secret_123');
+        \App\Models\Channel::firstOrCreate(['slug' => 'facebook'], ['name' => 'Facebook Messenger', 'is_active' => true]);
+
+        $payload = [
+            'object' => 'page',
+            'entry'  => [[
+                'id'        => '999999999999999',
+                'messaging' => [[
+                    'sender'    => ['id' => 'user_psid_1'],
+                    'recipient' => ['id' => '999999999999999'],
+                    'message'   => ['mid' => 'mid.test.unmapped.1', 'text' => 'Hello?'],
+                ]],
+            ]],
+        ];
+
+        $rawBody = json_encode($payload, JSON_THROW_ON_ERROR);
+        $sig = 'sha256=' . hash_hmac('sha256', $rawBody, 'test_meta_secret_123');
+
+        $response = $this->call('POST', '/webhook/facebook', [], [], [], [
+            'HTTP_X_HUB_SIGNATURE_256' => $sig,
+            'CONTENT_TYPE'             => 'application/json',
+        ], $rawBody);
+
+        $response->assertOk();
+        $this->assertSame('EVENT_IGNORED', $response->getContent());
+        \Illuminate\Support\Facades\Queue::assertNothingPushed();
+    }
 }

@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Models\Workspace;
 use App\Services\Workspace\WorkspaceProvisioningService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
@@ -71,6 +72,7 @@ class ChannelIntegrationTest extends TestCase
 
         $this->assertNotNull($account);
         $this->assertSame('Acme Official Store Page', $account->display_name);
+        $this->assertSame('102938475610293', $account->settings['page_id'] ?? null);
         $this->assertTrue($account->is_active);
     }
 
@@ -119,6 +121,10 @@ class ChannelIntegrationTest extends TestCase
 
     public function test_business_owner_can_disconnect_channel(): void
     {
+        Http::fake([
+            'graph.facebook.com/*' => Http::response(['success' => true], 200),
+        ]);
+
         $channel = Channel::where('slug', 'facebook')->firstOrFail();
         $account = ChannelAccount::create([
             'workspace_id' => $this->workspace->id,
@@ -134,6 +140,11 @@ class ChannelIntegrationTest extends TestCase
         $response->assertSessionHas('success');
 
         $this->assertNull(ChannelAccount::find($account->id));
+
+        Http::assertSent(function ($request) {
+            return $request->method() === 'DELETE'
+                && str_contains($request->url(), 'https://graph.facebook.com/v21.0/999888777/subscribed_apps');
+        });
     }
 
     public function test_tenant_isolation_prevents_unauthorized_deletion(): void
