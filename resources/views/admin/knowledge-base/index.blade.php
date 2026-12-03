@@ -651,7 +651,6 @@
         @endif
 
         <script src="https://cdn.datatables.net/1.13.7/js/jquery.dataTables.min.js" defer></script>
-        <script src="https://cdnjs.cloudflare.com/ajax/libs/semantic-ui/2.3.1/semantic.min.js" defer></script>
 
         <script type="text/javascript">
             let currentTab = '{{ $activeTab }}';
@@ -674,7 +673,7 @@
                     $('#faq-table-container').removeClass('hidden d-none');
                     $('#doc-table-container').addClass('hidden d-none');
                     $('#product-catalog-container').addClass('hidden d-none');
-                    reloadFaqTable();
+                    initOrReloadFaqTable();
                 } else if (tabName === 'product_catalog') {
                     $('#faq-table-container').addClass('hidden d-none');
                     $('#doc-table-container').addClass('hidden d-none');
@@ -684,7 +683,7 @@
                     $('#faq-table-container').addClass('hidden d-none');
                     $('#doc-table-container').removeClass('hidden d-none');
                     $('#product-catalog-container').addClass('hidden d-none');
-                    reloadDocTable();
+                    initOrReloadDocTable();
                 }
             }
 
@@ -917,8 +916,13 @@
                 });
             }
 
-            document.addEventListener('DOMContentLoaded', function () {
+            function initOrReloadFaqTable() {
                 @if ($canViewFaqs)
+                if (faqDataTable) {
+                    faqDataTable.ajax.reload();
+                    return;
+                }
+
                 // 1. Initialize FAQ & Policies DataTable
                 faqDataTable = $('#faq-data-table').DataTable({
                     processing: true,
@@ -1026,8 +1030,15 @@
                     ]
                 });
                 @endif
+            }
 
+            function initOrReloadDocTable() {
                 @if ($canViewDocs)
+                if (docDataTable) {
+                    docDataTable.ajax.reload();
+                    return;
+                }
+
                 // 2. Initialize Documents & Data Sources DataTable
                 docDataTable = $('#doc-data-table').DataTable({
                     processing: true,
@@ -1152,9 +1163,15 @@
                 });
                 window.knowledgeDocumentsTable = docDataTable;
                 @endif
+            }
 
-                if (currentTab === 'product_catalog') {
+            document.addEventListener('DOMContentLoaded', function () {
+                if (['faqs', 'policies', 'business_info'].includes(currentTab)) {
+                    initOrReloadFaqTable();
+                } else if (currentTab === 'product_catalog') {
                     initOrReloadProductTable();
+                } else {
+                    initOrReloadDocTable();
                 }
 
                 // Quick Stock Toggle Click Handler

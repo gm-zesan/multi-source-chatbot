@@ -47,6 +47,18 @@ class AnalyticsProduct extends Model
         'source_metadata' => 'array',
     ];
 
+    protected static function booted(): void
+    {
+        $invalidateCache = static function (self $product): void {
+            if ($product->workspace_id) {
+                \Illuminate\Support\Facades\Cache::forget("ws_{$product->workspace_id}_all_products_v2");
+            }
+        };
+
+        static::saved($invalidateCache);
+        static::deleted($invalidateCache);
+    }
+
     public function workspace(): BelongsTo
     {
         return $this->belongsTo(Workspace::class);

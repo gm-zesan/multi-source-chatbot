@@ -77,5 +77,56 @@
                 this.style.height=this.scrollHeight+'px';
             });
         });
+
+        const toggleAiForm = document.getElementById('toggle-ai-form');
+        const toggleAiBtn = document.getElementById('toggle-ai-btn');
+        if (toggleAiForm && toggleAiBtn) {
+            toggleAiForm.addEventListener('submit', async function (e) {
+                e.preventDefault();
+                if (toggleAiBtn.disabled) return;
+                toggleAiBtn.disabled = true;
+                toggleAiBtn.classList.add('opacity-70', 'cursor-wait');
+
+                try {
+                    const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+                    const res = await fetch(toggleAiForm.action, {
+                        method: 'POST',
+                        headers: {
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': csrf,
+                        },
+                        body: new FormData(toggleAiForm),
+                    });
+
+                    if (!res.ok) {
+                        toggleAiForm.submit();
+                        return;
+                    }
+
+                    const data = await res.json();
+                    const paused = Boolean(data.is_ai_paused);
+                    toggleAiBtn.dataset.aiPaused = paused ? 'true' : 'false';
+
+                    if (paused) {
+                        toggleAiBtn.className = 'app-btn !h-7 !px-2.5 !text-2xs whitespace-nowrap !bg-amber-500 hover:!bg-amber-600 !text-white flex items-center gap-1 shadow-xs';
+                        toggleAiBtn.title = 'Resume automated AI responses for this conversation';
+                        toggleAiBtn.innerHTML = '<i class="ri-play-circle-line text-xs"></i><span class="hidden md:inline">AI Paused (Resume)</span><span class="md:hidden">Resume AI</span>';
+                    } else {
+                        toggleAiBtn.className = 'app-btn app-btn-secondary !h-7 !px-2.5 !text-2xs whitespace-nowrap flex items-center gap-1 hover:!border-amber-500 hover:!text-amber-500';
+                        toggleAiBtn.title = 'Takeover chat and pause AI auto-replies';
+                        toggleAiBtn.innerHTML = '<i class="ri-pause-circle-line text-xs text-amber-500"></i><span class="hidden md:inline">Pause AI</span><span class="md:hidden">Pause</span>';
+                    }
+
+                    if (data.message && window.toast && typeof window.toast.success === 'function') {
+                        window.toast.success(data.message);
+                    }
+                } catch (err) {
+                    toggleAiForm.submit();
+                } finally {
+                    toggleAiBtn.disabled = false;
+                    toggleAiBtn.classList.remove('opacity-70', 'cursor-wait');
+                }
+            });
+        }
     </script>
 @endpush

@@ -157,8 +157,9 @@ class OrderCaptureService
         $requestFingerprint = hash('sha256', $fingerprintPayload);
         $extractedProductNorm = mb_strtolower(trim((string) ($extracted['product'] ?? '')));
 
-        // Check if an existing pending order matches this customer within 1 hour
+        // Idempotency & Retry Deduplication (scoped strictly to THIS conversation so repeat customers in new sessions get new orders):
         $existing = WorkspaceOrder::where('workspace_id', $workspace->id)
+            ->where('conversation_id', $conversation->id)
             ->where('customer_phone', $extracted['phone'])
             ->where('status', 'pending')
             ->where('created_at', '>=', Carbon::now()->subHours(1))
@@ -308,8 +309,10 @@ class OrderCaptureService
             $lines[] = "💵 মোট মূল্য: ৳" . number_format($productAmount, 2);
         }
 
+        $etaWindow = ($deliveryFee > 0 && $deliveryFee <= 100) ? '১-২ কার্যদিবসের' : '২-৩ কার্যদিবসের';
+
         $lines[] = "";
-        $lines[] = "আমাদের কাস্টমার সাপোর্ট টিম দ্রুত আপনার সাথে ফোনে যোগাযোগ করে অর্ডারটি কনফার্ম করবেন। সাধারণত ২-৩ কার্যদিবসের মধ্যে ডেলিভারি সম্পন্ন হয়। ধন্যবাদ!";
+        $lines[] = "আমাদের কাস্টমার সাপোর্ট টিম দ্রুত আপনার সাথে ফোনে যোগাযোগ করে অর্ডারটি কনফার্ম করবেন। সাধারণত {$etaWindow} মধ্যে ডেলিভারি সম্পন্ন হয়। ধন্যবাদ!";
 
         return implode("\n", $lines);
     }

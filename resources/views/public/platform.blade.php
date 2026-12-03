@@ -178,7 +178,7 @@
                             <div class="text-3xs text-light-muted dark:text-dark-muted">
                                 {{ __('public.platform.s3_card_c2') }}
                             </div>
-                            <div class="text-base font-bold text-emerald-500 mt-1">210ms</div>
+                            <div class="text-base font-bold text-emerald-500 mt-1">~1–3s</div>
                         </div>
                     </div>
                     <div

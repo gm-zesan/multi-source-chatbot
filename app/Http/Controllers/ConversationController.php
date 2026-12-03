@@ -276,7 +276,7 @@ class ConversationController extends Controller
     /**
      * Toggle AI Assistant Pause / Resume for Human Staff Takeover.
      */
-    public function toggleAi(\Illuminate\Http\Request $request, Conversation $conversation): RedirectResponse
+    public function toggleAi(\Illuminate\Http\Request $request, Conversation $conversation): \Symfony\Component\HttpFoundation\Response
     {
         $this->authorizeConversation($conversation);
 
@@ -294,7 +294,15 @@ class ConversationController extends Controller
             $msg = 'AI Chatbot is now paused. Human staff can communicate directly with the customer without bot interruptions.';
         }
 
-        return redirect()->back()->with('status', $msg);
+        if ($request->wantsJson()) {
+            return response()->json([
+                'success' => true,
+                'is_ai_paused' => $conversation->fresh()->isAiPaused(),
+                'message' => $msg,
+            ]);
+        }
+
+        return redirect()->route('conversations.show', $conversation)->with('status', $msg);
     }
 
     /**

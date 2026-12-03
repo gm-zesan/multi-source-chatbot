@@ -181,7 +181,10 @@
         if (lastMessageId > 0) params.set('after_id', String(lastMessageId));
 
         fetch(messagesEndpoint + '?' + params.toString(), {
-            headers: { 'Accept': 'application/json' },
+            headers: {
+                'Accept': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest'
+            },
             cache: 'no-store'
         })
         .then(function (res) { return res.ok ? res.json() : null; })
@@ -245,7 +248,11 @@
 
         fetch(apiEndpoint, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest'
+            },
             body: JSON.stringify({
                 channel: 'website',
                 channel_account_id: accountId,

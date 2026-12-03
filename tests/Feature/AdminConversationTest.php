@@ -141,4 +141,33 @@ class AdminConversationTest extends TestCase
 
         $this->assertSame(2, $this->conversation->fresh()->messages()->count());
     }
+
+    public function test_admin_can_toggle_ai_pause_via_json_and_redirect(): void
+    {
+        $jsonPause = $this->actingAs($this->admin)
+            ->postJson("/dashboard/conversations/{$this->conversation->id}/toggle-ai");
+
+        $jsonPause->assertOk()
+            ->assertJson([
+                'success' => true,
+                'is_ai_paused' => true,
+            ]);
+        $this->assertTrue($this->conversation->fresh()->isAiPaused());
+
+        $jsonResume = $this->actingAs($this->admin)
+            ->postJson("/dashboard/conversations/{$this->conversation->id}/toggle-ai");
+
+        $jsonResume->assertOk()
+            ->assertJson([
+                'success' => true,
+                'is_ai_paused' => false,
+            ]);
+        $this->assertFalse($this->conversation->fresh()->isAiPaused());
+
+        $redirectPause = $this->actingAs($this->admin)
+            ->post("/dashboard/conversations/{$this->conversation->id}/toggle-ai");
+
+        $redirectPause->assertRedirect("/dashboard/conversations/{$this->conversation->id}");
+        $this->assertTrue($this->conversation->fresh()->isAiPaused());
+    }
 }

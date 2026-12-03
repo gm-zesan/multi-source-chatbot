@@ -1,8 +1,10 @@
 {{-- Jquery CDN --}}
 <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
 
+@if(request()->routeIs('dashboard', 'analytics.index'))
 {{-- ApexCharts CDN for Enterprise SaaS Dashboards --}}
 <script src="https://cdn.jsdelivr.net/npm/apexcharts@3.54.0/dist/apexcharts.min.js"></script>
+@endif
 
 {{-- SweetAlert CDN --}}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/sweetalert/2.1.2/sweetalert.min.js" integrity="sha512-AA1Bzp5Q0K1KanKKmvN/4d3IRKVlv9PYgwFPvm32nPO6QS8yH1HO7LbgB1pgiOxPtfeg5zEn2ba64MUcqJx6CA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
@@ -41,17 +43,6 @@
             });
         }
     });
-</script>
-
-{{-- DatePicker plugin --}}
-<script src="https://unpkg.com/gijgo@1.9.14/js/gijgo.min.js" type="text/javascript"></script>
-<script>
-    if ($('#datepicker').length) {
-        $('#datepicker').datepicker({
-            format: 'yyyy-mm-dd',
-            showOtherMonths: true
-        });
-    }
 </script>
 
 <!-- Common Global CSRF Setup -->
