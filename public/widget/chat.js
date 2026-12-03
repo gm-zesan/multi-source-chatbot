@@ -79,6 +79,7 @@
             font-size: 14px;
             line-height: 1.4;
             word-wrap: break-word;
+            white-space: pre-wrap;
         }
         .agy-msg-inbound {
             align-self: flex-end;
@@ -142,21 +143,29 @@
     document.body.appendChild(win);
 
     var isOpen = false;
-    bubble.addEventListener('click', function () {
-        isOpen = !isOpen;
-        win.style.display = isOpen ? 'flex' : 'none';
-    });
-
-    document.getElementById('agy-chat-close').addEventListener('click', function () {
-        isOpen = false;
-        win.style.display = 'none';
-    });
+    var lastMessageId = 0;
+    var renderedMessageIds = {};
+    var pollTimer = null;
+    var inFlightPoll = false;
+    var messagesEndpoint = apiEndpoint.replace(/\/chat\/?$/, '/messages');
+    if (messagesEndpoint === apiEndpoint) {
+        messagesEndpoint = '/widget/messages';
+    }
 
     var inputEl = document.getElementById('agy-chat-input');
     var sendBtn = document.getElementById('agy-chat-send');
     var messagesEl = document.getElementById('agy-chat-messages');
 
-    function appendMessage(text, isUser) {
+    function appendMessage(text, isUser, msgId) {
+        if (msgId && renderedMessageIds[msgId]) {
+            return;
+        }
+        if (msgId) {
+            renderedMessageIds[msgId] = true;
+            if (msgId > lastMessageId) {
+                lastMessageId = msgId;
+            }
+        }
         var msg = document.createElement('div');
         msg.className = 'agy-msg ' + (isUser ? 'agy-msg-inbound' : 'agy-msg-outbound');
         msg.textContent = text;
@@ -164,11 +173,67 @@
         messagesEl.scrollTop = messagesEl.scrollHeight;
     }
 
+    function pollMessages() {
+        if (inFlightPoll) return;
+        inFlightPoll = true;
+        var params = new URLSearchParams({ visitor_id: visitorId });
+        if (accountId) params.set('channel_account_id', accountId);
+        if (lastMessageId > 0) params.set('after_id', String(lastMessageId));
+
+        fetch(messagesEndpoint + '?' + params.toString(), {
+            headers: { 'Accept': 'application/json' },
+            cache: 'no-store'
+        })
+        .then(function (res) { return res.ok ? res.json() : null; })
+        .then(function (data) {
+            if (!data || !Array.isArray(data.messages)) return;
+            data.messages.forEach(function (m) {
+                if (m && m.body) {
+                    appendMessage(m.body, m.direction === 'inbound', m.id);
+                }
+            });
+        })
+        .catch(function () {})
+        .finally(function () { inFlightPoll = false; });
+    }
+
+    function startPolling() {
+        pollMessages();
+        if (!pollTimer) {
+            pollTimer = window.setInterval(function () {
+                if (isOpen) pollMessages();
+            }, 1500);
+        }
+    }
+
+    document.addEventListener('visibilitychange', function () {
+        if (!document.hidden && isOpen) {
+            pollMessages();
+        }
+    });
+
+    bubble.addEventListener('click', function () {
+        isOpen = !isOpen;
+        win.style.display = isOpen ? 'flex' : 'none';
+        if (isOpen) {
+            startPolling();
+        }
+    });
+
+    document.getElementById('agy-chat-close').addEventListener('click', function () {
+        isOpen = false;
+        win.style.display = 'none';
+    });
+
     function sendMessage() {
         var text = inputEl.value.trim();
         if (!text) return;
         inputEl.value = '';
-        appendMessage(text, true);
+        var tempNode = document.createElement('div');
+        tempNode.className = 'agy-msg agy-msg-inbound';
+        tempNode.textContent = text;
+        messagesEl.appendChild(tempNode);
+        messagesEl.scrollTop = messagesEl.scrollHeight;
 
         // Show typing indicator
         var typingIndicator = document.createElement('div');
@@ -192,17 +257,22 @@
         .then(function (data) {
             var typing = document.getElementById('agy-typing-indicator');
             if (typing) typing.remove();
-            if (data && data.reply) {
-                appendMessage(data.reply, false);
-            } else {
-                appendMessage('\u09a7\u09a8\u09cd\u09af\u09ac\u09be\u09a6! \u0986\u09aa\u09a8\u09be\u09b0 \u09ac\u09be\u09b0\u09cd\u09a4\u09be\u099f\u09bf \u0986\u09ae\u09b0\u09be \u09aa\u09c7\u09df\u09c7\u099b\u09bf\u0964', false);
+            if (data && data.inbound_id) {
+                renderedMessageIds[data.inbound_id] = true;
+                if (data.inbound_id > lastMessageId) lastMessageId = data.inbound_id;
             }
+            if (data && data.reply) {
+                appendMessage(data.reply, false, data.message_id || null);
+            } else {
+                appendMessage('\u09a7\u09a8\u09cd\u09af\u09ac\u09be\u09a6! \u0986\u09aa\u09a8\u09be\u09b0 \u09ac\u09be\u09b0\u09cd\u09a4\u09be\u099f\u09bf \u0986\u09ae\u09b0\u09be \u09aa\u09c7\u09df\u09c7\u099b\u09bf\u0964', false, null);
+            }
+            startPolling();
         })
         .catch(function (err) {
             console.error('Widget send error:', err);
             var typing = document.getElementById('agy-typing-indicator');
             if (typing) typing.remove();
-            appendMessage('\u09b8\u0982\u09af\u09cb\u0997 \u09b8\u09cd\u09a5\u09be\u09aa\u09a8 \u0995\u09b0\u09a4\u09c7 \u09b8\u09ae\u09b8\u09cd\u09af\u09be \u09b9\u099a\u09cd\u099b\u09c7\u0964 \u0995\u09bf\u099b\u09c1\u0995\u09cd\u09b7\u09a3 \u09aa\u09b0 \u0986\u09ac\u09be\u09b0 \u099a\u09c7\u09b7\u09cd\u099f\u09be \u0995\u09b0\u09c1\u09a8\u0964', false);
+            appendMessage('\u09b8\u0982\u09af\u09cb\u0997 \u09b8\u09cd\u09a5\u09be\u09aa\u09a8 \u0995\u09b0\u09a4\u09c7 \u09b8\u09ae\u09b8\u09cd\u09af\u09be \u09b9\u099a\u09cd\u099b\u09c7\u0964 \u0995\u09bf\u099b\u09c1\u0995\u09cd\u09b7\u09a3 \u09aa\u09b0 \u0986\u09ac\u09be\u09b0 \u099a\u09c7\u09b7\u09cd\u099f\u09be \u0995\u09b0\u09c1\u09a8\u0964', false, null);
         });
     }
 

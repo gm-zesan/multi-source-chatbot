@@ -785,8 +785,17 @@ class ContextualQueryBuilder
     {
         $qLower = mb_strtolower($query);
 
+        // Self-contained policy / delivery / hours queries containing idiomatic "it" (e.g. "how long does it take?") are NOT dangling entity pronouns
+        $withoutIdiomaticIt = preg_replace('/\b(?:how\s+long\s+(?:does|will)\s+it\s+take|how\s+much\s+(?:does|will)\s+it\s+cost)\b/ui', '', $qLower) ?? $qLower;
+        if (preg_match('/\b(?:delivery|shipping|inside|outside|dhaka|operating|hours|return|refund|exchange|warranty|payment)\b/ui', $qLower)
+            && ! preg_match('/\b(this|that|them|they|these|those|its|their|his|her|he|she|him)\b/ui', $withoutIdiomaticIt)
+            && ! preg_match('/\b(it)\b/ui', $withoutIdiomaticIt)
+        ) {
+            return false;
+        }
+
         // English and Banglish pronouns
-        if (preg_match('/\b(it|this|that|them|they|these|those|its|their|his|her|he|she|him|eta|ota|sheta|eita|oita|sheita|etar|otar|shetar|eitar|oitar|tader|tar|taderke|unader|oder|taderki|uni|onar|unar|ager\s*ta|ager\s*tar|onno\s*ta|onno\s*tar|porer\s*ta|porer\s*tar|dutoi|duto|duitai|duita|ubhoi|otai|etai|kalota|shadata|lalta|neelta|chotota|borota|notunta)\b/ui', $qLower)) {
+        if (preg_match('/\b(it|this|that|them|they|these|those|its|their|his|her|he|she|him|eta|ota|sheta|eita|oita|sheita|etar|otar|shetar|eitar|oitar|tader|tar|taderke|unader|oder|taderki|uni|onar|unar|ager\s*ta|ager\s*tar|onno\s*ta|onno\s*tar|porer\s*ta|porer\s*tar|dutoi|duto|duitai|duita|ubhoi|otai|etai|kalota|shadata|lalta|neelta|chotota|borota|notunta)\b/ui', $withoutIdiomaticIt)) {
             return true;
         }
 

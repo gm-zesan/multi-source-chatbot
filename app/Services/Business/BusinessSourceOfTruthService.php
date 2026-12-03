@@ -450,7 +450,7 @@ class BusinessSourceOfTruthService
 
             $allProducts = array_values($mergedProducts);
 
-            $qLower = mb_strtolower($query);
+            $qLower = str_replace(["\u{09A1}\u{09BC}", "\u{09A2}\u{09BC}", "\u{09AF}\u{09BC}"], ["\u{09DC}", "\u{09DD}", "\u{09DF}"], mb_strtolower($query));
             $matchedAny = false;
             $matchedProduct = null;
 
@@ -473,7 +473,7 @@ class BusinessSourceOfTruthService
             $isPolicyOrShippingInquiry = (bool) preg_match('/(?:সারচার্জ|surcharge|আন্তর্জাতিক|international|uk\b|usa\b|uae\b|যুক্তরাজ্য|কুরিয়ার\s*খরচ|খরচ\s*কে|কে\s*দেয়|courier\s*cost)/ui', $qLower);
             if (!$isPolicyOrShippingInquiry) {
                 foreach ($allProducts as $product) {
-                $pNameLower = mb_strtolower($product['name']);
+                $pNameLower = str_replace(["\u{09A1}\u{09BC}", "\u{09A2}\u{09BC}", "\u{09AF}\u{09BC}"], ["\u{09DC}", "\u{09DD}", "\u{09DF}"], mb_strtolower($product['name']));
                 $pCatLower = mb_strtolower($product['category'] ?? '');
 
                 $isDirectMatch = str_contains($qLower, $pNameLower) || (strlen($pNameLower) > 3 && str_contains($qLower, str_replace(' ', '', $pNameLower)));
@@ -493,8 +493,8 @@ class BusinessSourceOfTruthService
 
                 if ($isDirectMatch || $isKeywordMatch) {
                     $matchScore = $isDirectMatch ? 10 : 5;
-                    $pFullText = mb_strtolower($product['name'] . ' ' . ($product['specs'] ?? '') . ' ' . ($product['category'] ?? ''));
-                    foreach (preg_split('/[\s\-_,\/]+/u', $qLower, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $tok) {
+                    $pFullText = str_replace(["\u{09A1}\u{09BC}", "\u{09A2}\u{09BC}", "\u{09AF}\u{09BC}"], ["\u{09DC}", "\u{09DD}", "\u{09DF}"], mb_strtolower($product['name'] . ' ' . ($product['specs'] ?? '') . ' ' . ($product['category'] ?? '')));
+                    foreach (preg_split('/[\s\-_,\/\(\)\[\]\{\}:;]+/u', $qLower, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $tok) {
                         if (mb_strlen($tok) >= 2) {
                             if (str_contains($pFullText, $tok)) {
                                 $matchScore += 2;
@@ -1279,6 +1279,10 @@ class BusinessSourceOfTruthService
             'sharees'    => ['শাড়ি', 'শাড়ী'],
             'saree'      => ['শাড়ি', 'শাড়ী'],
             'saris'      => ['শাড়ি', 'শাড়ী'],
+            'kurti'      => ['কুর্তি', 'কুর্তী'],
+            'kurtis'     => ['কুর্তি', 'কুর্তী'],
+            'jamdani'    => ['জামদানি', 'জামদানী'],
+            'linen'      => ['লিনেন'],
             'pant'       => ['প্যান্ট'],
             'pants'      => ['প্যান্ট'],
             'jeans'      => ['জিন্স'],
@@ -1302,9 +1306,9 @@ class BusinessSourceOfTruthService
 
         // 1. Process category tokens if present and not 'General'
         if ($category && mb_strtolower($category) !== 'general') {
-            $catLower = mb_strtolower(trim($category));
+            $catLower = str_replace(["\u{09A1}\u{09BC}", "\u{09A2}\u{09BC}", "\u{09AF}\u{09BC}"], ["\u{09DC}", "\u{09DD}", "\u{09DF}"], mb_strtolower(trim($category)));
             $keywords[] = $catLower;
-            $catWords = preg_split('/[\s\-_,\/]+/u', $catLower, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+            $catWords = preg_split('/[\s\-_,\/\(\)\[\]\{\}:;]+/u', $catLower, -1, PREG_SPLIT_NO_EMPTY) ?: [];
             foreach ($catWords as $cw) {
                 if (mb_strlen($cw) >= 3) {
                     $keywords[] = $cw;
@@ -1316,8 +1320,8 @@ class BusinessSourceOfTruthService
         }
 
         // 2. Extract substantive tokens from product name
-        $nameLower = mb_strtolower(trim($productName));
-        $tokens = preg_split('/[\s\-_,\/]+/u', $nameLower, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $nameLower = str_replace(["\u{09A1}\u{09BC}", "\u{09A2}\u{09BC}", "\u{09AF}\u{09BC}"], ["\u{09DC}", "\u{09DD}", "\u{09DF}"], mb_strtolower(trim($productName)));
+        $tokens = preg_split('/[\s\-_,\/\(\)\[\]\{\}:;]+/u', $nameLower, -1, PREG_SPLIT_NO_EMPTY) ?: [];
 
         // Generic stop/noise tokens to ignore as standalone keywords
         $noiseTokens = [

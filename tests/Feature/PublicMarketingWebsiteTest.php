@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Enums\Permissions\MessagePermission;
+use App\Enums\RoleEnum;
 use App\Models\ContactForm;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 class PublicMarketingWebsiteTest extends TestCase
@@ -145,10 +147,29 @@ class PublicMarketingWebsiteTest extends TestCase
             'module' => 'Message',
         ]);
 
+        $superadminRole = Role::firstOrCreate([
+            'name' => RoleEnum::SUPERADMIN->value,
+            'guard_name' => 'web',
+        ]);
+        $businessOwnerRole = Role::firstOrCreate([
+            'name' => RoleEnum::ADMIN->value,
+            'guard_name' => 'web',
+        ]);
+
         $admin = User::factory()->create([
             'email' => 'admin@entrepreneurs.app',
         ]);
+        $admin->assignRole($superadminRole);
         $admin->givePermissionTo(MessagePermission::VIEW->value);
+
+        $businessOwner = User::factory()->create([
+            'email' => 'owner@tenant.test',
+        ]);
+        $businessOwner->assignRole($businessOwnerRole);
+        $businessOwner->givePermissionTo(MessagePermission::VIEW->value);
+
+        // Tenant business owner must NOT access platform contact inquiries
+        $this->actingAs($businessOwner)->get(route('message'))->assertForbidden();
 
         // 1. Visitor submits contact form
         $this->post(route('contact.store'), [

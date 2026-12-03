@@ -237,21 +237,40 @@
                             </td>
 
                             {{-- Product Summary --}}
+                            @php
+                                $orderQty = 1;
+                                if (preg_match('/^([0-9]+)x\s+/iu', (string) $order->product_summary, $mQty)) {
+                                    $orderQty = max(1, (int) $mQty[1]);
+                                }
+                                $productAmt = $order->order_amount !== null ? (float) $order->order_amount : 0.0;
+                                $deliveryAmt = $order->delivery_fee !== null ? (float) $order->delivery_fee : 0.0;
+                                $grandAmt = $productAmt + $deliveryAmt;
+                            @endphp
                             <td class="py-3 px-3 max-w-xs">
                                 <div class="text-2xs font-medium text-light-text dark:text-dark-text line-clamp-2">
                                     {{ $order->product_summary ?: 'General Order' }}
                                 </div>
-                                @if($order->conversation_id)
-                                    <a href="{{ route('conversations.show', $order->conversation_id) }}" class="text-3xs text-brand-500 hover:underline mt-0.5 inline-flex items-center gap-0.5">
-                                        <i class="ri-chat-1-line"></i> View Conversation
-                                    </a>
-                                @endif
+                                <div class="flex items-center gap-2 mt-0.5">
+                                    <span class="px-1.5 py-0.2 rounded bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-dark-border text-3xs font-mono text-light-muted dark:text-dark-muted">
+                                        Qty: {{ $orderQty }}
+                                    </span>
+                                    @if($order->conversation_id)
+                                        <a href="{{ route('conversations.show', $order->conversation_id) }}" class="text-3xs text-brand-500 hover:underline inline-flex items-center gap-0.5">
+                                            <i class="ri-chat-1-line"></i> View Chat
+                                        </a>
+                                    @endif
+                                </div>
                             </td>
 
                             {{-- Amount --}}
                             <td class="py-3 px-3 whitespace-nowrap font-mono font-bold text-light-text dark:text-dark-text">
-                                @if($order->order_amount)
-                                    ৳ {{ number_format($order->order_amount, 2) }}
+                                @if($grandAmt > 0)
+                                    <div>৳ {{ number_format($grandAmt, 2) }}</div>
+                                    @if($deliveryAmt > 0)
+                                        <div class="text-3xs font-normal text-light-muted dark:text-dark-muted">
+                                            Items ৳{{ number_format($productAmt, 0) }} + Del ৳{{ number_format($deliveryAmt, 0) }}
+                                        </div>
+                                    @endif
                                 @else
                                     <span class="text-3xs text-light-muted dark:text-dark-muted font-normal italic">To be confirmed</span>
                                 @endif
@@ -282,12 +301,41 @@
                             {{-- Actions --}}
                             <td class="py-3 px-4 text-right whitespace-nowrap">
                                 <div class="flex items-center justify-end gap-1.5">
+                                    {{-- Order Detail Button --}}
+                                    @php
+                                        $detailPayload = json_encode([
+                                            'order_number'     => $order->order_number,
+                                            'channel'          => strtoupper((string) $order->channel),
+                                            'status'           => strtoupper((string) $order->status),
+                                            'customer_name'    => $order->customer_name ?: 'Valued Customer',
+                                            'customer_phone'   => $order->customer_phone ?: 'N/A',
+                                            'delivery_address' => $order->delivery_address ?: 'Pending customer address',
+                                            'product_summary'  => $order->product_summary ?: 'General Order',
+                                            'qty'              => $orderQty,
+                                            'subtotal'         => number_format($productAmt, 2),
+                                            'delivery_fee'     => number_format($deliveryAmt, 2),
+                                            'grand_total'      => $grandAmt > 0 ? number_format($grandAmt, 2) : 'To be confirmed',
+                                            'customer_notes'   => $order->customer_notes ?: '-',
+                                            'captured_at'      => $order->captured_at ? $order->captured_at->format('d M Y, h:i A') : '-',
+                                        ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE);
+                                    @endphp
+                                    <button
+                                        type="button"
+                                        class="app-btn app-btn-secondary !h-7 !px-2 text-2xs inline-flex items-center gap-1"
+                                        data-order="{{ $detailPayload }}"
+                                        onclick="openOrderDetailModal(this.getAttribute('data-order'))"
+                                        title="View Order Details"
+                                    >
+                                        <i class="ri-eye-line text-sky-500"></i>
+                                        <span>Details</span>
+                                    </button>
+
                                     {{-- Send to Courier Button (if not already dispatched) --}}
                                     @if(! $order->isDispatchedToCourier())
                                         <button 
                                             type="button" 
                                             class="app-btn app-btn-secondary !h-7 !px-2.5 text-2xs inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 hover:border-emerald-500 hover:bg-emerald-500/10"
-                                            onclick="openSingleCourierModal('{{ $order->id }}', '{{ $order->order_number }}', '{{ addslashes($order->customer_name ?? 'Valued Customer') }}', '{{ $order->getFormatted11DigitPhone() }}', '{{ addslashes($order->delivery_address ?? '') }}', '{{ (float)$order->order_amount }}')"
+                                            onclick="openSingleCourierModal('{{ $order->id }}', '{{ $order->order_number }}', '{{ addslashes($order->customer_name ?? 'Valued Customer') }}', '{{ $order->getFormatted11DigitPhone() }}', '{{ addslashes($order->delivery_address ?? '') }}', '{{ $grandAmt }}')"
                                             title="Send to Courier (Steadfast / Pathao / RedX)"
                                         >
                                             <i class="ri-truck-line text-emerald-500"></i>
@@ -443,6 +491,46 @@
         </div>
     </div>
 </div>
+
+{{-- Modal 3: Order Detail Inspector --}}
+<div class="modal fade" id="orderDetailModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-2xl border border-light-border dark:border-dark-border bg-light-surface dark:bg-dark-surface shadow-2xl p-5">
+            <div class="flex items-center justify-between pb-3 border-b border-light-border dark:border-dark-border mb-4">
+                <h3 class="text-sm font-bold text-light-text dark:text-dark-text flex items-center gap-2">
+                    <i class="ri-file-list-3-line text-sky-500"></i>
+                    <span>Order #<span id="detailOrderNumber"></span></span>
+                </h3>
+                <button type="button" class="text-light-muted hover:text-light-text dark:text-dark-muted dark:hover:text-dark-text" data-bs-dismiss="modal">
+                    <i class="ri-close-line text-lg"></i>
+                </button>
+            </div>
+            <div class="space-y-2.5 text-xs">
+                <div class="grid grid-cols-2 gap-2 p-2.5 rounded-lg bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-dark-border">
+                    <div><span class="text-light-muted dark:text-dark-muted block text-3xs">Channel</span><strong id="detailChannel"></strong></div>
+                    <div><span class="text-light-muted dark:text-dark-muted block text-3xs">Status</span><strong id="detailStatus"></strong></div>
+                    <div><span class="text-light-muted dark:text-dark-muted block text-3xs">Customer</span><strong id="detailCustomer"></strong></div>
+                    <div><span class="text-light-muted dark:text-dark-muted block text-3xs">Phone</span><strong id="detailPhone" class="font-mono"></strong></div>
+                </div>
+                <div class="p-2.5 rounded-lg bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-dark-border">
+                    <span class="text-light-muted dark:text-dark-muted block text-3xs">Delivery Address</span>
+                    <div id="detailAddress" class="font-medium mt-0.5"></div>
+                </div>
+                <div class="p-2.5 rounded-lg bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-dark-border space-y-1">
+                    <div class="flex justify-between"><span class="text-light-muted dark:text-dark-muted">Product</span><strong id="detailProduct"></strong></div>
+                    <div class="flex justify-between"><span class="text-light-muted dark:text-dark-muted">Quantity</span><strong id="detailQty" class="font-mono"></strong></div>
+                    <div class="flex justify-between"><span class="text-light-muted dark:text-dark-muted">Items Subtotal</span><span id="detailSubtotal" class="font-mono"></span></div>
+                    <div class="flex justify-between"><span class="text-light-muted dark:text-dark-muted">Delivery Charge</span><span id="detailDeliveryFee" class="font-mono"></span></div>
+                    <div class="flex justify-between border-t border-light-border dark:border-dark-border pt-1"><span class="font-bold">Grand Total</span><strong id="detailGrandTotal" class="font-mono text-brand-500"></strong></div>
+                </div>
+                <div class="p-2.5 rounded-lg bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-dark-border">
+                    <span class="text-light-muted dark:text-dark-muted block text-3xs">Captured At / Notes</span>
+                    <div id="detailMeta" class="text-2xs text-light-muted dark:text-dark-muted mt-0.5"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
 @endsection
 
 @push('custom-scripts')
@@ -578,6 +666,24 @@
                 swal("Booking Error", err, "error");
             }
         });
+    }
+
+    // ── Order Detail Modal ───────────────────────────────────────────
+    function openOrderDetailModal(rawJson) {
+        var data = typeof rawJson === 'string' ? JSON.parse(rawJson) : (rawJson || {});
+        $('#detailOrderNumber').text(data.order_number || '');
+        $('#detailChannel').text(data.channel || '');
+        $('#detailStatus').text(data.status || '');
+        $('#detailCustomer').text(data.customer_name || '');
+        $('#detailPhone').text(data.customer_phone || '');
+        $('#detailAddress').text(data.delivery_address || '');
+        $('#detailProduct').text(data.product_summary || '');
+        $('#detailQty').text(data.qty || 1);
+        $('#detailSubtotal').text('৳ ' + (data.subtotal || '0.00'));
+        $('#detailDeliveryFee').text('৳ ' + (data.delivery_fee || '0.00'));
+        $('#detailGrandTotal').text(data.grand_total === 'To be confirmed' ? data.grand_total : ('৳ ' + data.grand_total));
+        $('#detailMeta').text((data.captured_at || '') + ' · ' + (data.customer_notes || '-'));
+        new bootstrap.Modal(document.getElementById('orderDetailModal')).show();
     }
 
     // ── Order Status Modal ───────────────────────────────────────────

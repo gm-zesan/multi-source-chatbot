@@ -25,13 +25,29 @@
 </div>
 @endsection
 
-@push('scripts')
+@push('custom-scripts')
     <script type="module" src="https://cdn.jsdelivr.net/npm/emoji-picker-element@^1/index.js"></script>
 
     <script>
         const emojiBtn = document.getElementById('emoji-btn');
         const emojiPicker = document.getElementById('emoji-picker');
         const messageInput = document.getElementById('message');
+
+        if (messageInput) {
+            messageInput.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    const form = this.closest('form');
+                    if (form && this.value.trim() !== '') {
+                        if (typeof form.requestSubmit === 'function') {
+                            form.requestSubmit();
+                        } else {
+                            form.submit();
+                        }
+                    }
+                }
+            });
+        }
 
         if (emojiBtn && emojiPicker && messageInput) {
             emojiBtn.addEventListener('click', () => {

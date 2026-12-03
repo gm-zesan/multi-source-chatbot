@@ -1,5 +1,5 @@
 {{-- Floating Owner Virtual CFO AI Chat Widget --}}
-<div id="ownerAiWidgetRoot" class="fixed bottom-4 right-4 z-50 flex flex-col items-end print:hidden">
+<div id="ownerAiWidgetRoot" class="fixed {{ request()->routeIs('conversations.*') ? 'bottom-20' : 'bottom-4' }} right-4 z-50 flex flex-col items-end print:hidden">
 
     {{-- Chat Window (Initially Hidden, restored via localStorage if left open) --}}
     <div id="ownerAiWindow" class="hidden w-[92vw] sm:w-[420px] h-[540px] max-h-[80vh] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl flex flex-col overflow-hidden mb-3 transition-all duration-200 animate-in fade-in slide-in-from-bottom-4">
@@ -167,8 +167,9 @@
         renderAllOwnerAiMessages();
 
         try {
+            const isInboxView = {{ request()->routeIs('conversations.*') ? 'true' : 'false' }};
             const isOpen = localStorage.getItem(OWNER_AI_OPEN_KEY);
-            if (isOpen === 'true') {
+            if (isOpen === 'true' && !isInboxView) {
                 toggleOwnerAiWidget(true, false);
             }
         } catch (e) {}

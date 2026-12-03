@@ -317,12 +317,13 @@ class MerchantReadyAgentsVerificationTest extends TestCase
     public function test_sales_agent_matches_catalog_and_enforces_idempotency(): void
     {
         $catalogItem = AnalyticsProduct::create([
-            'workspace_id' => $this->workspace->id,
-            'name'         => 'রয়েল সিল্ক পাঞ্জাবি',
-            'sku'          => 'ROYAL-SILK-01',
-            'unit_price'   => 3500.00,
-            'cost_price'   => 1800.00,
-            'is_active'    => true,
+            'workspace_id'   => $this->workspace->id,
+            'name'           => 'রয়েল সিল্ক পাঞ্জাবি',
+            'sku'            => 'ROYAL-SILK-01',
+            'unit_price'     => 3500.00,
+            'cost_price'     => 1800.00,
+            'stock_quantity' => 10,
+            'is_active'      => true,
         ]);
 
         $orderService = app(OrderCaptureService::class);

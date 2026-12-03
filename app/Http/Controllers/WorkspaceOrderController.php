@@ -87,10 +87,30 @@ class WorkspaceOrderController extends Controller
             'admin_notes' => ['nullable', 'string', 'max:500'],
         ]);
 
+        $originalNotes = (string) ($order->getOriginal('admin_notes') ?? '');
+        $wasDeducted = str_contains($originalNotes, '[STOCK_DEDUCTED]');
+
         $order->status = $validated['status'];
         if (isset($validated['admin_notes'])) {
-            $order->admin_notes = $validated['admin_notes'];
+            $cleanedUserNotes = trim(str_replace('[STOCK_DEDUCTED]', '', (string) $validated['admin_notes']));
+            $order->admin_notes = $cleanedUserNotes;
         }
+
+        // Adjust matching AnalyticsProduct inventory cleanly when order is confirmed/fulfilled or cancelled
+        $notes = trim(str_replace('[STOCK_DEDUCTED]', '', (string) ($order->admin_notes ?? '')));
+        $shouldDeduct = in_array($order->status, ['confirmed', 'shipped', 'delivered'], true);
+        if ($shouldDeduct && ! $wasDeducted) {
+            if ($this->adjustCatalogStock($order, -1)) {
+                $order->admin_notes = trim($notes . ' [STOCK_DEDUCTED]');
+            }
+        } elseif (! $shouldDeduct && $wasDeducted) {
+            if ($this->adjustCatalogStock($order, 1)) {
+                $order->admin_notes = $notes;
+            }
+        } elseif ($wasDeducted && $shouldDeduct) {
+            $order->admin_notes = trim($notes . ' [STOCK_DEDUCTED]');
+        }
+
         $order->save();
 
         // BI Canonical Projection: Project status change to AnalyticsOrder & AnalyticsPayment
@@ -165,5 +185,44 @@ class WorkspaceOrderController extends Controller
         }, $filename, [
             'Content-Type' => 'text/csv',
         ]);
+    }
+
+    /**
+     * Increment or decrement matching active catalog product stock for confirmed/cancelled orders.
+     */
+    private function adjustCatalogStock(WorkspaceOrder $order, int $direction): bool
+    {
+        $summary = trim((string) ($order->product_summary ?? ''));
+        if ($summary === '' || strcasecmp($summary, 'General Order Inquiry') === 0) {
+            return false;
+        }
+
+        $qty = 1;
+        if (preg_match('/^([0-9]+)x\s+/iu', $summary, $mQty)) {
+            $qty = max(1, (int) $mQty[1]);
+        }
+
+        $cleanName = trim((string) preg_replace(['/^[0-9]+x\s+/iu', '/,\s*সাইজ\s*.*$/iu', '/,\s*size\s*.*$/iu'], '', $summary));
+        if ($cleanName === '') {
+            return false;
+        }
+
+        $products = \App\Models\AnalyticsProduct::where('workspace_id', $order->workspace_id)
+            ->where('is_active', true)
+            ->get();
+
+        $cleanLower = mb_strtolower($cleanName);
+        foreach ($products as $prod) {
+            $pLower = mb_strtolower(trim((string) $prod->name));
+            $pBase = trim((string) preg_replace('/\s*\([^)]*\)/u', '', $pLower));
+            if ($pLower === $cleanLower || str_contains($cleanLower, $pLower) || ($pBase !== '' && str_contains($cleanLower, $pBase))) {
+                $delta = $direction * $qty;
+                $newStock = max(0, (int) ($prod->stock_quantity ?? 0) + $delta);
+                $prod->update(['stock_quantity' => $newStock]);
+                return true;
+            }
+        }
+
+        return false;
     }
 }

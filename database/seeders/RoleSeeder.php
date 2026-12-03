@@ -89,11 +89,6 @@ class RoleSeeder extends Seeder
             ConversationPermission::UPDATE->value,
             ConversationPermission::DELETE->value,
 
-            MessagePermission::VIEW->value,
-            MessagePermission::CREATE->value,
-            MessagePermission::UPDATE->value,
-            MessagePermission::DELETE->value,
-
             ChannelPermission::VIEW->value,
             ChannelPermission::CREATE->value,
             ChannelPermission::UPDATE->value,
@@ -123,10 +118,6 @@ class RoleSeeder extends Seeder
             ConversationPermission::CREATE->value,
             ConversationPermission::UPDATE->value,
 
-            MessagePermission::VIEW->value,
-            MessagePermission::CREATE->value,
-            MessagePermission::UPDATE->value,
-
             FAQPermission::VIEW->value,
             FAQPermission::CREATE->value,
             FAQPermission::UPDATE->value,
@@ -140,15 +131,11 @@ class RoleSeeder extends Seeder
             UnansweredQuestionPermission::UPDATE->value,
         ]);
 
-        // Workspace Agent: Live chat and message formulate/reply only
+        // Workspace Agent: Live chat only
         $workspaceAgent->syncPermissions([
             ConversationPermission::VIEW->value,
             ConversationPermission::CREATE->value,
             ConversationPermission::UPDATE->value,
-
-            MessagePermission::VIEW->value,
-            MessagePermission::CREATE->value,
-            MessagePermission::UPDATE->value,
         ]);
     }
 }

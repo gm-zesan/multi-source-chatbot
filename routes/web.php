@@ -107,6 +107,7 @@ Route::get('/widget/chat.js', function () {
     ]);
 })->name('widget.js');
 Route::post('/widget/chat', [WidgetChatController::class, 'chat'])->middleware('throttle:60,1')->name('widget.chat');
+Route::get('/widget/messages', [WidgetChatController::class, 'messages'])->middleware('throttle:120,1')->name('widget.messages');
 Route::get('/widget/chat', fn () => redirect()->route('widget.demo'));
 Route::post('/api/v1/widget/chat', [WidgetChatController::class, 'chat'])->middleware('throttle:60,1')->name('api.widget.chat');
 Route::get('/widget/demo', [WidgetChatController::class, 'demo'])->name('widget.demo');
@@ -342,15 +343,17 @@ Route::middleware('auth')->prefix('dashboard')->group(function () {
     Route::resource('/roles', RoleController::class)->except(['show'])
         ->middleware('role:' . RoleEnum::SUPERADMIN->value);
 
-    // Platform Contact Messages (Inquiries)
-    Route::get('/message', [ContactFormController::class, 'index'])->name('message')
-        ->middleware('permission:' . MessagePermission::VIEW->value);
-    Route::get('/message/read/', [ContactFormController::class, 'read'])->name('message.read')
-        ->middleware('permission:' . MessagePermission::VIEW->value);
-    Route::get('/message/important/', [ContactFormController::class, 'important'])->name('message.important')
-        ->middleware('permission:' . MessagePermission::VIEW->value);
-    Route::get('/message/delete/{id}', [ContactFormController::class, 'delete'])->name('message.delete')
-        ->middleware('permission:' . MessagePermission::DELETE->value);
+    // Platform Contact Messages (Inquiries - Superadmin Only)
+    Route::middleware('role:' . RoleEnum::SUPERADMIN->value)->group(function () {
+        Route::get('/message', [ContactFormController::class, 'index'])->name('message')
+            ->middleware('permission:' . MessagePermission::VIEW->value);
+        Route::get('/message/read/', [ContactFormController::class, 'read'])->name('message.read')
+            ->middleware('permission:' . MessagePermission::VIEW->value);
+        Route::get('/message/important/', [ContactFormController::class, 'important'])->name('message.important')
+            ->middleware('permission:' . MessagePermission::VIEW->value);
+        Route::get('/message/delete/{id}', [ContactFormController::class, 'delete'])->name('message.delete')
+            ->middleware('permission:' . MessagePermission::DELETE->value);
+    });
 
     // ── 4.9 Workspace Profile & Metered Billing ────────────────────────
     Route::get('/workspace/settings', [WorkspaceSettingController::class, 'edit'])->name('workspace.settings.edit');

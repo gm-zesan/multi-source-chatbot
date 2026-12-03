@@ -146,11 +146,25 @@ class ClarificationManager
     public function buildClarificationQuestion(ContextualResolutionResult $contextResult): string
     {
         $safeCandidates = $this->sanitizeCandidates($contextResult->candidates);
+        $rawQuery = (string) $contextResult->rawQuery;
+        $isEnglishOnly = ! preg_match('/\p{Bengali}/u', $rawQuery)
+            && preg_match('/\b(what|where|which|when|how|order|product|item|parcel|delivery|charge|fee|price|cost|please|it|this|that)\b/i', $rawQuery)
+            && ! preg_match('/\b(koto|dam|kemon|ache|chai|korte|kivabe|kibhabe|nibo|kinbo|kokhon|kothay|taka|ferot|dokan|bhai|apu)\b/i', $rawQuery);
 
         if (count($safeCandidates) >= 2) {
             $first = $safeCandidates[0]['name'];
             $second = $safeCandidates[1]['name'];
             $type = $safeCandidates[0]['type'] ?? 'Entity';
+
+            if ($isEnglishOnly) {
+                if ($type === 'Order' || str_starts_with($first, '#')) {
+                    return "Which order are you asking about—{$first} or {$second}?";
+                }
+                if ($type === 'Product') {
+                    return "Which product are you asking about—{$first} or {$second}?";
+                }
+                return "Which topic are you referring to—{$first} or {$second}?";
+            }
 
             if ($type === 'Order' || str_starts_with($first, '#')) {
                 return "আপনি কোন অর্ডারটি সম্পর্কে জানতে চাচ্ছেন—{$first} নাকি {$second}?";
@@ -165,7 +179,17 @@ class ClarificationManager
 
         // Generic safe clarification for unresolved anaphora
         $topic = $contextResult->activeTopic;
-        if ($topic === 'Order_Tracking' || preg_match('/(পার্সেল|অর্ডার|parcel|order|package|কুরিয়ার|courier)/ui', $contextResult->rawQuery)) {
+        if ($isEnglishOnly) {
+            if ($topic === 'Order_Tracking' || preg_match('/(parcel|order|package|courier)/i', $rawQuery)) {
+                return "Could you please share the order number you are asking about?";
+            }
+            if ($topic === 'Product' || $topic === 'Product_Inquiry') {
+                return "Could you please tell me the name of the product you are asking about?";
+            }
+            return "Could you please specify which product or order you are asking about?";
+        }
+
+        if ($topic === 'Order_Tracking' || preg_match('/(পার্সেল|অর্ডার|parcel|order|package|কুরিয়ার|courier)/ui', $rawQuery)) {
             return "আপনি কোন অর্ডারটি সম্পর্কে জানতে চাচ্ছেন অনুগ্রহ করে অর্ডার নম্বরটি জানাবেন কি?";
         }
 

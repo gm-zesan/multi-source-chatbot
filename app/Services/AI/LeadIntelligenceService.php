@@ -114,6 +114,15 @@ class LeadIntelligenceService
             $posB = array_search($b, $priorityOrder, true);
             return ($posA === false ? 99 : $posA) <=> ($posB === false ? 99 : $posB);
         });
+        $existingTags = is_array($conversation->ai_tags)
+            ? $conversation->ai_tags
+            : (json_decode((string) ($conversation->ai_tags ?? '[]'), true) ?: []);
+        foreach (['needs_phone', 'out_of_stock_inquiry'] as $workflowTag) {
+            if (in_array($workflowTag, $existingTags, true) && ! in_array(LeadTagEnum::ORDER_PLACED->value, $detectedTags, true)) {
+                $detectedTags[] = $workflowTag;
+            }
+        }
+
         $detectedTags = array_values(array_unique($detectedTags));
 
         // 4. Generate 1-2 Sentence AI Executive Summary
