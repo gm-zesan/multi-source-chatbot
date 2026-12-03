@@ -27,7 +27,7 @@
             <h2 class="text-xs font-mono uppercase tracking-wider font-bold text-light-muted dark:text-dark-muted">
                 {{ __('public.platform.flow_title') }}
             </h2>
-            <div class="grid grid-cols-1 md:grid-cols-4 gap-4 text-xs font-mono">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs font-mono">
                 <div
                     class="p-4 rounded-xl bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-dark-border space-y-2">
                     <div class="w-7 h-7 rounded bg-blue-500/15 text-blue-500 flex items-center justify-center font-bold">1
@@ -114,7 +114,7 @@
                         <span
                             class="text-3xs text-light-muted dark:text-dark-muted">{{ __('public.platform.s2_card_live') }}</span>
                     </div>
-                    <div class="p-2.5 rounded bg-light-canvas dark:bg-dark-canvas flex items-center justify-between">
+                    <div class="p-2.5 rounded bg-light-canvas dark:bg-dark-canvas flex flex-wrap items-center justify-between gap-2">
                         <div>
                             <div class="font-semibold text-light-text dark:text-dark-text">Ticket #4892 (Facebook Messenger)
                             </div>
@@ -122,9 +122,9 @@
                             </div>
                         </div>
                         <span
-                            class="px-2 py-0.5 rounded text-3xs bg-brand-500/15 text-brand-500 font-bold">{{ __('public.platform.s2_card_t1_tag') }}</span>
+                            class="px-2 py-0.5 rounded text-3xs bg-brand-500/15 text-brand-500 font-bold shrink-0">{{ __('public.platform.s2_card_t1_tag') }}</span>
                     </div>
-                    <div class="p-2.5 rounded bg-light-canvas dark:bg-dark-canvas flex items-center justify-between">
+                    <div class="p-2.5 rounded bg-light-canvas dark:bg-dark-canvas flex flex-wrap items-center justify-between gap-2">
                         <div>
                             <div class="font-semibold text-light-text dark:text-dark-text">Ticket #4891 (Storefront Web
                                 Chat)</div>
@@ -132,7 +132,7 @@
                             </div>
                         </div>
                         <span
-                            class="px-2 py-0.5 rounded text-3xs bg-amber-500/15 text-amber-500 font-bold">{{ __('public.platform.s2_card_t2_tag') }}</span>
+                            class="px-2 py-0.5 rounded text-3xs bg-amber-500/15 text-amber-500 font-bold shrink-0">{{ __('public.platform.s2_card_t2_tag') }}</span>
                     </div>
                 </div>
                 <div class="order-1 lg:order-2 space-y-4">
@@ -182,7 +182,7 @@
                         </div>
                     </div>
                     <div
-                        class="p-2.5 rounded bg-light-canvas dark:bg-dark-canvas flex items-center justify-between text-3xs">
+                        class="p-2.5 rounded bg-light-canvas dark:bg-dark-canvas flex flex-wrap items-center justify-between gap-2 text-3xs">
                         <span>{{ __('public.platform.s3_card_cluster') }}</span>
                         <span class="text-brand-500 font-bold">{{ __('public.platform.s3_card_cluster_sub') }}</span>
                     </div>

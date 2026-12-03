@@ -9,7 +9,7 @@
     {{-- Header & Create Button --}}
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-            <h1 class="text-base sm:text-lg font-bold text-light-text dark:text-dark-text flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold text-light-text dark:text-dark-text flex flex-wrap items-center gap-2">
                 <span>Multi-Tenant Workspaces Directory</span>
                 <span class="app-badge app-badge-primary">Active ID: {{ $activeWorkspaceId }}</span>
             </h1>
@@ -86,17 +86,17 @@
     {{-- Filters, Search & View Switcher --}}
     <div class="app-card p-2.5">
         <form method="GET" action="{{ route('workspaces.index') }}" class="flex flex-col sm:flex-row items-center justify-between gap-2">
-            <div class="flex items-center gap-2 w-full sm:w-auto flex-1">
-                <div class="relative flex-1 max-w-sm">
+            <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto flex-1">
+                <div class="relative w-full sm:flex-1 sm:max-w-sm">
                     <i class="ri-search-line absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-light-muted dark:text-dark-muted"></i>
                     <input type="text" name="search" class="app-input w-full pl-7" placeholder="Search by name or slug..." value="{{ request('search') }}">
                 </div>
-                <select name="status" class="app-select w-36" onchange="this.form.submit()">
+                <select name="status" class="app-select flex-1 sm:flex-none sm:w-36" onchange="this.form.submit()">
                     <option value="">All Statuses</option>
                     <option value="active" {{ request('status') === 'active' ? 'selected' : '' }}>Active Only</option>
                     <option value="inactive" {{ request('status') === 'inactive' ? 'selected' : '' }}>Suspended Only</option>
                 </select>
-                <button type="submit" class="app-btn app-btn-secondary">
+                <button type="submit" class="app-btn app-btn-secondary shrink-0">
                     <i class="ri-filter-3-line"></i> Filter
                 </button>
             </div>
@@ -164,7 +164,7 @@
                     </div>
 
                     {{-- Metadata Counters --}}
-                    <div class="grid grid-cols-4 gap-1.5 text-center">
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-center">
                         <div class="p-1.5 rounded border border-light-border dark:border-dark-border bg-light-canvas dark:bg-dark-canvas">
                             <div class="text-xs font-bold text-light-text dark:text-dark-text">{{ $ws->users_count }}</div>
                             <div class="text-2xs text-light-muted dark:text-dark-muted">Users</div>

@@ -94,11 +94,11 @@
                     </div>
                     <div class="app-card-body space-y-3">
                         @if ($faq->hasFailed())
-                            <div class="p-3 bg-rose-500/10 border border-rose-500/20 rounded-md text-xs text-rose-400 flex items-center justify-between">
+                            <div class="p-3 bg-rose-500/10 border border-rose-500/20 rounded-md text-xs text-rose-400 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                                 <div>
                                     <strong class="font-semibold">Vector Sync Issue:</strong> {{ $faq->sync_error ?? 'Embedding generation or Typesense vector sync encountered an issue.' }}
                                 </div>
-                                <button type="button" class="app-btn bg-rose-500 text-white text-xs px-2.5 py-1" onclick="triggerResync('{{ $faq->id }}')">
+                                <button type="button" class="app-btn bg-rose-500 text-white text-xs px-2.5 py-1 shrink-0 self-start sm:self-auto" onclick="triggerResync('{{ $faq->id }}')">
                                     <i class="ri-refresh-line"></i> Retry Now
                                 </button>
                             </div>

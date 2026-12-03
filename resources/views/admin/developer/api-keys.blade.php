@@ -7,7 +7,7 @@
     {{-- Top Header --}}
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-            <h1 class="text-base sm:text-lg font-bold text-light-text dark:text-dark-text flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold text-light-text dark:text-dark-text flex flex-wrap items-center gap-2">
                 <i class="ri-terminal-box-line text-brand-500 text-xl"></i>
                 <span>Developer REST API Keys</span>
                 <span class="app-badge app-badge-primary">{{ $workspace->name }}</span>
@@ -44,7 +44,7 @@
                 <div class="w-8 h-8 rounded-lg bg-brand-500 text-white flex items-center justify-center flex-shrink-0 mt-0.5">
                     <i class="ri-shield-keyhole-line text-base"></i>
                 </div>
-                <div class="flex-1">
+                <div class="flex-1 min-w-0">
                     <h3 class="text-xs font-bold text-light-text dark:text-dark-text flex items-center gap-2">
                         <span>Save your new API Key: <span class="text-brand-500">"{{ $newApiKeyName }}"</span></span>
                     </h3>
@@ -52,19 +52,19 @@
                         Please copy this key immediately and store it securely. For security reasons, you will <strong>never</strong> be able to view this full secret again.
                     </p>
 
-                    <div class="mt-3 flex items-center gap-2 max-w-2xl">
+                    <div class="mt-3 flex flex-col sm:flex-row items-stretch sm:items-center gap-2 max-w-2xl">
                         <input 
                             type="text" 
                             id="revealedApiKeyInput" 
                             readonly 
                             value="{{ $newPlainToken }}" 
-                            class="app-input flex-1 font-mono text-xs bg-light-canvas dark:bg-dark-canvas border-brand-500/50 text-brand-600 dark:text-brand-400 font-semibold select-all"
+                            class="app-input w-full sm:flex-1 min-w-0 font-mono text-xs bg-light-canvas dark:bg-dark-canvas border-brand-500/50 text-brand-600 dark:text-brand-400 font-semibold select-all"
                         >
                         <button 
                             type="button" 
                             id="copyRevealedKeyBtn" 
                             onclick="navigator.clipboard.writeText('{{ $newPlainToken }}'); this.innerHTML = '<i class=\'ri-check-line\'></i> Copied!'; setTimeout(() => this.innerHTML = '<i class=\'ri-file-copy-line\'></i> Copy Key', 2000);"
-                            class="app-btn app-btn-primary flex items-center gap-1.5 whitespace-nowrap"
+                            class="app-btn app-btn-primary flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
                         >
                             <i class="ri-file-copy-line"></i>
                             <span>Copy Key</span>
@@ -155,7 +155,7 @@
 
     {{-- Quick Integration Code Snippets Carousel/Tabs --}}
     <div class="app-card p-4">
-        <div class="flex items-center justify-between pb-3 mb-3 border-b border-light-border dark:border-dark-border">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-light-border dark:border-dark-border">
             <div class="flex items-center gap-2">
                 <i class="ri-code-s-slash-line text-brand-500"></i>
                 <h2 class="text-xs font-semibold text-light-text dark:text-dark-text">API Integration Examples</h2>

@@ -6,11 +6,11 @@
                 <i class="ri-sparkling-fill"></i>
             </div>
             <div>
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2">
                     <h2 class="text-xs sm:text-sm font-bold text-light-text dark:text-dark-text flex items-center gap-1.5">
                         <span>AI Daily Executive Summary & Lead Insights</span>
                     </h2>
-                    <span class="app-badge app-badge-primary !text-3xs uppercase tracking-wider">
+                    <span class="app-badge app-badge-primary !text-3xs uppercase tracking-wider whitespace-nowrap shrink-0">
                         {{ $dailySummary['date_formatted'] }}
                     </span>
                 </div>

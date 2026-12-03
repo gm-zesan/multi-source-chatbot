@@ -69,7 +69,7 @@
         {{-- Interactive Grounding Demonstration UI --}}
         <div
             class="p-6 sm:p-10 rounded-2xl border border-light-border dark:border-dark-border bg-light-surface dark:bg-dark-surface space-y-6">
-            <div class="flex items-center justify-between pb-4 border-b border-light-border dark:border-dark-border">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-light-border dark:border-dark-border">
                 <div>
                     <h2 class="text-sm font-bold text-light-text dark:text-dark-text">
                         {{ __('public.knowledge_engine.sim_title') }}
@@ -77,7 +77,7 @@
                     <p class="text-3xs text-light-muted dark:text-dark-muted">{{ __('public.knowledge_engine.sim_sub') }}
                     </p>
                 </div>
-                <span class="px-2 py-0.5 rounded text-3xs font-mono font-bold bg-brand-500/15 text-brand-500">
+                <span class="px-2 py-0.5 rounded text-3xs font-mono font-bold bg-brand-500/15 text-brand-500 shrink-0 whitespace-nowrap">
                     {{ __('public.knowledge_engine.sim_badge') }}
                 </span>
             </div>
@@ -91,33 +91,33 @@
                         <i class="ri-file-excel-line text-emerald-500"></i> {{ __('public.knowledge_engine.sheet_title') }}
                     </div>
                     <div class="space-y-1.5 text-2xs">
-                        <div class="flex justify-between border-b border-light-border dark:border-dark-border pb-1">
+                        <div class="flex flex-wrap justify-between gap-x-3 gap-y-0.5 border-b border-light-border dark:border-dark-border pb-1">
                             <span
                                 class="text-light-muted dark:text-dark-muted">{{ __('public.knowledge_engine.sheet_sku_label') }}</span>
-                            <span class="font-bold text-light-text dark:text-dark-text">APX-MACBOOK-M3-16GB</span>
+                            <span class="font-bold text-light-text dark:text-dark-text text-right">APX-MACBOOK-M3-16GB</span>
                         </div>
-                        <div class="flex justify-between border-b border-light-border dark:border-dark-border pb-1">
+                        <div class="flex flex-wrap justify-between gap-x-3 gap-y-0.5 border-b border-light-border dark:border-dark-border pb-1">
                             <span
                                 class="text-light-muted dark:text-dark-muted">{{ __('public.knowledge_engine.sheet_product_label') }}</span>
                             <span
-                                class="font-bold text-light-text dark:text-dark-text">{{ __('public.knowledge_engine.sheet_product_val') }}</span>
+                                class="font-bold text-light-text dark:text-dark-text text-right">{{ __('public.knowledge_engine.sheet_product_val') }}</span>
                         </div>
-                        <div class="flex justify-between border-b border-light-border dark:border-dark-border pb-1">
+                        <div class="flex flex-wrap justify-between gap-x-3 gap-y-0.5 border-b border-light-border dark:border-dark-border pb-1">
                             <span
                                 class="text-light-muted dark:text-dark-muted">{{ __('public.knowledge_engine.sheet_price_label') }}</span>
                             <span
-                                class="font-bold text-emerald-500">{{ __('public.knowledge_engine.sheet_price_val') }}</span>
+                                class="font-bold text-emerald-500 text-right">{{ __('public.knowledge_engine.sheet_price_val') }}</span>
                         </div>
-                        <div class="flex justify-between border-b border-light-border dark:border-dark-border pb-1">
+                        <div class="flex flex-wrap justify-between gap-x-3 gap-y-0.5 border-b border-light-border dark:border-dark-border pb-1">
                             <span
                                 class="text-light-muted dark:text-dark-muted">{{ __('public.knowledge_engine.sheet_stock_label') }}</span>
                             <span
-                                class="font-bold text-brand-500">{{ __('public.knowledge_engine.sheet_stock_val') }}</span>
+                                class="font-bold text-brand-500 text-right">{{ __('public.knowledge_engine.sheet_stock_val') }}</span>
                         </div>
-                        <div class="flex justify-between">
+                        <div class="flex flex-wrap justify-between gap-x-3 gap-y-0.5">
                             <span
                                 class="text-light-muted dark:text-dark-muted">{{ __('public.knowledge_engine.sheet_delivery_label') }}</span>
-                            <span>{{ __('public.knowledge_engine.sheet_delivery_val') }}</span>
+                            <span class="text-right">{{ __('public.knowledge_engine.sheet_delivery_val') }}</span>
                         </div>
                     </div>
                 </div>

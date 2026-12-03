@@ -20,7 +20,7 @@
                 </div>
             </div>
 
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
                 <div class="flex items-center gap-1.5">
                     <label for="autoRefreshSelect" class="text-xs text-text-muted whitespace-nowrap">Auto-Refresh:</label>
                     <select id="autoRefreshSelect" class="app-select w-20 text-xs" onchange="handleAutoRefreshChange(this.value)">
@@ -211,7 +211,7 @@
                     <thead>
                         <tr>
                             <th style="width: 70px;" class="no-sort">
-                                <div class="flex items-center gap-2">
+                                <div class="flex flex-wrap items-center gap-2">
                                     <input type="checkbox" class="app-checkbox app-select-all-checkbox" title="Select All">
                                     <span>#</span>
                                 </div>
@@ -235,7 +235,7 @@
                             @endphp
                             <tr>
                                 <td>
-                                    <div class="flex items-center gap-2">
+                                    <div class="flex flex-wrap items-center gap-2">
                                         <input type="checkbox" class="app-checkbox app-row-checkbox" data-id="{{ $msg->id }}" value="{{ $msg->id }}">
                                         <span class="text-2xs text-light-muted dark:text-dark-muted font-mono tabular-nums">{{ $index + 1 }}</span>
                                     </div>
@@ -311,7 +311,7 @@
 <div class="fixed inset-0 z-50 hidden bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 modal" id="traceModal" tabindex="-1" aria-hidden="true">
     <div class="app-card w-full max-w-3xl max-h-[90vh] flex flex-col shadow-modal overflow-hidden modal-dialog">
         <div class="app-card-header flex items-center justify-between">
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
                 <i class="ri-cpu-line text-brand-500"></i>
                 <h3 class="text-xs font-semibold text-light-text dark:text-dark-text tracking-tight">Turn Diagnostic Trace (#<span id="modalMsgId">-</span>)</h3>
             </div>
@@ -342,7 +342,7 @@
             </div>
 
             {{-- Navigation Tabs --}}
-            <div class="flex items-center gap-2 border-b border-border pb-2">
+            <div class="flex flex-wrap items-center gap-2 border-b border-border pb-2">
                 <button type="button" class="app-btn app-btn-secondary text-xs active" id="pill-overview-tab" data-bs-toggle="pill" data-bs-target="#pill-overview">
                     <i class="ri-dashboard-line"></i> Structured Overview
                 </button>

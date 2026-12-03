@@ -62,8 +62,8 @@
                             <h2 class="text-xs font-semibold text-text-primary uppercase tracking-wider">Assigned Capabilities & Permissions</h2>
                             <p class="text-2xs text-text-muted">Configure granular administrative permissions across modules</p>
                         </div>
-                        <div class="flex items-center gap-2">
-                            <label class="flex items-center gap-1.5 text-2xs font-medium text-text-secondary cursor-pointer select-none">
+                        <div class="flex items-center gap-2 shrink-0">
+                            <label class="flex items-center gap-1.5 text-2xs font-medium text-text-secondary cursor-pointer select-none whitespace-nowrap">
                                 <input type="checkbox" id="selectAllPermissionsMaster" class="rounded border-border text-brand-primary focus:ring-brand-primary" onclick="toggleAllPermissions(this)">
                                 <span>Select All</span>
                             </label>

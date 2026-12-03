@@ -7,7 +7,7 @@
     {{-- Header --}}
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-            <h1 class="text-base sm:text-lg font-bold text-light-text dark:text-dark-text flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold text-light-text dark:text-dark-text flex flex-wrap items-center gap-2">
                 <i class="ri-shopping-bag-3-line text-brand-500 text-xl"></i>
                 <span>Orders & Captured Leads</span>
                 <span class="app-badge app-badge-primary">{{ $workspace->name }}</span>
@@ -16,7 +16,7 @@
                 Automated customer orders from AI chat with 1-click single and bulk Steadfast, Pathao & RedX dispatch.
             </p>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
             <a href="{{ route('workspace.courier.settings') }}" class="app-btn app-btn-secondary text-xs flex items-center gap-1.5 shadow-xs hover:border-brand-500">
                 <i class="ri-truck-line text-brand-500"></i>
                 <span>Courier Settings</span>
@@ -55,7 +55,7 @@
 
     {{-- Filter Tabs & Search Bar --}}
     <div class="app-card p-3 space-y-3">
-        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
             {{-- Status Tabs --}}
             <div class="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar">
                 @php
@@ -531,7 +531,7 @@
                     <div id="detailAddress" class="font-medium mt-0.5"></div>
                 </div>
                 <div class="p-2.5 rounded-lg bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-dark-border space-y-1">
-                    <div class="flex justify-between"><span class="text-light-muted dark:text-dark-muted">Product</span><strong id="detailProduct"></strong></div>
+                    <div class="flex flex-wrap justify-between gap-2"><span class="text-light-muted dark:text-dark-muted">Product</span><strong id="detailProduct" class="text-right break-words"></strong></div>
                     <div class="flex justify-between"><span class="text-light-muted dark:text-dark-muted">Quantity</span><strong id="detailQty" class="font-mono"></strong></div>
                     <div class="flex justify-between"><span class="text-light-muted dark:text-dark-muted">Items Subtotal</span><span id="detailSubtotal" class="font-mono"></span></div>
                     <div class="flex justify-between"><span class="text-light-muted dark:text-dark-muted">Delivery Charge</span><span id="detailDeliveryFee" class="font-mono"></span></div>

@@ -2,10 +2,10 @@
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
         
         {{-- Top Grid --}}
-        <div class="grid grid-cols-2 md:grid-cols-5 gap-8 lg:gap-12">
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-8 lg:gap-12">
             
-            {{-- Column 1: Brand Info (Spans 2 on mobile, 1 on desktop) --}}
-            <div class="col-span-2 space-y-4">
+            {{-- Column 1: Brand Info (Spans full row on mobile/tablet, 2 cols on desktop) --}}
+            <div class="col-span-2 sm:col-span-3 lg:col-span-2 space-y-4">
                 <a href="{{ route('home') }}" class="flex items-center gap-2.5">
                     <img src="{{ asset('images/logo/ea-app-icon.png') }}" alt="Entrepreneurs Automation" class="w-7 h-7 rounded-md object-contain shadow-xs">
                     <span class="font-bold text-sm tracking-tight text-light-text dark:text-dark-text">

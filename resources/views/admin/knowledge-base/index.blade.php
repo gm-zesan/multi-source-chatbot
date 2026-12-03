@@ -316,8 +316,8 @@
 
                         <div class="p-2.5 rounded-lg bg-light-canvas/70 dark:bg-dark-canvas/70 border border-light-border dark:border-dark-border text-3xs space-y-1">
                             <div class="font-semibold text-light-text dark:text-dark-text">Automated Real-Time Webhooks:</div>
-                            <div>Shopify: <code class="text-brand-500 select-all">{{ url('/api/v1/integrations/shopify/webhook') }}</code></div>
-                            <div>WooCommerce: <code class="text-brand-500 select-all">{{ url('/api/v1/integrations/woocommerce/webhook') }}</code></div>
+                            <div class="break-all">Shopify: <code class="text-brand-500 select-all break-all">{{ url('/api/v1/integrations/shopify/webhook') }}</code></div>
+                            <div class="break-all">WooCommerce: <code class="text-brand-500 select-all break-all">{{ url('/api/v1/integrations/woocommerce/webhook') }}</code></div>
                         </div>
                     </div>
 
@@ -399,8 +399,8 @@
                                         <div class="d-flex align-items-center gap-1 flex-wrap" id="previewSheetPills">
                                             <!-- Dynamic sheet buttons -->
                                         </div>
-                                        <div class="d-flex align-items-center gap-2">
-                                            <div class="input-group input-group-sm" style="width: 240px;">
+                                        <div class="d-flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                                            <div class="input-group input-group-sm w-full sm:w-60">
                                                 <span class="input-group-text bg-light"><i
                                                         class="ri-search-line"></i></span>
                                                 <input type="text" id="previewFilterInput" class="form-control"
@@ -446,24 +446,24 @@
                             <div class="tab-pane fade" id="paneSchemaDetails" role="tabpanel"
                                 aria-labelledby="tab-btn-schema">
                                 <!-- Top Summary Card -->
-                                <div class="card border bg-light mb-3">
-                                    <div class="card-body p-3">
-                                        <div class="row g-2 align-items-center">
-                                            <div class="col-sm-4">
-                                                <div class="text-muted small">Title</div>
-                                                <div class="fw-bold text-dark text-truncate" id="modalDocTitle">-</div>
+                                <div class="app-card mb-3">
+                                    <div class="p-3">
+                                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-start sm:items-center">
+                                            <div class="min-w-0">
+                                                <div class="text-light-muted dark:text-dark-muted text-2xs">Title</div>
+                                                <div class="font-bold text-light-text dark:text-dark-text text-xs truncate" id="modalDocTitle">-</div>
                                             </div>
-                                            <div class="col-sm-3">
-                                                <div class="text-muted small">Purpose</div>
-                                                <div id="modalDocPurpose">-</div>
+                                            <div>
+                                                <div class="text-light-muted dark:text-dark-muted text-2xs">Purpose</div>
+                                                <div id="modalDocPurpose" class="text-xs">-</div>
                                             </div>
-                                            <div class="col-sm-2">
-                                                <div class="text-muted small">Status</div>
-                                                <div id="modalDocStatus">-</div>
+                                            <div>
+                                                <div class="text-light-muted dark:text-dark-muted text-2xs">Status</div>
+                                                <div id="modalDocStatus" class="text-xs">-</div>
                                             </div>
-                                            <div class="col-sm-3">
-                                                <div class="text-muted small">Size / Total Rows</div>
-                                                <div class="fw-semibold text-dark" id="modalDocRows">-</div>
+                                            <div>
+                                                <div class="text-light-muted dark:text-dark-muted text-2xs">Size / Total Rows</div>
+                                                <div class="font-semibold text-light-text dark:text-dark-text text-xs" id="modalDocRows">-</div>
                                             </div>
                                         </div>
                                     </div>
@@ -517,8 +517,8 @@
                             </div>
                         </div>
                     </div>
-                    <div class="app-card-footer flex justify-between items-center py-2 px-3">
-                        <div class="flex items-center gap-3">
+                    <div class="app-card-footer flex flex-wrap justify-between items-center gap-2 py-2 px-3">
+                        <div class="flex flex-wrap items-center gap-2 sm:gap-3">
                             <span class="text-light-muted dark:text-dark-muted text-2xs" id="modalSourceIdText"></span>
                             <a href="#" id="modalDownloadBtn"
                                 class="app-btn app-btn-secondary !h-7 !text-2xs flex items-center gap-1" target="_blank"
@@ -572,33 +572,33 @@
                             </div>
 
                             <!-- Header Selection & Settings Row -->
-                            <div class="card border mb-3">
-                                <div class="card-body p-3 bg-light">
-                                    <div class="row g-3">
-                                        <div class="col-md-6">
-                                            <label class="form-label fw-bold text-dark small mb-1">
-                                                <i class="ri-file-list-line me-1 text-primary"></i>Detected Header Row
+                            <div class="app-card mb-3">
+                                <div class="p-3">
+                                    <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
+                                        <div class="md:col-span-6">
+                                            <label class="block font-bold text-light-text dark:text-dark-text text-xs mb-1">
+                                                <i class="ri-file-list-line mr-1 text-brand-500"></i>Detected Header Row
                                             </label>
-                                            <select class="form-select form-select-sm" id="mappingHeaderRowSelect">
+                                            <select class="app-select w-full text-xs" id="mappingHeaderRowSelect">
                                                 <!-- Populated dynamically with candidate headers -->
                                             </select>
-                                            <div class="form-text text-muted" style="font-size: 11px;">Candidate header rows discovered by density, keyword scoring, and lookahead consistency.</div>
+                                            <div class="text-light-muted dark:text-dark-muted mt-1" style="font-size: 11px;">Candidate header rows discovered by density, keyword scoring, and lookahead consistency.</div>
                                         </div>
-                                        <div class="col-md-3">
-                                            <label class="form-label fw-bold text-dark small mb-1">
-                                                <i class="ri-git-merge-line me-1 text-info"></i>Conflict Mode
+                                        <div class="md:col-span-3">
+                                            <label class="block font-bold text-light-text dark:text-dark-text text-xs mb-1">
+                                                <i class="ri-git-merge-line mr-1 text-sky-500"></i>Conflict Mode
                                             </label>
-                                            <select class="form-select form-select-sm" id="mappingConflictModeSelect">
+                                            <select class="app-select w-full text-xs" id="mappingConflictModeSelect">
                                                 <option value="skip" selected>Skip Existing (Safe)</option>
                                                 <option value="overwrite">Overwrite By Identifier</option>
                                                 <option value="append">Append All Rows</option>
                                             </select>
                                         </div>
-                                        <div class="col-md-3">
-                                            <label class="form-label fw-bold text-dark small mb-1">
-                                                <i class="ri-pages-line me-1 text-success"></i>Worksheet
+                                        <div class="md:col-span-3">
+                                            <label class="block font-bold text-light-text dark:text-dark-text text-xs mb-1">
+                                                <i class="ri-pages-line mr-1 text-emerald-500"></i>Worksheet
                                             </label>
-                                            <select class="form-select form-select-sm" id="mappingSheetSelect">
+                                            <select class="app-select w-full text-xs" id="mappingSheetSelect">
                                                 <!-- Populated dynamically with workbook sheets -->
                                             </select>
                                         </div>

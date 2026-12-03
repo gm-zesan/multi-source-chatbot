@@ -532,11 +532,13 @@ a {
 
 .message-bubble {
     max-width: 70%;
+    min-width: 0;
     padding: 8px 12px;
     border-radius: 8px;
     font-size: 13px;
     line-height: 1.5;
     word-wrap: break-word;
+    overflow-wrap: anywhere;
     box-shadow: var(--shadow-xs);
 }
 
@@ -553,6 +555,7 @@ a {
 
 .message-meta {
     display: flex;
+    flex-wrap: wrap;
     justify-content: flex-end;
     align-items: center;
     gap: 4px;
@@ -644,6 +647,7 @@ a {
 
 .composer textarea {
     flex: 1;
+    min-width: 0;
     border: none;
     outline: none;
     resize: none;
@@ -663,6 +667,7 @@ a {
 .composer-icon {
     width: 32px;
     height: 32px;
+    flex-shrink: 0;
     border: none;
     background: transparent;
     color: #536485;
@@ -673,7 +678,7 @@ a {
     font-size: 16px;
     transition: var(--transition-base);
     position: relative;
-    margin-right: 8px;
+    margin-right: 4px;
 }
 
 .composer-icon:hover {
@@ -681,6 +686,7 @@ a {
 }
 
 .send-btn {
+    flex-shrink: 0;
     border: none;
     border-radius: 6px;
     padding: 8px 16px;

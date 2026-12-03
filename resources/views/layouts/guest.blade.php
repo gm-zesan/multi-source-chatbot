@@ -72,8 +72,8 @@
     </main>
 
     {{-- Minimal Footer --}}
-    <footer class="relative z-10 py-6 text-center text-xs text-light-muted dark:text-dark-muted">
-        <div class="flex items-center justify-center gap-4 text-3xs font-mono">
+    <footer class="relative z-10 py-6 px-4 text-center text-xs text-light-muted dark:text-dark-muted">
+        <div class="flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-3xs font-mono">
             <span>&copy; {{ date('Y') }} Entrepreneurs Automation</span>
             <span class="text-light-border dark:text-dark-border">/</span>
             <a href="{{ route('privacy') }}" class="hover:underline hover:text-light-text dark:hover:text-dark-text transition-colors">Privacy</a>

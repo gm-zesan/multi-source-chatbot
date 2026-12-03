@@ -60,7 +60,7 @@
         {{-- Inbox Interface Mockup --}}
         <div
             class="p-6 sm:p-10 rounded-2xl border border-light-border dark:border-dark-border bg-light-surface dark:bg-dark-surface space-y-6">
-            <div class="flex items-center justify-between pb-3 border-b border-light-border dark:border-dark-border">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-light-border dark:border-dark-border">
                 <div class="flex items-center gap-2">
                     <i class="ri-checkbox-circle-fill text-emerald-500 text-sm"></i>
                     <span
@@ -79,20 +79,20 @@
                         {{ __('public.unified_inbox.active_convs') }}
                     </div>
                     <div class="p-2 rounded bg-light-surface dark:bg-dark-surface border-l-2 border-brand-500 space-y-0.5">
-                        <div class="flex justify-between items-center">
-                            <span class="font-bold text-light-text dark:text-dark-text">Sabbir Ahmed</span>
+                        <div class="flex justify-between items-center gap-2">
+                            <span class="font-bold text-light-text dark:text-dark-text truncate">Sabbir Ahmed</span>
                             <span
-                                class="text-3xs text-light-muted dark:text-dark-muted">{{ __('public.unified_inbox.time_1m') }}</span>
+                                class="text-3xs text-light-muted dark:text-dark-muted shrink-0">{{ __('public.unified_inbox.time_1m') }}</span>
                         </div>
                         <div class="text-3xs text-light-muted dark:text-dark-muted truncate">
                             {{ __('public.unified_inbox.t1_msg') }}
                         </div>
                     </div>
                     <div class="p-2 rounded bg-light-surface/50 dark:bg-dark-surface/50 space-y-0.5">
-                        <div class="flex justify-between items-center">
-                            <span class="font-bold text-light-text dark:text-dark-text">Nusrat Jahan</span>
+                        <div class="flex justify-between items-center gap-2">
+                            <span class="font-bold text-light-text dark:text-dark-text truncate">Nusrat Jahan</span>
                             <span
-                                class="text-3xs text-light-muted dark:text-dark-muted">{{ __('public.unified_inbox.time_12m') }}</span>
+                                class="text-3xs text-light-muted dark:text-dark-muted shrink-0">{{ __('public.unified_inbox.time_12m') }}</span>
                         </div>
                         <div class="text-3xs text-light-muted dark:text-dark-muted truncate">
                             {{ __('public.unified_inbox.t2_msg') }}
@@ -104,22 +104,22 @@
                 <div
                     class="md:col-span-8 p-4 rounded-xl bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-dark-border space-y-3">
                     <div
-                        class="flex justify-between items-center pb-2 border-b border-light-border dark:border-dark-border">
-                        <div class="flex items-center gap-2">
+                        class="flex flex-wrap justify-between items-center gap-2 pb-2 border-b border-light-border dark:border-dark-border">
+                        <div class="flex items-center gap-2 min-w-0">
                             <span
-                                class="w-6 h-6 rounded-lg bg-brand-500/20 text-brand-500 flex items-center justify-center text-3xs font-bold">SA</span>
-                            <div>
+                                class="w-6 h-6 rounded-lg bg-brand-500/20 text-brand-500 flex items-center justify-center text-3xs font-bold shrink-0">SA</span>
+                            <div class="min-w-0">
                                 <div class="text-xs font-bold text-light-text dark:text-dark-text">Sabbir Ahmed</div>
                                 <div class="text-3xs text-light-muted dark:text-dark-muted">
                                     {{ __('public.unified_inbox.channel_label') }}
                                 </div>
                             </div>
                         </div>
-                        <div class="flex items-center gap-1.5">
+                        <div class="flex items-center gap-1.5 shrink-0">
                             <span
-                                class="px-2 py-0.5 rounded text-3xs bg-emerald-500/15 text-emerald-500 font-bold">{{ __('public.unified_inbox.ai_active') }}</span>
+                                class="px-2 py-0.5 rounded text-3xs bg-emerald-500/15 text-emerald-500 font-bold whitespace-nowrap">{{ __('public.unified_inbox.ai_active') }}</span>
                             <button type="button"
-                                class="px-2 py-0.5 rounded text-3xs bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border hover:text-brand-500 font-bold cursor-pointer">{{ __('public.unified_inbox.take_over') }}</button>
+                                class="px-2 py-0.5 rounded text-3xs bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border hover:text-brand-500 font-bold cursor-pointer whitespace-nowrap">{{ __('public.unified_inbox.take_over') }}</button>
                         </div>
                     </div>
 

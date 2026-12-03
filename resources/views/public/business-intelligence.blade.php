@@ -74,7 +74,7 @@
                             {{ __('public.bi.overview_sub') }}</p>
                     </div>
                 </div>
-                <div class="flex items-center gap-2 font-mono text-3xs">
+                <div class="flex flex-wrap items-center gap-2 font-mono text-3xs">
                     <span
                         class="px-2.5 py-1 rounded-md bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-dark-border text-light-muted dark:text-dark-muted">
                         {{ __('public.bi.timeframe') }}
@@ -127,7 +127,7 @@
             {{-- Visual Chart Section 1: 7-Day Resolution Volume Trend (SVG Area Chart) --}}
             <div
                 class="p-5 rounded-xl bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-dark-border space-y-4">
-                <div class="flex items-center justify-between">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div>
                         <h3 class="text-xs font-bold font-sans text-light-text dark:text-dark-text">
                             {{ __('public.bi.chart_title') }}</h3>
@@ -147,39 +147,41 @@
                 </div>
 
                 {{-- Pure SVG Area Chart --}}
-                <div class="w-full h-48 relative">
-                    <svg class="w-full h-full" viewBox="0 0 700 180" preserveAspectRatio="none">
-                        <defs>
-                            <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
-                                <stop offset="0%" stop-color="#0284c7" stop-opacity="0.35" />
-                                <stop offset="100%" stop-color="#0284c7" stop-opacity="0.0" />
-                            </linearGradient>
-                        </defs>
+                <div class="w-full space-y-2">
+                    <div class="w-full h-40 sm:h-48 relative">
+                        <svg class="w-full h-full" viewBox="0 0 700 180" preserveAspectRatio="none">
+                            <defs>
+                                <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
+                                    <stop offset="0%" stop-color="#0284c7" stop-opacity="0.35" />
+                                    <stop offset="100%" stop-color="#0284c7" stop-opacity="0.0" />
+                                </linearGradient>
+                            </defs>
 
-                        {{-- Grid Lines --}}
-                        <line x1="0" y1="30" x2="700" y2="30" stroke="currentColor"
-                            class="text-light-border/40 dark:text-dark-border/40" stroke-dasharray="3 3" />
-                        <line x1="0" y1="80" x2="700" y2="80" stroke="currentColor"
-                            class="text-light-border/40 dark:text-dark-border/40" stroke-dasharray="3 3" />
-                        <line x1="0" y1="130" x2="700" y2="130" stroke="currentColor"
-                            class="text-light-border/40 dark:text-dark-border/40" stroke-dasharray="3 3" />
+                            {{-- Grid Lines --}}
+                            <line x1="0" y1="30" x2="700" y2="30" stroke="currentColor"
+                                class="text-light-border/40 dark:text-dark-border/40" stroke-dasharray="3 3" />
+                            <line x1="0" y1="80" x2="700" y2="80" stroke="currentColor"
+                                class="text-light-border/40 dark:text-dark-border/40" stroke-dasharray="3 3" />
+                            <line x1="0" y1="130" x2="700" y2="130" stroke="currentColor"
+                                class="text-light-border/40 dark:text-dark-border/40" stroke-dasharray="3 3" />
 
-                        {{-- Area Fill --}}
-                        <polygon points="0,120 100,105 200,85 300,90 400,60 500,45 600,50 700,35 700,180 0,180"
-                            fill="url(#areaGrad)" />
+                            {{-- Area Fill --}}
+                            <polygon points="0,120 100,105 200,85 300,90 400,60 500,45 600,50 700,35 700,180 0,180"
+                                fill="url(#areaGrad)" />
 
-                        {{-- Total Line --}}
-                        <polyline points="0,120 100,105 200,85 300,90 400,60 500,45 600,50 700,35" fill="none"
-                            stroke="#0284c7" stroke-width="2.5" stroke-linecap="round" />
+                            {{-- Total Line --}}
+                            <polyline points="0,120 100,105 200,85 300,90 400,60 500,45 600,50 700,35" fill="none"
+                                stroke="#0284c7" stroke-width="2.5" stroke-linecap="round" />
 
-                        {{-- Autonomous Green Line --}}
-                        <polyline points="0,135 100,120 200,100 300,105 400,75 500,58 600,62 700,48" fill="none"
-                            stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-dasharray="2 2" />
-                    </svg>
+                            {{-- Autonomous Green Line --}}
+                            <polyline points="0,135 100,120 200,100 300,105 400,75 500,58 600,62 700,48" fill="none"
+                                stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-dasharray="2 2" />
+                        </svg>
+                    </div>
 
                     {{-- X Axis Labels --}}
                     <div
-                        class="flex justify-between text-3xs font-mono text-light-muted dark:text-dark-muted pt-2 border-t border-light-border/60 dark:border-dark-border/60">
+                        class="flex justify-between gap-2 overflow-x-auto text-3xs font-mono text-light-muted dark:text-dark-muted pt-2 border-t border-light-border/60 dark:border-dark-border/60 whitespace-nowrap">
                         <span>Mon (4.2k)</span>
                         <span>Tue (4.8k)</span>
                         <span>Wed (5.6k)</span>

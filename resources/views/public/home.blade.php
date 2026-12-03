@@ -51,24 +51,24 @@
                 <div class="chamfer-card spotlight-card relative rounded-2xl border border-light-border dark:border-white/[0.1] bg-light-surface/90 dark:bg-dark-surface/90 backdrop-blur-xl shadow-sm dark:shadow-[0_8px_30px_rgb(0,0,0,0.3)] p-3 sm:p-5 text-left">
                     
                     {{-- Showcase Header & Interactive Module Tabs --}}
-                    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between pb-3 border-b border-light-border dark:border-white/[0.08] mb-4 gap-3">
-                        <div class="flex items-center gap-2 text-xs font-mono">
+                    <div class="flex flex-col lg:flex-row items-start lg:items-center justify-between pb-3 border-b border-light-border dark:border-white/[0.08] mb-4 gap-3">
+                        <div class="flex items-center gap-2 text-xs font-mono shrink-0">
                             <i class="ri-terminal-box-line text-brand-500 text-base"></i>
                             <span class="px-2 py-0.5 rounded bg-brand-500/10 text-brand-500 font-semibold text-3xs uppercase tracking-wider">Platform Preview</span>
                             <span class="text-light-muted dark:text-dark-muted hidden md:inline">entrepreneursautomation.com/dashboard</span>
                         </div>
 
                         {{-- Interactive Module Tabs (The 3 Specialized AI Employees) --}}
-                        <div class="flex items-center gap-1 p-1 rounded-xl bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-white/[0.08] text-xs">
-                            <button type="button" onclick="switchHeroTab('sales')" id="tabBtn-sales" class="hero-tab-btn px-3 py-1.5 rounded-lg text-3xs font-semibold bg-brand-600 text-white shadow-xs transition-all flex items-center gap-1.5">
+                        <div class="w-full lg:w-auto flex flex-wrap sm:flex-nowrap items-center gap-1 p-1 rounded-xl bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-white/[0.08] text-xs overflow-x-auto">
+                            <button type="button" onclick="switchHeroTab('sales')" id="tabBtn-sales" class="hero-tab-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-3xs font-semibold bg-brand-600 text-white shadow-xs transition-all flex items-center gap-1.5 whitespace-nowrap">
                                 <i class="ri-customer-service-2-line text-xs"></i>
                                 <span>{{ __('public.home.tab_sales') }}</span>
                             </button>
-                            <button type="button" onclick="switchHeroTab('ops')" id="tabBtn-ops" class="hero-tab-btn px-3 py-1.5 rounded-lg text-3xs font-semibold text-light-muted dark:text-dark-muted hover:text-light-text dark:hover:text-dark-text transition-all flex items-center gap-1.5">
+                            <button type="button" onclick="switchHeroTab('ops')" id="tabBtn-ops" class="hero-tab-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-3xs font-semibold text-light-muted dark:text-dark-muted hover:text-light-text dark:hover:text-dark-text transition-all flex items-center gap-1.5 whitespace-nowrap">
                                 <i class="ri-truck-line text-xs"></i>
                                 <span>{{ __('public.home.tab_ops') }}</span>
                             </button>
-                            <button type="button" onclick="switchHeroTab('cfo')" id="tabBtn-cfo" class="hero-tab-btn px-3 py-1.5 rounded-lg text-3xs font-semibold text-light-muted dark:text-dark-muted hover:text-light-text dark:hover:text-dark-text transition-all flex items-center gap-1.5">
+                            <button type="button" onclick="switchHeroTab('cfo')" id="tabBtn-cfo" class="hero-tab-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-3xs font-semibold text-light-muted dark:text-dark-muted hover:text-light-text dark:hover:text-dark-text transition-all flex items-center gap-1.5 whitespace-nowrap">
                                 <i class="ri-funds-line text-xs"></i>
                                 <span>{{ __('public.home.tab_cfo') }}</span>
                             </button>
@@ -95,9 +95,9 @@
                     </div>
 
                     {{-- UI MODE: Tab 1 View: Customer Sales Agent (Front Office) --}}
-                    <div id="heroTabView-sales" class="hero-tab-content grid grid-cols-1 md:grid-cols-12 gap-3.5">
+                    <div id="heroTabView-sales" class="hero-tab-content grid grid-cols-1 lg:grid-cols-12 gap-3.5">
                         {{-- Left: Live Dialogue Stream --}}
-                        <div class="chamfer-card md:col-span-4 p-3.5 rounded-xl border border-light-border dark:border-white/[0.08] bg-light-canvas dark:bg-dark-canvas space-y-3 flex flex-col justify-between">
+                        <div class="chamfer-card lg:col-span-4 p-3.5 rounded-xl border border-light-border dark:border-white/[0.08] bg-light-canvas dark:bg-dark-canvas space-y-3 flex flex-col justify-between">
                             <div>
                                 <div class="flex items-center justify-between border-b border-light-border dark:border-white/[0.08] pb-2 mb-3">
                                     <div class="flex items-center gap-2 text-xs font-semibold">
@@ -137,8 +137,8 @@
                         </div>
 
                         {{-- Center: Knowledge Pipeline & Row Discovery --}}
-                        <div class="chamfer-card md:col-span-5 p-3.5 rounded-xl border border-light-border dark:border-white/[0.08] bg-light-canvas dark:bg-dark-canvas space-y-3">
-                            <div class="flex items-center justify-between border-b border-light-border dark:border-white/[0.08] pb-2">
+                        <div class="chamfer-card lg:col-span-5 p-3.5 rounded-xl border border-light-border dark:border-white/[0.08] bg-light-canvas dark:bg-dark-canvas space-y-3">
+                            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-light-border dark:border-white/[0.08] pb-2">
                                 <div class="flex items-center gap-2 text-xs font-semibold">
                                     <i class="ri-database-2-line text-sky-500"></i>
                                     <span>{{ __('public.home.sales_pipeline_title') }}</span>
@@ -150,19 +150,19 @@
 
                             <div class="space-y-2 text-2xs">
                                 <div class="p-2.5 rounded-lg bg-light-surface dark:bg-dark-surface border border-light-border dark:border-white/[0.08] space-y-1.5" id="simMatchedSource">
-                                    <div class="flex items-center justify-between">
-                                        <div class="flex items-center gap-2">
-                                            <i class="ri-file-excel-2-line text-emerald-500 text-sm"></i>
-                                            <span class="font-mono font-semibold" id="simSourceName">Product_Catalog_Nov2026.xlsx</span>
+                                    <div class="flex flex-wrap items-center justify-between gap-2">
+                                        <div class="flex items-center gap-2 min-w-0">
+                                            <i class="ri-file-excel-2-line text-emerald-500 text-sm shrink-0"></i>
+                                            <span class="font-mono font-semibold truncate" id="simSourceName">Product_Catalog_Nov2026.xlsx</span>
                                         </div>
-                                        <span class="font-mono text-3xs text-emerald-500 font-bold" id="simRowMatch">{{ __('public.home.sales_row_matched') }}</span>
+                                        <span class="font-mono text-3xs text-emerald-500 font-bold shrink-0" id="simRowMatch">{{ __('public.home.sales_row_matched') }}</span>
                                     </div>
                                     <div class="p-1.5 rounded bg-light-canvas dark:bg-dark-canvas font-mono text-3xs text-light-muted dark:text-dark-muted truncate" id="simRowData">
                                         {{ __('public.home.sales_row_data') }}
                                     </div>
                                 </div>
 
-                                <div class="p-2 rounded-lg bg-light-surface dark:bg-dark-surface border border-light-border dark:border-white/[0.08] flex items-center justify-between text-3xs font-mono">
+                                <div class="p-2 rounded-lg bg-light-surface dark:bg-dark-surface border border-light-border dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-2 text-3xs font-mono">
                                     <span class="flex items-center gap-1.5">
                                         <i class="ri-shield-check-line text-brand-500"></i>
                                         <span>{{ __('public.home.sales_column_memory') }}</span>
@@ -171,11 +171,11 @@
                                 </div>
 
                                 <div class="p-2.5 rounded-lg bg-light-surface/60 dark:bg-dark-surface/60 border border-dashed border-light-border dark:border-white/[0.08] text-3xs font-mono text-light-muted dark:text-dark-muted space-y-1">
-                                    <div class="flex justify-between">
+                                    <div class="flex flex-wrap justify-between gap-x-2 gap-y-0.5">
                                         <span>{{ __('public.home.sales_quick_stock_status') }}</span>
                                         <span class="text-emerald-500 font-semibold" id="simRoute">{{ __('public.home.sales_in_stock_badge') }}</span>
                                     </div>
-                                    <div class="flex justify-between">
+                                    <div class="flex flex-wrap justify-between gap-x-2 gap-y-0.5">
                                         <span>{{ __('public.home.sales_token_overhead') }}</span>
                                         <span class="text-light-text dark:text-dark-text font-semibold">142 In / 48 Out</span>
                                     </div>
@@ -231,9 +231,9 @@
                     </div>
 
                     {{-- UI MODE: Tab 2 View: Operations & Courier Agent (Back Office) --}}
-                    <div id="heroTabView-ops" class="hero-tab-content hidden grid grid-cols-1 md:grid-cols-12 gap-3.5">
+                    <div id="heroTabView-ops" class="hero-tab-content hidden grid grid-cols-1 lg:grid-cols-12 gap-3.5">
                         {{-- Left: Inbound Order Extraction --}}
-                        <div class="chamfer-card md:col-span-5 p-3.5 rounded-xl border border-light-border dark:border-white/[0.08] bg-light-canvas dark:bg-dark-canvas space-y-3">
+                        <div class="chamfer-card lg:col-span-5 p-3.5 rounded-xl border border-light-border dark:border-white/[0.08] bg-light-canvas dark:bg-dark-canvas space-y-3">
                             <div class="flex items-center justify-between border-b border-light-border dark:border-white/[0.08] pb-2">
                                 <div class="flex items-center gap-2 text-xs font-semibold">
                                     <i class="ri-file-list-3-line text-amber-500"></i>
@@ -273,7 +273,7 @@
                         </div>
 
                         {{-- Center: Steadfast & Pathao Courier Auto-Dispatch --}}
-                        <div class="chamfer-card md:col-span-4 p-3.5 rounded-xl border border-light-border dark:border-white/[0.08] bg-light-canvas dark:bg-dark-canvas space-y-3">
+                        <div class="chamfer-card lg:col-span-4 p-3.5 rounded-xl border border-light-border dark:border-white/[0.08] bg-light-canvas dark:bg-dark-canvas space-y-3">
                             <div class="flex items-center justify-between border-b border-light-border dark:border-white/[0.08] pb-2">
                                 <div class="flex items-center gap-2 text-xs font-semibold">
                                     <i class="ri-truck-line text-brand-500"></i>
@@ -303,21 +303,23 @@
                                 </div>
 
                                 <div class="p-2 rounded-lg bg-light-surface dark:bg-dark-surface border border-light-border dark:border-white/[0.08] text-3xs space-y-1 text-light-muted dark:text-dark-muted">
-                                    <div class="flex justify-between">
+                                    <div class="flex flex-wrap justify-between gap-2">
                                         <span>{{ __('public.home.ops_webhook_sync') }}</span>
                                         <span class="text-emerald-500 font-semibold">{{ __('public.home.ops_sync_value') }}</span>
                                     </div>
-                                    <div class="flex justify-between">
+                                    <div class="flex flex-wrap justify-between gap-2">
                                         <span>{{ __('public.home.ops_manual_typing') }}</span>
-                                        <span class="text-rose-500 font-bold line-through">5 Minutes</span>
-                                        <span class="text-emerald-500 font-bold">{{ __('public.home.ops_typing_zero') }}</span>
+                                        <span class="flex items-center gap-2">
+                                            <span class="text-rose-500 font-bold line-through">5 Minutes</span>
+                                            <span class="text-emerald-500 font-bold">{{ __('public.home.ops_typing_zero') }}</span>
+                                        </span>
                                     </div>
                                 </div>
                             </div>
                         </div>
 
                         {{-- Right: Operations Metrics --}}
-                        <div class="chamfer-card md:col-span-3 p-3.5 rounded-xl border border-light-border dark:border-white/[0.08] bg-light-canvas dark:bg-dark-canvas space-y-3 flex flex-col justify-between">
+                        <div class="chamfer-card lg:col-span-3 p-3.5 rounded-xl border border-light-border dark:border-white/[0.08] bg-light-canvas dark:bg-dark-canvas space-y-3 flex flex-col justify-between">
                             <div>
                                 <div class="flex items-center justify-between border-b border-light-border dark:border-white/[0.08] pb-2 mb-3">
                                     <div class="flex items-center gap-2 text-xs font-semibold">
@@ -346,7 +348,7 @@
                                     </div>
 
                                     <div>
-                                        <div class="flex justify-between text-3xs font-mono text-light-muted dark:text-dark-muted uppercase">
+                                        <div class="flex flex-wrap justify-between gap-1.5 text-3xs font-mono text-light-muted dark:text-dark-muted uppercase">
                                             <span>{{ __('public.home.ops_supported_couriers') }}</span>
                                             <span class="text-brand-500 font-bold font-mono">Steadfast + Pathao</span>
                                         </div>
@@ -361,9 +363,9 @@
                     </div>
 
                     {{-- UI MODE: Tab 3 View: Business Owner Agent / Virtual CFO --}}
-                    <div id="heroTabView-cfo" class="hero-tab-content hidden grid grid-cols-1 md:grid-cols-12 gap-3.5">
+                    <div id="heroTabView-cfo" class="hero-tab-content hidden grid grid-cols-1 lg:grid-cols-12 gap-3.5">
                         {{-- Left: Private Owner Dialogue --}}
-                        <div class="chamfer-card md:col-span-5 p-3.5 rounded-xl border border-light-border dark:border-white/[0.08] bg-light-canvas dark:bg-dark-canvas space-y-3">
+                        <div class="chamfer-card lg:col-span-5 p-3.5 rounded-xl border border-light-border dark:border-white/[0.08] bg-light-canvas dark:bg-dark-canvas space-y-3">
                             <div class="flex items-center justify-between border-b border-light-border dark:border-white/[0.08] pb-2">
                                 <div class="flex items-center gap-2 text-xs font-semibold">
                                     <i class="ri-user-star-line text-purple-500"></i>
@@ -396,8 +398,8 @@
                         </div>
 
                         {{-- Center: Financial P&L Breakdown --}}
-                        <div class="chamfer-card md:col-span-4 p-3.5 rounded-xl border border-light-border dark:border-white/[0.08] bg-light-canvas dark:bg-dark-canvas space-y-3">
-                            <div class="flex items-center justify-between border-b border-light-border dark:border-white/[0.08] pb-2">
+                        <div class="chamfer-card lg:col-span-4 p-3.5 rounded-xl border border-light-border dark:border-white/[0.08] bg-light-canvas dark:bg-dark-canvas space-y-3">
+                            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-light-border dark:border-white/[0.08] pb-2">
                                 <div class="flex items-center gap-2 text-xs font-semibold">
                                     <i class="ri-funds-line text-emerald-500"></i>
                                     <span>{{ __('public.home.cfo_profit_title') }}</span>
@@ -406,19 +408,19 @@
                             </div>
 
                             <div class="space-y-2 text-2xs font-mono">
-                                <div class="p-2 rounded bg-light-surface dark:bg-dark-surface border border-light-border dark:border-white/[0.08] flex justify-between">
+                                <div class="p-2 rounded bg-light-surface dark:bg-dark-surface border border-light-border dark:border-white/[0.08] flex flex-wrap justify-between gap-2">
                                     <span class="text-light-muted dark:text-dark-muted">{{ __('public.home.cfo_gross_revenue') }}</span>
                                     <span class="font-bold text-light-text dark:text-dark-text">{{ app()->getLocale() === 'en' ? 'BDT 184,200' : '৳ ১৮৪,২০০' }}</span>
                                 </div>
-                                <div class="p-2 rounded bg-light-surface dark:bg-dark-surface border border-light-border dark:border-white/[0.08] flex justify-between">
+                                <div class="p-2 rounded bg-light-surface dark:bg-dark-surface border border-light-border dark:border-white/[0.08] flex flex-wrap justify-between gap-2">
                                     <span class="text-light-muted dark:text-dark-muted">{{ __('public.home.cfo_cogs') }}</span>
                                     <span class="font-bold text-rose-500">{{ app()->getLocale() === 'en' ? '- BDT 112,400' : '- ৳ ১১২,৪০০' }}</span>
                                 </div>
-                                <div class="p-2 rounded bg-light-surface dark:bg-dark-surface border border-light-border dark:border-white/[0.08] flex justify-between">
+                                <div class="p-2 rounded bg-light-surface dark:bg-dark-surface border border-light-border dark:border-white/[0.08] flex flex-wrap justify-between gap-2">
                                     <span class="text-light-muted dark:text-dark-muted">{{ __('public.home.cfo_logistics') }}</span>
                                     <span class="font-bold text-amber-500">{{ app()->getLocale() === 'en' ? '- BDT 16,540' : '- ৳ ১৬,৫৪০' }}</span>
                                 </div>
-                                <div class="p-2 rounded bg-emerald-500/15 border border-emerald-500/30 flex justify-between font-bold">
+                                <div class="p-2 rounded bg-emerald-500/15 border border-emerald-500/30 flex flex-wrap justify-between gap-2 font-bold">
                                     <span class="text-emerald-600 dark:text-emerald-400">{{ __('public.home.cfo_net_margin') }}</span>
                                     <span class="text-emerald-600 dark:text-emerald-400">{{ app()->getLocale() === 'en' ? '38.6% (BDT 55,260)' : '৩৮.৬% (৳ ৫৫,২৬০)' }}</span>
                                 </div>
@@ -426,7 +428,7 @@
                         </div>
 
                         {{-- Right: Inventory Alerts --}}
-                        <div class="chamfer-card md:col-span-3 p-3.5 rounded-xl border border-light-border dark:border-white/[0.08] bg-light-canvas dark:bg-dark-canvas space-y-3 flex flex-col justify-between">
+                        <div class="chamfer-card lg:col-span-3 p-3.5 rounded-xl border border-light-border dark:border-white/[0.08] bg-light-canvas dark:bg-dark-canvas space-y-3 flex flex-col justify-between">
                             <div>
                                 <div class="flex items-center justify-between border-b border-light-border dark:border-white/[0.08] pb-2 mb-2">
                                     <div class="flex items-center gap-2 text-xs font-semibold">
@@ -656,7 +658,7 @@
                 <div class="lg:col-span-7 p-4 rounded-xl border border-light-border dark:border-white/[0.08] bg-light-canvas dark:bg-dark-canvas space-y-3 font-mono text-2xs overflow-hidden">
                     
                     {{-- Sheet Tabs Bar --}}
-                    <div class="flex items-center justify-between pb-2 border-b border-light-border dark:border-white/[0.08]">
+                    <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-light-border dark:border-white/[0.08]">
                         <div class="flex items-center gap-1.5 text-3xs">
                             <span class="px-2.5 py-1 rounded-md bg-emerald-500/15 text-emerald-500 font-bold flex items-center gap-1 border border-emerald-500/30">
                                 <i class="ri-file-excel-2-line"></i> Sheet1: Inventory (Active)
@@ -728,7 +730,7 @@
                     </div>
 
                     {{-- Grounding Scan Confirmation Footer --}}
-                    <div class="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-between text-3xs font-mono text-emerald-600 dark:text-emerald-400">
+                    <div class="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex flex-wrap items-center justify-between gap-2 text-3xs font-mono text-emerald-600 dark:text-emerald-400">
                         <span class="flex items-center gap-1.5">
                             <i class="ri-checkbox-circle-fill"></i>
                             <span>Semantic Match: Inbound query resolved against Row #148 (Score 0.984)</span>
@@ -757,7 +759,7 @@
             <div class="space-y-6">
                 {{-- Slider Control --}}
                 <div class="space-y-3">
-                    <div class="flex items-center justify-between text-xs font-semibold">
+                    <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
                         <label for="monthlyMessagesRange" class="text-light-text dark:text-dark-text">{{ __('public.home.roi_monthly_msgs') }}</label>
                         <span class="px-3 py-1 rounded-lg bg-brand-500/10 text-brand-500 font-mono font-bold text-sm" id="messagesDisplay">
                             5,000 / month
@@ -794,9 +796,9 @@
                         <div class="text-3xs text-light-muted dark:text-dark-muted mt-0.5">{{ __('public.home.roi_without_rep') }}</div>
                     </div>
 
-                    <div class="chamfer-card p-3.5 rounded-xl bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-white/[0.08]">
+                    <div class="chamfer-card p-3 sm:p-3.5 rounded-xl bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-white/[0.08]">
                         <div class="text-3xs font-mono uppercase text-light-muted dark:text-dark-muted">{{ __('public.home.roi_first_response') }}</div>
-                        <div class="text-xl sm:text-2xl font-bold font-mono text-sky-500 mt-1">~2–4s (Est.)</div>
+                        <div class="text-base sm:text-2xl font-bold font-mono text-sky-500 mt-1">~2–4s (Est.)</div>
                         <div class="text-3xs text-light-muted dark:text-dark-muted mt-0.5">{{ __('public.home.roi_vs_manual') }}</div>
                     </div>
 

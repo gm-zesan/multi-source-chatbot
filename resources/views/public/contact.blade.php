@@ -144,10 +144,10 @@
                                 class="w-8 h-8 rounded-lg bg-brand-500/10 text-brand-500 flex items-center justify-center text-sm flex-shrink-0">
                                 <i class="ri-mail-line"></i>
                             </div>
-                            <div>
+                            <div class="min-w-0">
                                 <div class="font-semibold text-light-text dark:text-dark-text">
                                     {{ __('public.contact.ent_inquiries') }}</div>
-                                <div class="text-2xs text-light-muted dark:text-dark-muted font-mono">
+                                <div class="text-2xs text-light-muted dark:text-dark-muted font-mono break-all">
                                     support@entrepreneursautomation.com</div>
                             </div>
                         </div>

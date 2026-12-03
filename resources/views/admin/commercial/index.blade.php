@@ -9,7 +9,7 @@
     {{-- Header Section --}}
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-            <h1 class="text-base sm:text-lg font-bold text-light-text dark:text-dark-text flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold text-light-text dark:text-dark-text flex flex-wrap items-center gap-2">
                 <span>Commercial SaaS & Revenue Governance</span>
                 <span class="app-badge app-badge-primary">Billing Cycle: {{ $period }}</span>
             </h1>
@@ -17,7 +17,7 @@
                 Multi-tenant commercial subscription plans, monthly recurring revenue (MRR) tracking, and quota limits.
             </p>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
             <a href="{{ route('workspaces.index') }}" class="app-btn app-btn-secondary">
                 <i class="ri-building-line text-xs"></i>
                 <span>Workspaces</span>
@@ -30,7 +30,7 @@
     </div>
 
     {{-- Sandbox Notice Banner --}}
-    <div class="p-3 rounded border border-brand-500/20 bg-brand-500/10 flex items-center justify-between gap-3">
+    <div class="p-3 rounded border border-brand-500/20 bg-brand-500/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div class="flex items-center gap-2.5">
             <div class="w-7 h-7 rounded bg-brand-500/15 text-brand-500 flex items-center justify-center text-sm flex-shrink-0">
                 <i class="ri-shield-check-line"></i>

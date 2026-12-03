@@ -11,12 +11,12 @@
 
 
 @section('content')
-    <div class="h-[calc(100vh-80px)] flex flex-col p-0">
+    <div class="min-h-[480px] h-[calc(100vh-88px)] flex flex-col p-0">
         <!-- Simulator Main Layout: Full Width Interactive Chat Window -->
         <div class="chat-card w-full h-full flex flex-col bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border rounded-lg shadow-2xs overflow-hidden">
             <!-- Chat Header -->
-            <div class="chat-header flex flex-wrap md:flex-nowrap items-center justify-between p-3 border-b border-light-border dark:border-dark-border bg-light-surface dark:bg-dark-surface min-h-[58px] gap-2">
-                <div class="flex items-center gap-2.5 flex-wrap">
+            <div class="chat-header flex flex-wrap xl:flex-nowrap items-center justify-between p-3 border-b border-light-border dark:border-dark-border bg-light-surface dark:bg-dark-surface min-h-[58px] gap-2">
+                <div class="flex items-center gap-2 flex-wrap min-w-0 w-full xl:w-auto">
                     <div>
                         <h5 class="text-xs font-semibold text-light-text dark:text-dark-text flex items-center gap-1.5 mb-0">
                             <i class="ri-robot-2-line text-brand-500"></i> AI Assistant
@@ -25,9 +25,9 @@
                     </div>
 
                     @if(isset($allWorkspaces) && $allWorkspaces->isNotEmpty())
-                        <div class="flex items-center gap-1 px-2 py-0.5 rounded-md border border-light-border dark:border-dark-border bg-light-canvas dark:bg-dark-canvas text-xs">
-                            <i class="ri-building-4-line text-brand-500 text-xs"></i>
-                            <select id="simulatorWorkspaceSelect" class="app-select !h-6.5 !py-0 !px-1 !text-2xs !bg-transparent !border-0 text-light-text dark:text-dark-text font-medium outline-none cursor-pointer" onchange="onSimulatorWorkspaceChange(this.value)">
+                        <div class="flex items-center gap-1 px-2 py-0.5 rounded-md border border-light-border dark:border-dark-border bg-light-canvas dark:bg-dark-canvas text-xs max-w-full min-w-0">
+                            <i class="ri-building-4-line text-brand-500 text-xs shrink-0"></i>
+                            <select id="simulatorWorkspaceSelect" class="app-select !h-6.5 !min-h-0 !py-0 !px-1 !text-2xs !bg-transparent !border-0 text-light-text dark:text-dark-text font-medium outline-none cursor-pointer min-w-0 max-w-full" onchange="onSimulatorWorkspaceChange(this.value)">
                                 @foreach($allWorkspaces as $ws)
                                     <option value="{{ $ws->id }}" class="bg-light-surface dark:bg-dark-surface text-light-text dark:text-dark-text" {{ (isset($workspaceId) && $workspaceId == $ws->id) ? 'selected' : '' }}>
                                         {{ $ws->name }} (#{{ $ws->id }})
@@ -42,10 +42,10 @@
                     @endif
 
                     {{-- Superadmin Agent Mode Testing Selector --}}
-                    <div class="flex items-center gap-1 px-2 py-0.5 rounded-md border border-indigo-500/30 bg-indigo-500/10 text-xs">
-                        <i class="ri-user-star-line text-indigo-500 text-xs"></i>
-                        <span class="text-3xs font-semibold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider hidden sm:inline">Testing Agent:</span>
-                        <select id="simulatorAgentSelect" class="app-select !h-6.5 !py-0 !px-1 !text-2xs !bg-transparent !border-0 text-light-text dark:text-dark-text font-bold outline-none cursor-pointer" title="Select which AI Agent to test">
+                    <div class="flex items-center gap-1 px-2 py-0.5 rounded-md border border-indigo-500/30 bg-indigo-500/10 text-xs max-w-full min-w-0">
+                        <i class="ri-user-star-line text-indigo-500 text-xs shrink-0"></i>
+                        <span class="text-3xs font-semibold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider hidden sm:inline shrink-0">Testing Agent:</span>
+                        <select id="simulatorAgentSelect" class="app-select !h-6.5 !min-h-0 !py-0 !px-1 !text-2xs !bg-transparent !border-0 text-light-text dark:text-dark-text font-bold outline-none cursor-pointer min-w-0 max-w-full" title="Select which AI Agent to test">
                             <option value="auto" class="bg-light-surface dark:bg-dark-surface text-light-text dark:text-dark-text">🔀 Auto-Orchestrator (All)</option>
                             <option value="sales" class="bg-light-surface dark:bg-dark-surface text-light-text dark:text-dark-text">🛍️ AI Sales Agent (Catalog & Orders)</option>
                             <option value="support" class="bg-light-surface dark:bg-dark-surface text-light-text dark:text-dark-text">🎧 AI Support Agent (FAQs & Tracking)</option>
@@ -57,7 +57,7 @@
                         </select>
                     </div>
                 </div>
-                <div class="flex items-center gap-2 shrink-0">
+                <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">
                     <button type="button" class="app-btn app-btn-secondary !h-7.5 !text-xs flex items-center gap-1 text-amber-500 hover:text-amber-600"
                         data-bs-toggle="modal" data-bs-target="#quickScenariosModal" title="1-Click Scenario Testing Lab">
                         <i class="ri-flashlight-line text-amber-500 text-xs"></i> <span class="hidden sm:inline">Scenarios</span>
@@ -92,11 +92,11 @@
                 <!-- Multi-Source Selection & Active Spreadsheet Bar -->
                 <div class="simulator-source-control mb-2 p-2 rounded-md border border-light-border dark:border-dark-border bg-light-elevated dark:bg-dark-elevated">
                     <div class="flex flex-wrap items-center justify-between gap-2">
-                        <div class="flex items-center gap-2 flex-grow min-w-[260px]">
+                        <div class="flex flex-wrap sm:flex-nowrap items-center gap-2 flex-grow min-w-0 w-full sm:w-auto">
                             <label for="simulatorSourceSelect" class="text-2xs font-semibold text-light-text-secondary dark:text-dark-text-secondary flex items-center gap-1 shrink-0 mb-0">
                                 <i class="ri-database-2-line text-brand-500"></i> Target Source:
                             </label>
-                            <select id="simulatorSourceSelect" class="app-select !h-7.5 !text-xs flex-1 max-w-sm !bg-light-surface dark:!bg-dark-surface !border-light-border dark:!border-dark-border !text-light-text dark:text-dark-text" onchange="onSourceSelectionChange(this.value)">
+                            <select id="simulatorSourceSelect" class="app-select !h-7.5 !text-xs flex-1 min-w-0 w-full sm:max-w-sm !bg-light-surface dark:!bg-dark-surface !border-light-border dark:!border-dark-border !text-light-text dark:text-dark-text" onchange="onSourceSelectionChange(this.value)">
                                 <option value="" class="bg-light-surface dark:bg-dark-surface text-light-text dark:text-dark-text">Auto-detect Dataset (Typesense Smart Routing)</option>
                                 @if(isset($availableDocuments) && $availableDocuments->isNotEmpty())
                                     <optgroup label="Workspace Spreadsheets (Generic Analytics)" class="bg-light-surface dark:bg-dark-surface text-light-text dark:text-dark-text">
@@ -386,9 +386,9 @@
                         <span class="app-badge app-badge-secondary !text-2xs" id="pyBadge">Idle</span>
                     </div>
                     <div id="pyResults" class="space-y-1 text-2xs text-light-muted dark:text-dark-muted">
-                        <div class="flex justify-between">
-                            <span>Model: <strong id="pyModel" class="text-light-text dark:text-dark-text">paraphrase-multilingual-mpnet-base-v2</strong></span>
-                            <span>Dims: <strong id="pyDims" class="text-light-text dark:text-dark-text">768</strong></span>
+                        <div class="flex flex-wrap justify-between gap-x-3 gap-y-1">
+                            <span class="min-w-0 break-all">Model: <strong id="pyModel" class="text-light-text dark:text-dark-text">paraphrase-multilingual-mpnet-base-v2</strong></span>
+                            <span class="shrink-0">Dims: <strong id="pyDims" class="text-light-text dark:text-dark-text">768</strong></span>
                         </div>
                         <div class="text-3xs text-light-muted dark:text-dark-muted mt-1 truncate font-mono" id="pyVectorSample">Vector: [ Waiting for request... ]</div>
                     </div>

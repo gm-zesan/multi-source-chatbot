@@ -9,13 +9,13 @@
     {{-- Header --}}
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-            <div class="flex items-center gap-2 mb-1">
+            <div class="flex flex-wrap items-center gap-2 mb-1">
                 @if(Auth::user()->hasRole(\App\Enums\RoleEnum::SUPERADMIN->value))
-                    <a href="{{ route('workspaces.index') }}" class="app-btn app-btn-secondary !h-6 !px-2 text-2xs">
+                    <a href="{{ route('workspaces.index') }}" class="app-btn app-btn-secondary !h-6 !px-2 text-2xs shrink-0">
                         <i class="ri-arrow-left-line"></i> Workspaces
                     </a>
                 @endif
-                <h1 class="text-base sm:text-lg font-bold text-light-text dark:text-dark-text flex items-center gap-2">
+                <h1 class="text-base sm:text-lg font-bold text-light-text dark:text-dark-text flex flex-wrap items-center gap-2">
                     <span>Workspace Business Profile</span>
                     <span class="app-badge app-badge-primary">{{ $workspace->name }}</span>
                 </h1>
@@ -24,7 +24,7 @@
                 Configure your business identity, AI chatbot persona, custom sales rules, and customer support channels.
             </p>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
             <a href="{{ route('billing.index') }}" class="app-btn app-btn-secondary">
                 <i class="ri-wallet-3-line text-xs"></i> Billing & Wallet
             </a>
@@ -129,7 +129,7 @@
                 {{-- 2. AI Chatbot Personality & Custom Sales Rules --}}
                 <div class="app-card overflow-hidden">
                     <div class="app-card-header">
-                        <div class="flex items-center gap-2 text-xs font-semibold text-light-text dark:text-dark-text">
+                        <div class="flex flex-wrap items-center gap-2 text-xs font-semibold text-light-text dark:text-dark-text">
                             <i class="ri-robot-2-line text-brand-500"></i>
                             <span>AI Chatbot Personality & Custom Sales Rules</span>
                             <span class="app-badge app-badge-primary text-3xs uppercase">Omnichannel AI</span>
@@ -182,7 +182,7 @@
 
                         {{-- Custom Sales Rules / System Prompt --}}
                         <div class="space-y-1">
-                            <label for="custom_sales_prompt" class="text-2xs font-semibold text-light-text dark:text-dark-text flex items-center justify-between">
+                            <label for="custom_sales_prompt" class="text-2xs font-semibold text-light-text dark:text-dark-text flex flex-wrap items-center justify-between gap-1">
                                 <span>Custom Business & Delivery Rules (Prompt Directives)</span>
                                 <span class="text-brand-500 text-3xs font-mono">Injected into LLM</span>
                             </label>
@@ -249,7 +249,7 @@
                         </div>
 
                         <div class="space-y-1">
-                            <label for="custom_synonyms_text" class="text-2xs font-semibold text-light-text dark:text-dark-text flex items-center justify-between">
+                            <label for="custom_synonyms_text" class="text-2xs font-semibold text-light-text dark:text-dark-text flex flex-wrap items-center justify-between gap-1">
                                 <span>Custom Product Synonyms & Keywords (পণ্যের কাস্টম প্রতিশব্দ)</span>
                                 <span class="text-brand-500 text-3xs font-mono">1 per line: keyword: syn1, syn2</span>
                             </label>
@@ -277,7 +277,7 @@ paracetamol: napa, ace, fast
                         </div>
 
                         {{-- Auto Lead Capture Switch --}}
-                        <div class="pt-2 border-t border-light-border dark:border-dark-border flex items-center justify-between">
+                        <div class="pt-2 border-t border-light-border dark:border-dark-border flex items-center justify-between gap-3">
                             <div>
                                 <strong class="text-xs font-semibold text-light-text dark:text-dark-text block">
                                     Automated Order & Lead Extraction

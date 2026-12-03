@@ -38,9 +38,9 @@
                         {{ __('public.resources.g1_desc') }}
                     </p>
                 </div>
-                <div class="pt-2 text-3xs font-mono text-emerald-500 font-bold flex items-center justify-between gap-1">
+                <div class="pt-2 text-3xs font-mono text-emerald-500 font-bold flex flex-wrap items-center justify-between gap-2">
                     <span>{{ __('public.resources.g1_tag') }}</span>
-                    <span class="inline-flex items-center gap-1">{{ __('public.resources.read_guide') }} <i class="ri-arrow-right-line"></i></span>
+                    <span class="inline-flex items-center gap-1 shrink-0 whitespace-nowrap">{{ __('public.resources.read_guide') }} <i class="ri-arrow-right-line"></i></span>
                 </div>
             </a>
 
@@ -59,9 +59,9 @@
                         {{ __('public.resources.g2_desc') }}
                     </p>
                 </div>
-                <div class="pt-2 text-3xs font-mono text-brand-500 font-bold flex items-center justify-between gap-1">
+                <div class="pt-2 text-3xs font-mono text-brand-500 font-bold flex flex-wrap items-center justify-between gap-2">
                     <span>{{ __('public.resources.g2_tag') }}</span>
-                    <span class="inline-flex items-center gap-1">{{ __('public.resources.read_guide') }} <i class="ri-arrow-right-line"></i></span>
+                    <span class="inline-flex items-center gap-1 shrink-0 whitespace-nowrap">{{ __('public.resources.read_guide') }} <i class="ri-arrow-right-line"></i></span>
                 </div>
             </a>
 
@@ -80,9 +80,9 @@
                         {{ __('public.resources.g3_desc') }}
                     </p>
                 </div>
-                <div class="pt-2 text-3xs font-mono text-purple-500 font-bold flex items-center justify-between gap-1">
+                <div class="pt-2 text-3xs font-mono text-purple-500 font-bold flex flex-wrap items-center justify-between gap-2">
                     <span>{{ __('public.resources.g3_tag') }}</span>
-                    <span class="inline-flex items-center gap-1">{{ __('public.resources.read_guide') }} <i class="ri-arrow-right-line"></i></span>
+                    <span class="inline-flex items-center gap-1 shrink-0 whitespace-nowrap">{{ __('public.resources.read_guide') }} <i class="ri-arrow-right-line"></i></span>
                 </div>
             </a>
         </div>

@@ -7,7 +7,7 @@
     {{-- Top Header --}}
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-            <h1 class="text-base sm:text-lg font-bold text-light-text dark:text-dark-text flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold text-light-text dark:text-dark-text flex flex-wrap items-center gap-2">
                 <i class="ri-share-line text-brand-500 text-xl"></i>
                 <span>Omnichannel Social & Messaging Integrations</span>
                 <span class="app-badge app-badge-primary">{{ $workspace->name }}</span>
@@ -16,7 +16,7 @@
                 Connect customer communication channels to your central AI knowledge base and agent inbox.
             </p>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
             <a href="{{ route('widget.manage') }}" class="app-btn app-btn-secondary text-xs">
                 <i class="ri-global-line"></i> Web Widget
             </a>
@@ -53,7 +53,7 @@
                     </p>
                 </div>
             </div>
-            <div class="flex items-center gap-2 shrink-0">
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
                 <button type="button" onclick="openPaidServiceComingSoonModal()" class="app-btn app-btn-secondary !h-7 !text-2xs flex items-center gap-1 shadow-sm">
                     <i class="ri-flashlight-line text-amber-500"></i> পেইড মেসেজ প্যাক (Coming Soon)
                 </button>
@@ -61,14 +61,14 @@
             </div>
         </div>
     @elseif(!empty($metaZeroProtection['whatsapp']['is_near_limit']))
-        <div class="alert p-3 rounded-xl border border-amber-500/40 bg-amber-500/10 text-amber-500 text-xs flex items-center justify-between gap-3">
+        <div class="alert p-3 rounded-xl border border-amber-500/40 bg-amber-500/10 text-amber-500 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div class="flex items-center gap-2">
                 <i class="ri-alert-line text-base text-amber-500 shrink-0"></i>
                 <span class="text-2xs font-medium text-amber-600 dark:text-amber-400">
                     <strong>কোটা সতর্কতা:</strong> আপনার WhatsApp ফ্রি কোটার {{ $metaZeroProtection['whatsapp']['percentage'] }}% ({{ $metaZeroProtection['whatsapp']['sent'] }}/{{ $metaZeroProtection['whatsapp']['limit'] }}) ব্যবহৃত হয়েছে। বাকি আছে মাত্র {{ $metaZeroProtection['whatsapp']['remaining'] }}টি।
                 </span>
             </div>
-            <div class="flex items-center gap-2 shrink-0">
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
                 <button type="button" onclick="openPaidServiceComingSoonModal()" class="app-badge app-badge-info text-3xs font-mono cursor-pointer hover:opacity-80">
                     পেইড টপ-আপ (Soon)
                 </button>
@@ -81,8 +81,8 @@
     <div class="app-card p-4 border border-emerald-500/20 bg-gradient-to-r from-emerald-500/5 via-light-surface dark:via-dark-surface to-light-surface dark:to-dark-surface">
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div class="space-y-1">
-                <div class="flex items-center gap-2">
-                    <span class="app-badge app-badge-success text-3xs font-mono uppercase flex items-center gap-1">
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="app-badge app-badge-success text-3xs font-mono uppercase flex items-center gap-1 shrink-0">
                         <i class="ri-shield-check-fill text-emerald-400"></i> Zero-Charge Protection Active
                     </span>
                     <span class="text-2xs text-light-muted dark:text-dark-muted">১০০% ফ্রি লিমিট পলিসি কার্যকর</span>
@@ -127,11 +127,11 @@
                     Configure these credentials in your Meta Developer Console (<code class="text-brand-500">developers.facebook.com</code>) under Webhooks &gt; Messenger/WhatsApp subscription.
                 </p>
             </div>
-            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 flex-shrink-0">
-                <div class="flex items-center gap-1.5 p-1.5 px-2.5 rounded-lg bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-dark-border text-2xs font-mono">
-                    <span class="text-light-muted dark:text-dark-muted">Verify Token:</span>
-                    <strong class="text-brand-600 dark:text-brand-400 select-all">{{ $verifyToken }}</strong>
-                    <button type="button" class="text-light-muted hover:text-light-text dark:text-dark-muted ml-1" onclick="navigator.clipboard.writeText('{{ $verifyToken }}'); this.innerHTML = '<i class=\'ri-check-line text-emerald-500\'></i>'; setTimeout(() => this.innerHTML = '<i class=\'ri-file-copy-line\'></i>', 1500);" title="Copy Token">
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 min-w-0 max-w-full">
+                <div class="flex flex-wrap items-center gap-1.5 p-1.5 px-2.5 rounded-lg bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-dark-border text-2xs font-mono min-w-0 max-w-full">
+                    <span class="text-light-muted dark:text-dark-muted shrink-0">Verify Token:</span>
+                    <strong class="text-brand-600 dark:text-brand-400 select-all break-all min-w-0">{{ $verifyToken }}</strong>
+                    <button type="button" class="text-light-muted hover:text-light-text dark:text-dark-muted ml-1 shrink-0" onclick="navigator.clipboard.writeText('{{ $verifyToken }}'); this.innerHTML = '<i class=\'ri-check-line text-emerald-500\'></i>'; setTimeout(() => this.innerHTML = '<i class=\'ri-file-copy-line\'></i>', 1500);" title="Copy Token">
                         <i class="ri-file-copy-line"></i>
                     </button>
                 </div>

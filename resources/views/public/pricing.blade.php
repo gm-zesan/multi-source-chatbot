@@ -119,7 +119,7 @@
                     </a>
                 </div>
             @empty
-                <div class="col-span-3 text-center py-12 text-light-muted dark:text-dark-muted">
+                <div class="col-span-full text-center py-12 text-light-muted dark:text-dark-muted">
                     {{ __('public.pricing.empty_plans') }}
                 </div>
             @endforelse

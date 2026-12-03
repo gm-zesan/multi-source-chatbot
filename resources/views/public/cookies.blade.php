@@ -56,36 +56,36 @@
                             <table class="w-full text-left text-xs font-mono">
                                 <thead>
                                     <tr class="border-b border-light-border dark:border-dark-border text-light-muted dark:text-dark-muted font-sans">
-                                        <th class="py-2">{{ __('public.cookies.col_identifier') }}</th>
-                                        <th class="py-2">{{ __('public.cookies.col_type') }}</th>
-                                        <th class="py-2">{{ __('public.cookies.col_purpose') }}</th>
+                                        <th class="py-2 pr-3">{{ __('public.cookies.col_identifier') }}</th>
+                                        <th class="py-2 pr-3">{{ __('public.cookies.col_type') }}</th>
+                                        <th class="py-2 pr-3">{{ __('public.cookies.col_purpose') }}</th>
                                         <th class="py-2">{{ __('public.cookies.col_duration') }}</th>
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-light-border/40 dark:divide-dark-border/40 text-light-text dark:text-dark-text">
                                     <tr>
-                                        <td class="py-2 text-brand-600 dark:text-brand-400 font-bold">XSRF-TOKEN</td>
-                                        <td class="py-2 font-sans">{{ __('public.cookies.type_cookie') }}</td>
-                                        <td class="py-2 font-sans">{{ __('public.cookies.xsrf_purpose') }}</td>
-                                        <td class="py-2 font-sans">{{ __('public.cookies.dur_120m') }}</td>
+                                        <td class="py-2 pr-3 whitespace-nowrap text-brand-600 dark:text-brand-400 font-bold">XSRF-TOKEN</td>
+                                        <td class="py-2 pr-3 font-sans whitespace-nowrap">{{ __('public.cookies.type_cookie') }}</td>
+                                        <td class="py-2 pr-3 font-sans min-w-[180px]">{{ __('public.cookies.xsrf_purpose') }}</td>
+                                        <td class="py-2 font-sans whitespace-nowrap">{{ __('public.cookies.dur_120m') }}</td>
                                     </tr>
                                     <tr>
-                                        <td class="py-2 text-brand-600 dark:text-brand-400 font-bold">laravel-session</td>
-                                        <td class="py-2 font-sans">{{ __('public.cookies.type_cookie') }}</td>
-                                        <td class="py-2 font-sans">{{ __('public.cookies.session_purpose') }}</td>
-                                        <td class="py-2 font-sans">{{ __('public.cookies.dur_120m') }}</td>
+                                        <td class="py-2 pr-3 whitespace-nowrap text-brand-600 dark:text-brand-400 font-bold">laravel-session</td>
+                                        <td class="py-2 pr-3 font-sans whitespace-nowrap">{{ __('public.cookies.type_cookie') }}</td>
+                                        <td class="py-2 pr-3 font-sans min-w-[180px]">{{ __('public.cookies.session_purpose') }}</td>
+                                        <td class="py-2 font-sans whitespace-nowrap">{{ __('public.cookies.dur_120m') }}</td>
                                     </tr>
                                     <tr>
-                                        <td class="py-2 text-brand-600 dark:text-brand-400 font-bold">app_locale</td>
-                                        <td class="py-2 font-sans">{{ __('public.cookies.type_cookie') }}</td>
-                                        <td class="py-2 font-sans">{{ __('public.cookies.locale_purpose') }}</td>
-                                        <td class="py-2 font-sans">{{ __('public.cookies.dur_persistent') }}</td>
+                                        <td class="py-2 pr-3 whitespace-nowrap text-brand-600 dark:text-brand-400 font-bold">app_locale</td>
+                                        <td class="py-2 pr-3 font-sans whitespace-nowrap">{{ __('public.cookies.type_cookie') }}</td>
+                                        <td class="py-2 pr-3 font-sans min-w-[180px]">{{ __('public.cookies.locale_purpose') }}</td>
+                                        <td class="py-2 font-sans whitespace-nowrap">{{ __('public.cookies.dur_persistent') }}</td>
                                     </tr>
                                     <tr>
-                                        <td class="py-2 text-brand-600 dark:text-brand-400 font-bold">agy_admin_theme</td>
-                                        <td class="py-2 font-sans">{{ __('public.cookies.type_local_storage') }}</td>
-                                        <td class="py-2 font-sans">{{ __('public.cookies.theme_purpose') }}</td>
-                                        <td class="py-2 font-sans">{{ __('public.cookies.dur_persistent') }}</td>
+                                        <td class="py-2 pr-3 whitespace-nowrap text-brand-600 dark:text-brand-400 font-bold">agy_admin_theme</td>
+                                        <td class="py-2 pr-3 font-sans whitespace-nowrap">{{ __('public.cookies.type_local_storage') }}</td>
+                                        <td class="py-2 pr-3 font-sans min-w-[180px]">{{ __('public.cookies.theme_purpose') }}</td>
+                                        <td class="py-2 font-sans whitespace-nowrap">{{ __('public.cookies.dur_persistent') }}</td>
                                     </tr>
                                 </tbody>
                             </table>
@@ -103,21 +103,21 @@
                             <table class="w-full text-left text-xs font-mono">
                                 <thead>
                                     <tr class="border-b border-light-border dark:border-dark-border text-light-muted dark:text-dark-muted font-sans">
-                                        <th class="py-2">{{ __('public.cookies.col_identifier') }}</th>
-                                        <th class="py-2">{{ __('public.cookies.col_purpose') }}</th>
+                                        <th class="py-2 pr-3">{{ __('public.cookies.col_identifier') }}</th>
+                                        <th class="py-2 pr-3">{{ __('public.cookies.col_purpose') }}</th>
                                         <th class="py-2">{{ __('public.cookies.col_duration') }}</th>
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-light-border/40 dark:divide-dark-border/40 text-light-text dark:text-dark-text">
                                     <tr>
-                                        <td class="py-2 text-sky-600 dark:text-sky-400 font-bold w-1/4">agy_widget_visitor_id</td>
-                                        <td class="py-2 font-sans">{{ __('public.cookies.visitor_id_purpose') }}</td>
-                                        <td class="py-2 w-1/4 font-sans">{{ __('public.cookies.dur_24h') }}</td>
+                                        <td class="py-2 pr-3 whitespace-nowrap text-sky-600 dark:text-sky-400 font-bold">agy_widget_visitor_id</td>
+                                        <td class="py-2 pr-3 font-sans min-w-[200px]">{{ __('public.cookies.visitor_id_purpose') }}</td>
+                                        <td class="py-2 font-sans whitespace-nowrap">{{ __('public.cookies.dur_24h') }}</td>
                                     </tr>
                                     <tr>
-                                        <td class="py-2 text-sky-600 dark:text-sky-400 font-bold w-1/4">agy_widget_visitor_id_ts</td>
-                                        <td class="py-2 font-sans">{{ __('public.cookies.visitor_ts_purpose') }}</td>
-                                        <td class="py-2 w-1/4 font-sans">{{ __('public.cookies.dur_24h') }}</td>
+                                        <td class="py-2 pr-3 whitespace-nowrap text-sky-600 dark:text-sky-400 font-bold">agy_widget_visitor_id_ts</td>
+                                        <td class="py-2 pr-3 font-sans min-w-[200px]">{{ __('public.cookies.visitor_ts_purpose') }}</td>
+                                        <td class="py-2 font-sans whitespace-nowrap">{{ __('public.cookies.dur_24h') }}</td>
                                     </tr>
                                 </tbody>
                             </table>
@@ -147,7 +147,7 @@
                 <p>{{ __('public.cookies.s5_p1') }}</p>
                 <div class="p-5 rounded-xl border border-light-border dark:border-dark-border bg-light-surface dark:bg-dark-surface space-y-1 font-mono text-xs">
                     <p class="font-sans font-bold text-sm text-light-text dark:text-dark-text">{{ __('public.cookies.infra_dept') }}</p>
-                    <p class="text-light-muted dark:text-dark-muted">{{ __('public.cookies.infra_email') }}</p>
+                    <p class="text-light-muted dark:text-dark-muted break-all">{{ __('public.cookies.infra_email') }}</p>
                 </div>
             </section>
         </div>
@@ -199,7 +199,7 @@
                     <p>{{ $enCookies['s5_p1'] }}</p>
                     <div class="p-5 rounded-xl border border-light-border dark:border-dark-border bg-light-surface dark:bg-dark-surface space-y-1 font-mono text-xs">
                         <p class="font-sans font-bold text-sm text-light-text dark:text-dark-text">{{ $enCookies['infra_dept'] }}</p>
-                        <p>{{ $enCookies['infra_email'] }}</p>
+                        <p class="break-all">{{ $enCookies['infra_email'] }}</p>
                     </div>
                 </section>
             </div>

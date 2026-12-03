@@ -7,7 +7,7 @@
     {{-- Header --}}
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-light-border dark:border-dark-border">
         <div>
-            <h1 class="text-base sm:text-lg font-bold text-light-text dark:text-dark-text flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold text-light-text dark:text-dark-text flex flex-wrap items-center gap-2">
                 <i class="ri-truck-line text-brand-500 text-xl"></i>
                 <span>Courier Logistics & Dispatch API</span>
                 <span class="app-badge app-badge-primary">{{ $workspace->name }}</span>
@@ -16,7 +16,7 @@
                 Connect your merchant accounts with Steadfast, Pathao, or RedX for 1-click single and bulk parcel booking.
             </p>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
             <a href="{{ route('orders.index') }}" class="app-btn app-btn-secondary text-xs flex items-center gap-1.5">
                 <i class="ri-shopping-bag-3-line text-brand-500"></i>
                 <span>Orders Dashboard</span>
@@ -81,7 +81,7 @@
         </div>
 
         {{-- Courier Providers Grid --}}
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
 
             {{-- 1. Steadfast Courier --}}
             <div class="app-card p-5 space-y-4 flex flex-col justify-between border-t-2 {{ !empty($settings['steadfast']['api_key']) ? 'border-t-emerald-500' : 'border-t-slate-300 dark:border-t-slate-700' }}">
@@ -170,7 +170,7 @@
                     </div>
 
                     <div class="space-y-2.5">
-                        <div class="grid grid-cols-2 gap-2">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                             <div>
                                 <label class="block text-3xs font-semibold text-light-text dark:text-dark-text mb-0.5">Client ID</label>
                                 <input type="text" name="pathao[client_id]" id="pathao_client_id" value="{{ old('pathao.client_id', $settings['pathao']['client_id'] ?? '') }}" class="app-input w-full font-mono text-3xs" placeholder="Client ID">
@@ -180,7 +180,7 @@
                                 <input type="password" name="pathao[client_secret]" id="pathao_client_secret" value="{{ old('pathao.client_secret', $settings['pathao']['client_secret'] ?? '') }}" class="app-input w-full font-mono text-3xs" placeholder="Client Secret">
                             </div>
                         </div>
-                        <div class="grid grid-cols-2 gap-2">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                             <div>
                                 <label class="block text-3xs font-semibold text-light-text dark:text-dark-text mb-0.5">Username / Email</label>
                                 <input type="text" name="pathao[username]" id="pathao_username" value="{{ old('pathao.username', $settings['pathao']['username'] ?? '') }}" class="app-input w-full text-3xs" placeholder="merchant@email.com">
@@ -276,12 +276,12 @@
         </div>
 
         {{-- Save Action Bar --}}
-        <div class="app-card p-4 flex items-center justify-between">
+        <div class="app-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <span class="text-2xs text-light-muted dark:text-dark-muted">
                 <i class="ri-shield-keyhole-line text-brand-500 mr-1"></i>
                 All credentials are encrypted and scoped strictly to this workspace.
             </span>
-            <button type="submit" class="app-btn app-btn-primary">
+            <button type="submit" class="app-btn app-btn-primary shrink-0 self-start sm:self-auto">
                 <i class="ri-save-3-line"></i> Save Courier Settings
             </button>
         </div>

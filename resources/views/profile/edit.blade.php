@@ -154,12 +154,12 @@
                         </div>
 
                         @if ($user instanceof \Illuminate\Contracts\Auth\MustVerifyEmail && ! $user->hasVerifiedEmail())
-                            <div class="p-3 bg-amber-500/10 border border-amber-500/20 rounded-md text-xs flex items-center justify-between gap-2">
+                            <div class="p-3 bg-amber-500/10 border border-amber-500/20 rounded-md text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                                 <div class="flex items-center gap-2 text-amber-600 dark:text-amber-400">
-                                    <i class="ri-alert-line text-sm"></i>
+                                    <i class="ri-alert-line text-sm shrink-0"></i>
                                     <span>Your email address is unverified.</span>
                                 </div>
-                                <button form="send-verification" type="submit" class="text-brand-600 dark:text-brand-400 underline font-medium hover:text-brand-700">
+                                <button form="send-verification" type="submit" class="text-brand-600 dark:text-brand-400 underline font-medium hover:text-brand-700 text-left sm:text-right shrink-0">
                                     Resend Verification Email
                                 </button>
                             </div>
@@ -218,7 +218,7 @@
                     </div>
                     <div>
                         <h4 class="text-sm font-semibold text-light-text dark:text-dark-text">{{ $user->name }}</h4>
-                        <p class="text-2xs text-light-muted dark:text-dark-muted">{{ $user->email }}</p>
+                        <p class="text-2xs text-light-muted dark:text-dark-muted break-all">{{ $user->email }}</p>
                     </div>
                     <div>
                         <span class="app-badge app-badge-primary">

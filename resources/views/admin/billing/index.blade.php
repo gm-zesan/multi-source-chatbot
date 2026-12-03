@@ -7,7 +7,7 @@
     {{-- Top Header --}}
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-            <h1 class="text-base sm:text-lg font-bold text-light-text dark:text-dark-text flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold text-light-text dark:text-dark-text flex flex-wrap items-center gap-2">
                 <i class="ri-wallet-3-line text-brand-500 text-xl"></i>
                 <span>Prepaid Wallet & Metered Usage</span>
                 <span class="app-badge app-badge-primary">{{ $workspace->name }}</span>
@@ -19,7 +19,7 @@
         @php
             $canRechargeWallet = $canRecharge ?? false;
         @endphp
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
             <button type="button" onclick="openPaidServiceComingSoonModal()" class="app-btn app-btn-secondary flex items-center gap-1.5 shadow-sm !text-xs">
                 <i class="ri-flashlight-line text-amber-500"></i>
                 <span>পেইড সার্ভিস (Coming Soon)</span>
@@ -106,7 +106,7 @@
             @endif
         </div>
     @elseif($wallet->isLowBalance())
-        <div class="p-3.5 rounded-xl border border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-between gap-3">
+        <div class="p-3.5 rounded-xl border border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div class="flex items-center gap-2.5">
                 <i class="ri-error-warning-fill text-lg flex-shrink-0"></i>
                 <div class="text-2xs">
@@ -242,12 +242,12 @@
     {{-- Quick Recharge Preset Cards (Superadmin / when Self-Serve Gateway active) --}}
     @if($canRechargeWallet)
     <div class="app-card p-4">
-        <div class="flex items-center justify-between mb-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div>
                 <h3 class="text-xs font-bold text-light-text dark:text-dark-text">Quick Recharge Packages</h3>
                 <p class="text-3xs text-light-muted dark:text-dark-muted">Select a preset to instantly top-up your workspace balance.</p>
             </div>
-            <span class="app-badge app-badge-secondary text-3xs font-mono">bKash / Nagad / Card</span>
+            <span class="app-badge app-badge-secondary text-3xs font-mono shrink-0">bKash / Nagad / Card</span>
         </div>
 
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -275,12 +275,12 @@
     </div>
     @else
     <div class="app-card p-4">
-        <div class="flex items-center justify-between mb-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div>
                 <h3 class="text-xs font-bold text-light-text dark:text-dark-text">Upcoming Message Bundles (Reference)</h3>
                 <p class="text-3xs text-light-muted dark:text-dark-muted">Online self-serve recharge is coming soon. Contact support for manual workspace balance top-ups.</p>
             </div>
-            <span class="app-badge app-badge-warning text-3xs font-mono uppercase">Coming Soon</span>
+            <span class="app-badge app-badge-warning text-3xs font-mono uppercase shrink-0">Coming Soon</span>
         </div>
 
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">

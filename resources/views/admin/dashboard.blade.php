@@ -65,7 +65,7 @@
                         </p>
                     </div>
                 </div>
-                <div class="flex items-center gap-2 shrink-0">
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
                     <button type="button" onclick="openPaidServiceComingSoonModal()"
                         class="app-btn app-btn-secondary !h-7 !text-2xs flex items-center gap-1 shadow-sm">
                         <i class="ri-flashlight-line text-amber-500"></i> পেইড সার্ভিস (Coming Soon)
@@ -78,7 +78,7 @@
             </div>
         @elseif(!empty($metaZeroProtection['whatsapp']['is_near_limit']))
             <div
-                class="alert p-3 rounded-xl border border-amber-500/40 bg-amber-500/10 text-amber-500 text-xs flex items-center justify-between gap-3">
+                class="alert p-3 rounded-xl border border-amber-500/40 bg-amber-500/10 text-amber-500 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div class="flex items-center gap-2">
                     <i class="ri-alert-line text-base text-amber-500 shrink-0"></i>
                     <span class="text-2xs font-medium text-amber-600 dark:text-amber-400">
@@ -88,7 +88,7 @@
                         হয়েছে। বাকি আছে মাত্র {{ $metaZeroProtection['whatsapp']['remaining'] }}টি।
                     </span>
                 </div>
-                <div class="flex items-center gap-2 shrink-0">
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
                     <button type="button" onclick="openPaidServiceComingSoonModal()"
                         class="app-badge app-badge-info text-3xs font-mono cursor-pointer hover:opacity-80">
                         পেইড সার্ভিস (Soon)
@@ -133,7 +133,7 @@
                 </div>
             </div>
 
-            <div id="onboardingStepsContainer" class="p-3 sm:p-4 grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-2.5">
+            <div id="onboardingStepsContainer" class="p-3 sm:p-4 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2.5">
                 @foreach($onboarding['steps'] as $idx => $step)
                     <div class="p-3 rounded-xl border {{ $step['completed'] ? 'border-emerald-500/20 bg-emerald-500/5' : 'border-light-border dark:border-dark-border bg-light-canvas/40 dark:bg-dark-canvas/40 hover:border-brand-500/40' }} flex flex-col justify-between transition-all">
                         <div>
@@ -160,9 +160,9 @@
                         </div>
 
                         <div class="mt-3 pt-2 border-t border-light-border/60 dark:border-dark-border/60">
-                            <a href="{{ $step['action_url'] }}" class="app-btn {{ $step['completed'] ? 'app-btn-outline' : 'app-btn-primary' }} !h-6.5 !px-2 w-full text-3xs flex items-center justify-center gap-1">
+                            <a href="{{ $step['action_url'] }}" class="app-btn {{ $step['completed'] ? 'app-btn-outline' : 'app-btn-primary' }} !h-7 !px-2 w-full !text-xs !whitespace-normal text-center flex items-center justify-center gap-1">
                                 <span>{{ $step['action_text'] }}</span>
-                                <i class="ri-arrow-right-line"></i>
+                                <i class="ri-arrow-right-line shrink-0"></i>
                             </a>
                         </div>
                     </div>
@@ -531,7 +531,7 @@
                     </div>
 
                     <div
-                        class="flex items-center justify-between pt-2 border-t border-light-border dark:border-dark-border text-2xs text-light-muted dark:text-dark-muted">
+                        class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-light-border dark:border-dark-border text-2xs text-light-muted dark:text-dark-muted">
                         <div class="flex items-center gap-1.5">
                             <i class="ri-checkbox-circle-fill text-emerald-500"></i>
                             <span>Overall: <strong
@@ -543,7 +543,7 @@
                                 failed</span>
                         </div>
                         <code
-                            class="px-1.5 py-0.5 rounded bg-light-elevated dark:bg-dark-elevated text-brand-500 font-mono">queues: faq,default,documents,memory,telemetry</code>
+                            class="px-1.5 py-0.5 rounded bg-light-elevated dark:bg-dark-elevated text-brand-500 font-mono break-all">queues: faq,default,documents,memory,telemetry</code>
                     </div>
                 </div>
             </div>

@@ -23,14 +23,14 @@
 
         {{-- Verified Available Integrations --}}
         <div class="space-y-6">
-            <div class="flex items-center justify-between pb-2 border-b border-light-border dark:border-dark-border">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-light-border dark:border-dark-border">
                 <h2
                     class="text-sm font-bold uppercase tracking-wider text-light-text dark:text-dark-text flex items-center gap-2">
                     <i class="ri-checkbox-circle-fill text-emerald-500 text-sm"></i>
                     <span>{{ __('public.integrations.available_heading') }}</span>
                 </h2>
                 <span
-                    class="text-3xs font-mono text-emerald-500 font-semibold">{{ __('public.integrations.prod_verified') }}</span>
+                    class="text-3xs font-mono text-emerald-500 font-semibold shrink-0">{{ __('public.integrations.prod_verified') }}</span>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -95,14 +95,14 @@
 
         {{-- In Progress & Roadmap --}}
         <div class="space-y-6">
-            <div class="flex items-center justify-between pb-2 border-b border-light-border dark:border-dark-border">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-light-border dark:border-dark-border">
                 <h2
                     class="text-sm font-bold uppercase tracking-wider text-light-text dark:text-dark-text flex items-center gap-2">
                     <i class="ri-time-line text-amber-500 text-sm"></i>
                     <span>{{ __('public.integrations.roadmap_heading') }}</span>
                 </h2>
                 <span
-                    class="text-3xs font-mono text-amber-500 font-semibold">{{ __('public.integrations.in_progress') }}</span>
+                    class="text-3xs font-mono text-amber-500 font-semibold shrink-0">{{ __('public.integrations.in_progress') }}</span>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">

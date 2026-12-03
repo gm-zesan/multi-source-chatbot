@@ -199,18 +199,18 @@
             <div class="app-card-body p-3 flex flex-col justify-between">
                 <div id="chartPaymentMethods" class="w-full h-[200px] flex items-center justify-center"></div>
 
-                <div class="grid grid-cols-2 gap-2 pt-3 mt-1 border-t border-light-border dark:border-dark-border text-2xs" id="paymentMethodsList">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-3 mt-1 border-t border-light-border dark:border-dark-border text-2xs" id="paymentMethodsList">
                     @foreach($initialData['payment_methods']['labels'] as $idx => $label)
                         @php
                             $amt = $initialData['payment_methods']['amounts'][$idx] ?? 0;
                             $cnt = $initialData['payment_methods']['counts'][$idx] ?? 0;
                         @endphp
-                        <div class="p-2 rounded bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-dark-border flex items-center justify-between">
-                            <div>
-                                <span class="font-semibold text-light-text dark:text-dark-text">{{ $label }}</span>
+                        <div class="p-2 rounded bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-dark-border flex items-center justify-between gap-2">
+                            <div class="min-w-0">
+                                <span class="font-semibold text-light-text dark:text-dark-text truncate block">{{ $label }}</span>
                                 <div class="text-light-muted dark:text-dark-muted">{{ $cnt }} txns</div>
                             </div>
-                            <strong class="text-brand-500 font-mono">{{ $initialData['currency'] }} {{ number_format($amt, 2) }}</strong>
+                            <strong class="text-brand-500 font-mono shrink-0">{{ $initialData['currency'] }} {{ number_format($amt, 2) }}</strong>
                         </div>
                     @endforeach
                 </div>
@@ -232,7 +232,7 @@
                 </span>
             </div>
             <div class="app-card-body p-3 space-y-3">
-                <div class="grid grid-cols-4 gap-2 text-center text-xs">
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-xs">
                     <div class="p-2 rounded bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-dark-border">
                         <div class="text-2xs text-light-muted dark:text-dark-muted">Total Cases</div>
                         <div class="text-base font-bold text-light-text dark:text-dark-text mt-0.5" id="dueTotalCases">{{ $initialData['due_collection']['total_cases'] ?? 0 }}</div>

@@ -81,6 +81,8 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 0.5rem;
     }
 
     .app-card-body {
@@ -917,6 +919,7 @@ html:not(.dark) .dataTables_wrapper .dataTables_processing {
     inset: 0 !important;
     z-index: 1050 !important;
     overflow-y: auto !important;
+    padding: 1rem !important;
 }
 
 .modal.show,
@@ -924,6 +927,27 @@ html:not(.dark) .dataTables_wrapper .dataTables_processing {
     display: flex !important;
     align-items: center !important;
     justify-content: center !important;
+}
+
+.modal-dialog {
+    width: 100%;
+    max-width: 32rem;
+    margin: auto;
+    pointer-events: auto;
+}
+
+.modal-dialog.modal-lg {
+    max-width: 48rem;
+}
+
+.modal-dialog.modal-xl {
+    max-width: 64rem;
+}
+
+.modal-content {
+    width: 100%;
+    max-height: calc(100vh - 2rem);
+    overflow-y: auto;
 }
 
 .tailwind-modal-backdrop,
@@ -1254,7 +1278,7 @@ html[data-theme="dark"] .unread-divider span {
 }
 
 @media (min-width: 1024px) {
-    .chat-header {
+    .inbox-chat-panel .chat-header {
         height: 56px !important;
         max-height: 56px !important;
     }

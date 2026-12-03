@@ -54,16 +54,16 @@
                         <div
                             class="flex items-center gap-1 border-b border-light-border dark:border-dark-border pb-2 overflow-x-auto">
                             <button type="button"
-                                class="code-tab-btn px-2.5 py-1 rounded text-xs font-medium bg-brand-500/10 text-brand-500 font-semibold"
+                                class="code-tab-btn px-2.5 py-1 rounded text-xs font-medium bg-brand-500/10 text-brand-500 font-semibold whitespace-nowrap shrink-0"
                                 onclick="switchSnippetTab('html', this)">HTML / JS</button>
                             <button type="button"
-                                class="code-tab-btn px-2.5 py-1 rounded text-xs font-medium text-light-text-secondary dark:text-dark-text-secondary hover:text-light-text dark:hover:text-dark-text"
+                                class="code-tab-btn px-2.5 py-1 rounded text-xs font-medium text-light-text-secondary dark:text-dark-text-secondary hover:text-light-text dark:hover:text-dark-text whitespace-nowrap shrink-0"
                                 onclick="switchSnippetTab('wordpress', this)">WordPress</button>
                             <button type="button"
-                                class="code-tab-btn px-2.5 py-1 rounded text-xs font-medium text-light-text-secondary dark:text-dark-text-secondary hover:text-light-text dark:hover:text-dark-text"
+                                class="code-tab-btn px-2.5 py-1 rounded text-xs font-medium text-light-text-secondary dark:text-dark-text-secondary hover:text-light-text dark:hover:text-dark-text whitespace-nowrap shrink-0"
                                 onclick="switchSnippetTab('shopify', this)">Shopify</button>
                             <button type="button"
-                                class="code-tab-btn px-2.5 py-1 rounded text-xs font-medium text-light-text-secondary dark:text-dark-text-secondary hover:text-light-text dark:hover:text-dark-text"
+                                class="code-tab-btn px-2.5 py-1 rounded text-xs font-medium text-light-text-secondary dark:text-dark-text-secondary hover:text-light-text dark:hover:text-dark-text whitespace-nowrap shrink-0"
                                 onclick="switchSnippetTab('nextjs', this)">Next.js</button>
                         </div>
 
@@ -106,7 +106,7 @@
                         <span class="app-badge app-badge-secondary">Driver #{{ $channelAccount->id ?? 1 }}</span>
                     </div>
                     <div class="app-card-body">
-                        <div class="grid grid-cols-2 gap-2.5 text-xs">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
                             <div
                                 class="p-2.5 rounded border border-light-border dark:border-dark-border bg-light-canvas dark:bg-dark-canvas">
                                 <div class="text-2xs text-light-muted dark:text-dark-muted">Account Display Name</div>
@@ -119,10 +119,10 @@
                                 <span class="app-badge app-badge-primary">Website Driver</span>
                             </div>
                             <div
-                                class="p-2.5 rounded border border-light-border dark:border-dark-border bg-light-canvas dark:bg-dark-canvas">
+                                class="p-2.5 rounded border border-light-border dark:border-dark-border bg-light-canvas dark:bg-dark-canvas min-w-0">
                                 <div class="text-2xs text-light-muted dark:text-dark-muted">Account External ID</div>
                                 <code
-                                    class="text-brand-500 font-mono text-2xs">{{ $channelAccount->external_id ?? 'widget_default' }}</code>
+                                    class="text-brand-500 font-mono text-2xs break-all">{{ $channelAccount->external_id ?? 'widget_default' }}</code>
                             </div>
                             <div
                                 class="p-2.5 rounded border border-light-border dark:border-dark-border bg-light-canvas dark:bg-dark-canvas">
@@ -168,18 +168,18 @@
             </div>
 
             {{-- Right Column: Live Web Chat Widget Preview Frame --}}
-            <div class="app-card overflow-hidden flex flex-col h-[700px]">
+            <div class="app-card overflow-hidden flex flex-col min-h-[480px] h-[75vh] max-h-[700px]">
                 <div class="app-card-header flex-shrink-0">
-                    <div class="flex items-center gap-2">
-                        <i class="ri-macbook-line text-brand-500 text-sm"></i>
-                        <div>
+                    <div class="flex items-center gap-2 min-w-0">
+                        <i class="ri-macbook-line text-brand-500 text-sm shrink-0"></i>
+                        <div class="min-w-0">
                             <h2 class="text-xs font-semibold text-light-text dark:text-dark-text">Live Web Chat Widget
                                 Preview</h2>
                             <div class="text-2xs text-light-muted dark:text-dark-muted">Interactive storefront sandbox with
                                 live widget</div>
                         </div>
                     </div>
-                    <div class="flex items-center gap-1.5">
+                    <div class="flex flex-wrap items-center gap-1.5 shrink-0">
                         <div
                             class="inline-flex items-center p-0.5 rounded bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-dark-border text-2xs">
                             <button type="button"

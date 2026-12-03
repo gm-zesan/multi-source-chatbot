@@ -21,7 +21,7 @@
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-border">
         <div>
             <h1 class="text-base font-semibold text-text-primary tracking-tight">Unanswered Customer Queries</h1>
-            <div class="flex items-center gap-1.5 text-xs text-text-muted mt-0.5">
+            <div class="flex flex-wrap items-center gap-1.5 text-xs text-text-muted mt-0.5">
                 <a href="{{ route('dashboard') }}" class="hover:text-text-primary transition-colors">Dashboard</a>
                 <span>/</span>
                 <a href="{{ route('knowledge-base.index') }}" class="hover:text-text-primary transition-colors">Knowledge Base</a>
@@ -29,7 +29,7 @@
                 <span class="text-text-secondary font-medium">Unanswered Questions</span>
             </div>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
             <a href="{{ route('knowledge-base.index') }}" class="app-btn app-btn-secondary">
                 <i class="ri-book-open-line"></i> View Knowledge Base
             </a>
@@ -104,8 +104,8 @@
 </div>
 
 {{-- Convert to FAQ Modal --}}
-<div id="convert-faq-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 hidden">
-    <div class="app-card w-full max-w-lg mx-4 p-5 space-y-4 shadow-xl border border-border">
+<div id="convert-faq-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto bg-black/60 hidden">
+    <div class="app-card w-full max-w-lg my-auto max-h-[90vh] overflow-y-auto p-5 space-y-4 shadow-xl border border-border">
         <div class="flex items-center justify-between pb-2 border-b border-border">
             <h3 class="text-sm font-semibold text-text-primary flex items-center gap-2">
                 <i class="ri-lightbulb-line text-brand-primary"></i> Convert Question to Knowledge FAQ

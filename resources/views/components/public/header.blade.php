@@ -1,16 +1,16 @@
 {{-- Full-Width Sticky Top Header (Linear / Vercel style) --}}
 <header class="sticky top-0 z-50 w-full border-b border-light-border dark:border-white/[0.08] bg-light-surface/85 dark:bg-dark-canvas/85 backdrop-blur-md transition-colors duration-200">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 sm:gap-4">
         
         {{-- Brand Logo --}}
-        <div class="flex items-center gap-3 flex-shrink-0">
-            <a href="{{ route('home') }}" class="flex items-center gap-2.5 group">
-                <img src="{{ asset('images/logo/ea-app-icon.png') }}" alt="Entrepreneurs Automation" class="w-8 h-8 rounded-lg object-contain shadow-xs group-hover:scale-105 transition-transform duration-200">
-                <div class="flex flex-col">
-                    <span class="font-bold text-sm tracking-tight text-light-text dark:text-dark-text group-hover:text-brand-500 transition-colors">
+        <div class="flex items-center gap-2 sm:gap-3 min-w-0 shrink">
+            <a href="{{ route('home') }}" class="flex items-center gap-2 sm:gap-2.5 group min-w-0">
+                <img src="{{ asset('images/logo/ea-app-icon.png') }}" alt="Entrepreneurs Automation" class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg object-contain shadow-xs shrink-0 group-hover:scale-105 transition-transform duration-200">
+                <div class="flex flex-col min-w-0">
+                    <span class="font-bold text-xs sm:text-sm tracking-tight text-light-text dark:text-dark-text group-hover:text-brand-500 transition-colors truncate">
                         Entrepreneurs Automation
                     </span>
-                    <span class="text-3xs font-mono tracking-wider text-light-muted dark:text-dark-muted uppercase font-semibold">
+                    <span class="hidden sm:block text-3xs font-mono tracking-wider text-light-muted dark:text-dark-muted uppercase font-semibold truncate">
                         Enterprise AI Platform
                     </span>
                 </div>
@@ -18,11 +18,11 @@
         </div>
 
         {{-- Desktop Navigation Links --}}
-        <nav class="hidden lg:flex items-center gap-1 text-xs font-medium text-light-text-secondary dark:text-dark-text-secondary">
+        <nav class="hidden lg:flex items-center gap-0.5 xl:gap-1 text-xs font-medium text-light-text-secondary dark:text-dark-text-secondary">
             
             {{-- Platform Dropdown --}}
             <div class="relative group">
-                <button type="button" class="flex items-center gap-1 px-3 py-2 rounded-lg hover:text-light-text dark:hover:text-dark-text hover:bg-light-elevated dark:hover:bg-dark-elevated transition-colors">
+                <button type="button" class="flex items-center gap-1 px-2 xl:px-3 py-2 rounded-lg whitespace-nowrap hover:text-light-text dark:hover:text-dark-text hover:bg-light-elevated dark:hover:bg-dark-elevated transition-colors">
                     <span>{{ __('public.nav.platform') }}</span>
                     <i class="ri-arrow-down-s-line text-xs transition-transform group-hover:rotate-180"></i>
                 </button>
@@ -68,33 +68,33 @@
                 </div>
             </div>
 
-            <a href="{{ route('solutions') }}" class="px-3 py-2 rounded-lg hover:text-light-text dark:hover:text-dark-text hover:bg-light-elevated dark:hover:bg-dark-elevated transition-colors">
+            <a href="{{ route('solutions') }}" class="px-2 xl:px-3 py-2 rounded-lg whitespace-nowrap hover:text-light-text dark:hover:text-dark-text hover:bg-light-elevated dark:hover:bg-dark-elevated transition-colors">
                 {{ __('public.nav.solutions') }}
             </a>
 
-            <a href="{{ route('integrations') }}" class="px-3 py-2 rounded-lg hover:text-light-text dark:hover:text-dark-text hover:bg-light-elevated dark:hover:bg-dark-elevated transition-colors">
+            <a href="{{ route('integrations') }}" class="px-2 xl:px-3 py-2 rounded-lg whitespace-nowrap hover:text-light-text dark:hover:text-dark-text hover:bg-light-elevated dark:hover:bg-dark-elevated transition-colors">
                 {{ __('public.nav.integrations') }}
             </a>
 
-            <a href="{{ route('resources') }}" class="px-3 py-2 rounded-lg hover:text-light-text dark:hover:text-dark-text hover:bg-light-elevated dark:hover:bg-dark-elevated transition-colors">
+            <a href="{{ route('resources') }}" class="px-2 xl:px-3 py-2 rounded-lg whitespace-nowrap hover:text-light-text dark:hover:text-dark-text hover:bg-light-elevated dark:hover:bg-dark-elevated transition-colors">
                 {{ __('public.nav.resources') }}
             </a>
 
-            <a href="{{ route('pricing') }}" class="px-3 py-2 rounded-lg hover:text-light-text dark:hover:text-dark-text hover:bg-light-elevated dark:hover:bg-dark-elevated transition-colors">
+            <a href="{{ route('pricing') }}" class="px-2 xl:px-3 py-2 rounded-lg whitespace-nowrap hover:text-light-text dark:hover:text-dark-text hover:bg-light-elevated dark:hover:bg-dark-elevated transition-colors">
                 {{ __('public.nav.pricing') }}
             </a>
 
-            <a href="{{ route('about') }}" class="px-3 py-2 rounded-lg hover:text-light-text dark:hover:text-dark-text hover:bg-light-elevated dark:hover:bg-dark-elevated transition-colors">
+            <a href="{{ route('about') }}" class="px-2 xl:px-3 py-2 rounded-lg whitespace-nowrap hover:text-light-text dark:hover:text-dark-text hover:bg-light-elevated dark:hover:bg-dark-elevated transition-colors">
                 {{ __('public.nav.about') }}
             </a>
 
-            <a href="{{ route('contact') }}" class="px-3 py-2 rounded-lg hover:text-light-text dark:hover:text-dark-text hover:bg-light-elevated dark:hover:bg-dark-elevated transition-colors">
+            <a href="{{ route('contact') }}" class="px-2 xl:px-3 py-2 rounded-lg whitespace-nowrap hover:text-light-text dark:hover:text-dark-text hover:bg-light-elevated dark:hover:bg-dark-elevated transition-colors">
                 {{ __('public.nav.contact') }}
             </a>
         </nav>
 
         {{-- Right Action Buttons --}}
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {{-- Language Switcher (BN / EN) --}}
             @php
                 $isBn = app()->getLocale() === 'bn';
@@ -116,31 +116,31 @@
             </button>
 
             @auth
-                <a href="{{ route('dashboard') }}" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-light-border dark:border-white/[0.1] text-xs font-semibold text-light-text dark:text-dark-text hover:bg-light-elevated dark:hover:bg-dark-elevated transition-colors">
+                <a href="{{ route('dashboard') }}" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-light-border dark:border-white/[0.1] text-xs font-semibold text-light-text dark:text-dark-text hover:bg-light-elevated dark:hover:bg-dark-elevated transition-colors whitespace-nowrap shrink-0">
                     <i class="ri-dashboard-line text-brand-500"></i>
                     <span>{{ __('public.nav.open_console') }}</span>
                 </a>
             @else
                 @if (config('auth.login_enabled'))
-                    <a href="{{ route('login') }}" class="hidden sm:inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-medium text-light-text dark:text-dark-text hover:bg-light-elevated dark:hover:bg-dark-elevated transition-colors">
+                    <a href="{{ route('login') }}" class="hidden sm:inline-flex items-center px-2.5 lg:px-3 py-1.5 rounded-lg text-xs font-medium text-light-text dark:text-dark-text hover:bg-light-elevated dark:hover:bg-dark-elevated transition-colors whitespace-nowrap shrink-0">
                         {{ __('public.nav.sign_in') }}
                     </a>
                 @endif
-                <a href="{{ config('auth.registration_enabled') ? route('register') : route('contact') }}" class="btn-shimmer hidden sm:inline-flex items-center gap-1 px-3.5 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold shadow-xs transition-all">
+                <a href="{{ config('auth.registration_enabled') ? route('register') : route('contact') }}" class="btn-shimmer hidden sm:inline-flex items-center gap-1 px-3 lg:px-3.5 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold shadow-xs transition-all whitespace-nowrap shrink-0">
                     <span>{{ __('public.nav.get_started') }}</span>
                     <i class="ri-arrow-right-line text-xs"></i>
                 </a>
             @endauth
 
             {{-- Mobile Menu Hamburger --}}
-            <button type="button" onclick="toggleMobileMenu()" class="lg:hidden w-8 h-8 rounded-lg border border-light-border dark:border-white/[0.08] flex items-center justify-center text-light-text dark:text-dark-text hover:bg-light-elevated dark:hover:bg-dark-elevated transition-colors" aria-label="Toggle Navigation">
+            <button type="button" onclick="toggleMobileMenu()" class="lg:hidden w-8 h-8 rounded-lg border border-light-border dark:border-white/[0.08] flex items-center justify-center text-light-text dark:text-dark-text hover:bg-light-elevated dark:hover:bg-dark-elevated transition-colors shrink-0" aria-label="Toggle Navigation">
                 <i class="ri-menu-3-line text-lg" id="mobileMenuIcon"></i>
             </button>
         </div>
     </div>
 
     {{-- Mobile Dropdown Menu --}}
-    <div id="publicMobileMenu" class="hidden lg:hidden border-t border-light-border dark:border-white/[0.08] bg-light-surface/95 dark:bg-dark-canvas/95 backdrop-blur-xl px-4 py-4 space-y-3">
+    <div id="publicMobileMenu" class="hidden lg:hidden border-t border-light-border dark:border-white/[0.08] bg-light-surface/95 dark:bg-dark-canvas/95 backdrop-blur-xl px-4 py-4 space-y-3 max-h-[calc(100vh-4rem)] overflow-y-auto">
         {{-- Mobile Language Switcher --}}
         <div class="flex items-center justify-between p-2 rounded-xl bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-white/[0.08] text-xs">
             <span class="font-medium text-light-muted dark:text-dark-muted flex items-center gap-1.5">

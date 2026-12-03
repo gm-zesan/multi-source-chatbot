@@ -112,9 +112,9 @@
 
             {{-- Remember Me --}}
             <div class="flex items-center">
-                <input id="remember_me" type="checkbox" name="remember" class="w-4 h-4 rounded border-light-border dark:border-dark-border text-brand-600 focus:ring-brand-500/20 bg-light-canvas dark:bg-dark-canvas cursor-pointer">
+                <input id="remember_me" type="checkbox" name="remember" value="1" class="w-4 h-4 rounded border-light-border dark:border-dark-border text-brand-600 focus:ring-brand-500/20 bg-light-canvas dark:bg-dark-canvas cursor-pointer">
                 <label for="remember_me" class="ml-2 text-xs text-light-muted dark:text-dark-muted cursor-pointer select-none">
-                    Remember this device for 30 days
+                    Remember me
                 </label>
             </div>
 
