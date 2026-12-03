@@ -132,6 +132,9 @@ class ChannelIntegrationTest extends TestCase
 
     public function test_business_owner_can_disconnect_channel(): void
     {
+        \Illuminate\Support\Facades\Config::set('services.facebook.client_id', 'app_123');
+        \Illuminate\Support\Facades\Config::set('services.facebook.client_secret', 'sec_456');
+
         Http::fake([
             'graph.facebook.com/*' => Http::response(['success' => true], 200),
         ]);
@@ -149,15 +152,48 @@ class ChannelIntegrationTest extends TestCase
 
         $response = $this->actingAs($this->user)->delete(route('channels.destroy', $account));
         $response->assertSessionHas('success');
+        $response->assertSessionMissing('warning');
 
         $this->assertNull(ChannelAccount::find($account->id));
 
         Http::assertSent(function ($request) {
             return $request->method() === 'DELETE'
                 && str_starts_with($request->url(), 'https://graph.facebook.com/v21.0/999888777/subscribed_apps?')
-                && str_contains($request->url(), 'access_token=token999')
+                && str_contains($request->url(), urlencode('app_123|sec_456'))
                 && $request->body() === '';
         });
+    }
+
+    public function test_disconnect_shows_warning_when_meta_unsubscribe_fails(): void
+    {
+        \Illuminate\Support\Facades\Config::set('services.facebook.client_id', 'app_123');
+        \Illuminate\Support\Facades\Config::set('services.facebook.client_secret', 'sec_456');
+
+        Http::fake([
+            'graph.facebook.com/*' => Http::response([
+                'error' => [
+                    'message' => '(#15) This method must be called with an app access_token',
+                    'code'    => 15,
+                ],
+            ], 400),
+        ]);
+
+        $channel = Channel::where('slug', 'facebook')->firstOrFail();
+        $account = ChannelAccount::create([
+            'workspace_id' => $this->workspace->id,
+            'channel_id'   => $channel->id,
+            'name'         => 'Fail Unsub Page',
+            'display_name' => 'Fail Unsub Page',
+            'external_id'  => '888777666',
+            'access_token' => 'EAAB_live_page_token',
+            'is_active'    => true,
+        ]);
+
+        $response = $this->actingAs($this->user)->delete(route('channels.destroy', $account));
+        $response->assertSessionHas('success');
+        $response->assertSessionHas('warning');
+
+        $this->assertNull(ChannelAccount::find($account->id));
     }
 
     public function test_tenant_isolation_prevents_unauthorized_deletion(): void

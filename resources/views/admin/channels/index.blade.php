@@ -39,6 +39,30 @@
         </div>
     @endif
 
+    @if(session('warning'))
+        <div class="alert p-3 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400 text-xs flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <i class="ri-alert-line text-base"></i>
+                <span>{{ session('warning') }}</span>
+            </div>
+            <button type="button" class="text-amber-500 hover:text-amber-400" data-bs-dismiss="alert">
+                <i class="ri-close-line text-base"></i>
+            </button>
+        </div>
+    @endif
+
+    @if(session('error'))
+        <div class="alert p-3 rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-500 text-xs flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <i class="ri-error-warning-line text-base"></i>
+                <span>{{ session('error') }}</span>
+            </div>
+            <button type="button" class="text-rose-500 hover:text-rose-400" data-bs-dismiss="alert">
+                <i class="ri-close-line text-base"></i>
+            </button>
+        </div>
+    @endif
+
     {{-- Meta Zero-Cost Protection Alert (If Quota Exhausted or Near Limit) --}}
     @if(!empty($metaZeroProtection['whatsapp']['is_exhausted']))
         <div class="alert p-4 rounded-xl border border-rose-500/40 bg-rose-500/10 text-rose-500 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
