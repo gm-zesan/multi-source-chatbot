@@ -295,4 +295,22 @@ class Round10BugFixesRegressionTest extends TestCase
             ->assertJsonPath('success', true)
             ->assertJsonPath('type', 'text');
     }
+
+    public function test_business_source_of_truth_checks_faq_is_active_column_without_sql_error(): void
+    {
+        [$ws] = $this->createOwnerWorkspace();
+
+        \App\Models\FAQ::create([
+            'workspace_id' => $ws->id,
+            'question'     => 'apnader package er dam koto?',
+            'answer'       => 'Amader Metered Billing package 0.40 BDT per reply.',
+            'is_active'    => true,
+        ]);
+
+        $service = app(\App\Services\Business\BusinessSourceOfTruthService::class);
+        $context = $service->buildBusinessContext('apnader package er dam koto?', null, $ws->id);
+
+        // Should NOT mark as UNAVAILABLE because an active FAQ matches, and should NOT throw on missing is_published column
+        $this->assertTrue($context === null || !str_contains($context, 'UNAVAILABLE / NOT FOUND'));
+    }
 }

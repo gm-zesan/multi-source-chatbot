@@ -83,10 +83,10 @@ class SelectiveFollowUpIntegrationTest extends TestCase
     public function test_product_price_query_generates_answer_and_selective_cta(): void
     {
         $faq = FAQ::create([
-            'workspace_id'    => $this->workspace->id,
-            'question'        => 'Royal Silk Panjabi দাম কত?',
-            'answer'          => 'Royal Silk Panjabi ৩,৫০০ টাকা।',
-            'is_published'    => true,
+            'workspace_id' => $this->workspace->id,
+            'question'     => 'Royal Silk Panjabi দাম কত?',
+            'answer'       => 'Royal Silk Panjabi ৩,৫০০ টাকা।',
+            'is_active'    => true,
         ]);
 
         $this->faqSearchMock->shouldReceive('search')

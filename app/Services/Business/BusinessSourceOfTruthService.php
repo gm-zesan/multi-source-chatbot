@@ -670,9 +670,9 @@ class BusinessSourceOfTruthService
             // Dynamically detects the inquired item/category from the inquiry sentence
             $inquiredItem = !$matchedAny ? ($inquiredItem ?? $this->detectInquiredItemOrCategory($query)) : null;
             if ($inquiredItem !== null) {
-                // If the inquired item is present in the workspace's published FAQs, do not mark as unavailable
+                // If the inquired item is present in the workspace's active FAQs, do not mark as unavailable
                 $hasFaqMatch = \App\Models\FAQ::where('workspace_id', $workspaceId)
-                    ->where('is_published', true)
+                    ->where('is_active', true)
                     ->where(function ($q) use ($inquiredItem) {
                         $q->where('question', 'LIKE', '%' . $inquiredItem . '%')
                           ->orWhere('answer', 'LIKE', '%' . $inquiredItem . '%');
