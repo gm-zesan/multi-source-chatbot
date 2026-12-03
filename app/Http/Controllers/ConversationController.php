@@ -49,6 +49,15 @@ class ConversationController extends Controller
             $query->where('status', (string) $request->input('status'));
         }
 
+        if ($request->filled('search')) {
+            $term = trim((string) $request->input('search'));
+            $query->where(function ($q) use ($term) {
+                $q->where('customer_name', 'like', "%{$term}%")
+                  ->orWhere('last_message', 'like', "%{$term}%")
+                  ->orWhere('external_user_id', 'like', "%{$term}%");
+            });
+        }
+
         if ($request->filled('tag')) {
             $tag = (string) $request->input('tag');
             if ($tag === 'needs_human') {

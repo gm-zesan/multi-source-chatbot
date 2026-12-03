@@ -56,6 +56,10 @@ class ChannelIntegrationTest extends TestCase
 
     public function test_business_owner_can_connect_facebook_page(): void
     {
+        Http::fake([
+            'graph.facebook.com/*' => Http::response(['success' => true], 200),
+        ]);
+
         $response = $this->actingAs($this->user)->post(route('channels.store'), [
             'channel_slug' => 'facebook',
             'display_name' => 'Acme Official Store Page',
@@ -74,6 +78,13 @@ class ChannelIntegrationTest extends TestCase
         $this->assertSame('Acme Official Store Page', $account->display_name);
         $this->assertSame('102938475610293', $account->settings['page_id'] ?? null);
         $this->assertTrue($account->is_active);
+
+        Http::assertSent(function ($request) {
+            return $request->method() === 'POST'
+                && str_starts_with($request->url(), 'https://graph.facebook.com/v21.0/102938475610293/subscribed_apps?')
+                && str_contains($request->url(), 'access_token=EAAB_test_mock_token_12345')
+                && str_contains($request->url(), 'subscribed_fields=');
+        });
     }
 
     public function test_business_owner_can_connect_whatsapp_number(): void
@@ -143,7 +154,9 @@ class ChannelIntegrationTest extends TestCase
 
         Http::assertSent(function ($request) {
             return $request->method() === 'DELETE'
-                && str_contains($request->url(), 'https://graph.facebook.com/v21.0/999888777/subscribed_apps');
+                && str_starts_with($request->url(), 'https://graph.facebook.com/v21.0/999888777/subscribed_apps?')
+                && str_contains($request->url(), 'access_token=token999')
+                && $request->body() === '';
         });
     }
 

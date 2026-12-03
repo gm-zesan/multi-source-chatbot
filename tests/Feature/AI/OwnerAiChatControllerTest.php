@@ -126,6 +126,7 @@ class OwnerAiChatControllerTest extends TestCase
 
         $answer = $response->json('answer');
         $this->assertStringContainsString('আজকের বিক্রয় ও রেভিনিউ সারাংশ', $answer);
+        $this->assertStringContainsString('5,000.00', $answer);
         $this->assertStringContainsString('BDT', $answer);
     }
 
@@ -305,5 +306,84 @@ class OwnerAiChatControllerTest extends TestCase
         $this->assertStringContainsString('কাস্টমার অ্যানালিটিক্স ও রিটেনশন সারাংশ', $answer);
         $this->assertStringContainsString('রিপিট পারচেজ রেট', $answer);
         $this->assertStringNotContainsString('অপরিশোধিত বাকি', $answer);
+    }
+
+    public function test_top_selling_product_suggestion_routes_to_product_performance(): void
+    {
+        $response = $this->actingAs($this->owner)
+            ->postJson(route('owner-ai.ask'), [
+                'question' => 'কোন প্রোডাক্টটি সবচেয়ে বেশি বিক্রি হচ্ছে?',
+            ]);
+
+        $response->assertOk()
+            ->assertJson([
+                'status'         => 'success',
+                'tools_executed' => ['product_performance'],
+            ]);
+
+        $this->assertStringContainsString('শীর্ষ বিক্রিত ও জনপ্রিয় পণ্যসমূহ', $response->json('answer'));
+    }
+
+    public function test_combined_sales_and_profit_query_executes_both_tools(): void
+    {
+        $response = $this->actingAs($this->owner)
+            ->postJson(route('owner-ai.ask'), [
+                'question' => 'আজকের সেলস ও লাভ কত?',
+            ]);
+
+        $response->assertOk()
+            ->assertJson([
+                'status'         => 'success',
+                'tools_executed' => ['sales_analytics', 'financial_analytics'],
+            ]);
+
+        $answer = $response->json('answer');
+        $this->assertStringContainsString('আজকের বিক্রয় ও রেভিনিউ সারাংশ', $answer);
+        $this->assertStringContainsString('লাভ ও আর্থিক মার্জিন সারাংশ', $answer);
+    }
+
+    public function test_superadmin_can_target_specific_workspace_while_non_superadmin_stays_isolated(): void
+    {
+        $otherWs = Workspace::create([
+            'name' => 'Target Store',
+            'slug' => 'target-store',
+        ]);
+
+        AnalyticsProduct::create([
+            'workspace_id'      => $otherWs->id,
+            'name'              => 'Jamani Saree Special',
+            'sku'               => 'JAMD-999',
+            'stock_quantity'    => 0,
+            'unit_price'        => 4500.0,
+            'unit_cost'         => 3000.0,
+            'reorder_threshold' => 5,
+        ]);
+
+        // Non-superadmin cannot read Target Store via workspace_id param
+        $ownerRes = $this->actingAs($this->owner)
+            ->postJson(route('owner-ai.ask'), [
+                'question'     => 'কোন কোন আইটেমের স্টক কম রয়েছে?',
+                'workspace_id' => $otherWs->id,
+            ]);
+        $ownerRes->assertOk();
+        $this->assertStringNotContainsString('Jamani Saree Special', $ownerRes->json('answer'));
+
+        // Superadmin can read Target Store via workspace_id param
+        \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'superadmin', 'guard_name' => 'web']);
+        $superadmin = User::create([
+            'name'         => 'Super CFO',
+            'email'        => 'supercfo@example.com',
+            'password'     => bcrypt('secret123'),
+            'workspace_id' => $this->workspace->id,
+        ]);
+        $superadmin->assignRole('superadmin');
+
+        $superRes = $this->actingAs($superadmin)
+            ->postJson(route('owner-ai.ask'), [
+                'question'     => 'কোন কোন আইটেমের স্টক কম রয়েছে?',
+                'workspace_id' => $otherWs->id,
+            ]);
+        $superRes->assertOk();
+        $this->assertStringContainsString('Jamani Saree Special', $superRes->json('answer'));
     }
 }

@@ -46,6 +46,7 @@ class OwnerAiChatController extends Controller
     {
         $validated = $request->validate([
             'question'       => 'required|string|max:1000',
+            'workspace_id'   => 'nullable|integer|exists:workspaces,id',
             'history'        => 'nullable|array|max:10',
             'history.*.role' => 'required|string|in:user,assistant',
             'history.*.text' => 'required|string|max:2000',
@@ -56,7 +57,9 @@ class OwnerAiChatController extends Controller
             return response()->json(['status' => 'error', 'message' => 'Unauthorized'], 401);
         }
 
-        $workspaceId = (int) ($user->workspace_id ?: 1);
+        $workspaceId = ($user->hasRole('superadmin') && ! empty($validated['workspace_id']))
+            ? (int) $validated['workspace_id']
+            : (int) ($user->workspace_id ?: 1);
         $userRole = ($user->hasRole('superadmin') || $user->hasRole('admin')) ? 'owner' : 'staff';
 
         // Permissions granted for executive decision-maker
@@ -280,8 +283,9 @@ class OwnerAiChatController extends Controller
                     );
                     $data = $res->data;
                     $orders = $data['total_orders'] ?? 0;
-                    $gmv = number_format((float) ($data['total_sales'] ?? $data['gmv'] ?? 0), 2);
-                    $net = number_format((float) ($data['net_sales'] ?? $data['net_revenue'] ?? 0), 2);
+                    $revVal = (float) ($data['total_revenue'] ?? $data['total_sales'] ?? $data['gmv'] ?? 0);
+                    $gmv = number_format($revVal, 2);
+                    $net = number_format((float) ($data['net_revenue'] ?? $data['net_sales'] ?? $revVal), 2);
 
                     $answer = "📊 **পূর্ববর্তী প্রসঙ্গ (Sales) অনুযায়ী গতকালের বিক্রয় সারাংশ:**\n\n"
                             . "- **মোট অর্ডার সংখ্যা:** {$orders} টি\n"
@@ -328,39 +332,41 @@ class OwnerAiChatController extends Controller
             return ['answer' => $answer, 'tools' => ['workspace_quota_tracker']];
         }
 
-        // 1. Sales & Revenue inquiries
-        if (preg_match('/(?:আজকের|today|sales|বিক্রি|সেলস|রেভিনিউ|revenue)/iu', $q) && ! preg_match('/(?:স্টক|stock|ইনভেন্টরি)/iu', $q)) {
-            $res = $this->runtimeEngine->executeTool(
-                tool: $this->salesTool,
-                arguments: [
-                    'date_from' => $today,
-                    'date_to'   => $today,
-                ],
-                context: $context,
-                agent: $this->agent
-            );
-
-            $data = $res->data;
-            $orders = $data['total_orders'] ?? 0;
-            $gmv = number_format((float) ($data['total_sales'] ?? $data['gmv'] ?? 0), 2);
-            $net = number_format((float) ($data['net_sales'] ?? $data['net_revenue'] ?? 0), 2);
-
-            $answer = "📊 **আজকের বিক্রয় ও রেভিনিউ সারাংশ:**\n\n"
-                    . "- **মোট অর্ডার সংখ্যা:** {$orders} টি\n"
-                    . "- **মোট বিক্রয় (GMV):** BDT {$gmv}\n"
-                    . "- **নিট রেভিনিউ:** BDT {$net}\n\n"
-                    . "💡 *পরামর্শ: আপনার শীর্ষ বিক্রিত পণ্যগুলোর স্টক বজায় রাখুন এবং পেন্ডিং অর্ডারগুলো দ্রুত কুরিয়ারে বুকিং সম্পন্ন করুন।*";
-
-            return ['answer' => $answer, 'tools' => ['sales_analytics']];
-        }
-
-        // 1.5 Combined or Individual Financial (Profit/Margin/P&L) & Inventory (Stock-Out / Low-Stock / Dead Stock) Inquiries
+        // 1. Combined / Individual Sales, Financial (Profit/Margin/P&L) & Inventory (Stock-Out / Low-Stock / Dead Stock) Inquiries
+        $isTopProductQuery = (bool) preg_match('/(?:টপ\s*সেলিং|বেশি\s*বিক্রি|কোন\s*প্রোডাক্ট|top\s*selling|best\s*selling|কোন\s*পণ্য)/iu', $q);
+        $wantsSales = ! $isTopProductQuery && (bool) preg_match('/(?:আজকের|গতকাল|today|yesterday|sales|বিক্রি|সেলস|রেভিনিউ|revenue|অর্ডার\s*সংখ্যা)/iu', $q);
         $wantsFinancial = (bool) preg_match('/(?:প্রফিট|লাভ|মার্জিন|profit|margin|cogs|লাভ-ক্ষতি|পিঅ্যান্ডএল|p&l|খরচ-লাভ)/iu', $q);
         $wantsInventory = (bool) preg_match('/(?:স্টক|stock|ইনভেন্টরি|inventory|লো\s*স্টক|ফুরিয়ে|ডেড\s*স্টক|dead\s*stock)/iu', $q);
 
-        if ($wantsFinancial || $wantsInventory) {
+        if ($wantsSales || $wantsFinancial || $wantsInventory) {
             $sections = [];
             $toolsExecuted = [];
+
+            if ($wantsSales) {
+                $res = $this->runtimeEngine->executeTool(
+                    tool: $this->salesTool,
+                    arguments: ['query' => $question],
+                    context: $context,
+                    agent: $this->agent
+                );
+
+                $data = $res->data;
+                $orders = $data['total_orders'] ?? 0;
+                $revVal = (float) ($data['total_revenue'] ?? $data['total_sales'] ?? $data['gmv'] ?? 0);
+                $gmv = number_format($revVal, 2);
+                $net = number_format((float) ($data['net_revenue'] ?? $data['net_sales'] ?? $revVal), 2);
+                $startLabel = $data['start_date'] ?? $today;
+                $endLabel = $data['end_date'] ?? $today;
+                $heading = ($startLabel === $today && $endLabel === $today)
+                    ? 'আজকের বিক্রয় ও রেভিনিউ সারাংশ'
+                    : "বিক্রয় ও রেভিনিউ সারাংশ ({$startLabel}" . ($startLabel === $endLabel ? '' : " থেকে {$endLabel}") . ')';
+
+                $sections[] = "📊 **{$heading}:**\n\n"
+                        . "- **মোট অর্ডার সংখ্যা:** {$orders} টি\n"
+                        . "- **মোট বিক্রয় (GMV):** BDT {$gmv}\n"
+                        . "- **নিট রেভিনিউ:** BDT {$net}";
+                $toolsExecuted[] = 'sales_analytics';
+            }
 
             if ($wantsFinancial) {
                 $sections[] = $this->buildFinancialReportSection($question, $context);
@@ -455,7 +461,7 @@ class OwnerAiChatController extends Controller
 
             $data = $res->data;
             $totalStaff = $data['total_headcount'] ?? $data['active_headcount'] ?? 0;
-            $staffList = $data['salespersons'] ?? [];
+            $staffList = $data['staff_members'] ?? $data['salespersons'] ?? [];
 
             $answer = "👔 **কর্মকর্তা ও সেলসপার্সন অ্যানালিটিক্স:**\n\n"
                     . "- **মোট সক্রিয় সেলস স্টাফ:** {$totalStaff} জন\n";
@@ -465,7 +471,8 @@ class OwnerAiChatController extends Controller
                 foreach (array_slice($staffList, 0, 5) as $staff) {
                     $name = $staff['name'] ?? 'Staff';
                     $code = $staff['employee_code'] ?? '';
-                    $answer .= "- **{$name}** ({$code})\n";
+                    $sales = isset($staff['sales_achieved']) ? ' — সেলস: BDT ' . number_format((float) $staff['sales_achieved'], 2) : '';
+                    $answer .= "- **{$name}** ({$code}){$sales}\n";
                 }
             }
             $answer .= "\n💡 *পরামর্শ: শীর্ষ পারফরমারদের প্রণোদনা দিলে সামগ্রিক সেলস বৃদ্ধি পায়।*";
@@ -484,7 +491,7 @@ class OwnerAiChatController extends Controller
 
             $data = $res->data;
             $totalConv = $data['total_conversations'] ?? 0;
-            $openTickets = $data['open_tickets'] ?? 0;
+            $openTickets = $data['open_conversations'] ?? $data['open_tickets'] ?? 0;
             $handoffRate = isset($data['handoff_rate']) ? round(((float) $data['handoff_rate']) * 100, 1) . '%' : '০%';
 
             $answer = "🎧 **কাস্টমার সাপোর্ট ও এক্সপেরিয়েন্স ইনসাইটস:**\n\n"

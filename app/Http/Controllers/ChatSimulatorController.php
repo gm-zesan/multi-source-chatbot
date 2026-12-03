@@ -178,7 +178,10 @@ class ChatSimulatorController extends Controller
         // ── Direct Agent Mode Routing for Superadmin Diagnostics ───────
         if ($agentMode === 'cfo') {
             $ownerAiController = app(\App\Http\Controllers\OwnerAiChatController::class);
-            $cfoResponse = $ownerAiController->ask(new Request(['question' => $query]));
+            $cfoResponse = $ownerAiController->ask(new Request([
+                'question'     => $query,
+                'workspace_id' => $workspaceId,
+            ]));
             $cfoData = $cfoResponse->getData(true);
 
             $reply = $cfoData['answer'] ?? 'No response generated.';

@@ -112,6 +112,7 @@ class ChannelIntegrationController extends Controller
             $settings['page_id'] = $externalId;
         }
 
+        $accessToken = trim($validated['access_token']);
         $account = ChannelAccount::updateOrCreate(
             [
                 'workspace_id' => $workspace->id,
@@ -121,11 +122,15 @@ class ChannelIntegrationController extends Controller
             [
                 'name'         => $validated['display_name'],
                 'display_name' => $validated['display_name'],
-                'access_token' => trim($validated['access_token']),
+                'access_token' => $accessToken,
                 'settings'     => $settings,
                 'is_active'    => true,
             ]
         );
+
+        if ($channel->slug === 'facebook') {
+            $this->syncFacebookSubscription($externalId, $accessToken, true, $account->id);
+        }
 
         $channelTitle = ucfirst($channel->slug);
 
@@ -170,36 +175,53 @@ class ChannelIntegrationController extends Controller
 
         // Best-effort Meta webhook unsubscribe when disconnecting a Facebook Page with a real token
         if ($channelAccount->channel?->slug === 'facebook') {
-            $token = $channelAccount->access_token;
-            $pageId = $channelAccount->settings['page_id'] ?? $channelAccount->external_id;
-
-            if (! empty($token) && ! empty($pageId) && ! str_starts_with($token, 'dummy_')) {
-                try {
-                    $resp = \Illuminate\Support\Facades\Http::timeout(3)->delete(
-                        "https://graph.facebook.com/v21.0/{$pageId}/subscribed_apps",
-                        ['access_token' => $token]
-                    );
-
-                    if (! $resp->successful()) {
-                        \Illuminate\Support\Facades\Log::warning('[Channels] Meta subscribed_apps unsubscribe returned non-2xx', [
-                            'channel_account_id' => $channelAccount->id,
-                            'page_id'            => $pageId,
-                            'status'             => $resp->status(),
-                        ]);
-                    }
-                } catch (\Throwable $e) {
-                    \Illuminate\Support\Facades\Log::warning('[Channels] Meta subscribed_apps unsubscribe failed', [
-                        'channel_account_id' => $channelAccount->id,
-                        'page_id'            => $pageId,
-                        'error'              => $e->getMessage(),
-                    ]);
-                }
-            }
+            $pageId = (string) ($channelAccount->settings['page_id'] ?? $channelAccount->external_id);
+            $this->syncFacebookSubscription($pageId, $channelAccount->access_token, false, $channelAccount->id);
         }
 
         $channelAccount->delete();
 
         return redirect()->back()->with('success', "Channel '{$name}' has been disconnected.");
+    }
+
+    /**
+     * Subscribe or unsubscribe the Meta app on a Facebook Page webhook via Graph API query parameters.
+     */
+    private function syncFacebookSubscription(string $pageId, ?string $token, bool $subscribe, ?int $accountId = null): void
+    {
+        if (empty($token) || empty($pageId) || str_starts_with($token, 'dummy_')) {
+            return;
+        }
+
+        $action = $subscribe ? 'subscribe' : 'unsubscribe';
+        $baseUrl = "https://graph.facebook.com/v21.0/{$pageId}/subscribed_apps";
+        $query = $subscribe
+            ? [
+                'subscribed_fields' => 'messages,messaging_postbacks,messaging_optins,message_deliveries,message_reads',
+                'access_token'      => $token,
+            ]
+            : ['access_token' => $token];
+        $url = $baseUrl . '?' . http_build_query($query);
+
+        try {
+            $resp = $subscribe
+                ? \Illuminate\Support\Facades\Http::timeout(3)->post($url)
+                : \Illuminate\Support\Facades\Http::timeout(3)->delete($url);
+
+            if (! $resp->successful()) {
+                \Illuminate\Support\Facades\Log::warning("[Channels] Meta subscribed_apps {$action} returned non-2xx", [
+                    'channel_account_id' => $accountId,
+                    'page_id'            => $pageId,
+                    'status'             => $resp->status(),
+                ]);
+            }
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning("[Channels] Meta subscribed_apps {$action} failed", [
+                'channel_account_id' => $accountId,
+                'page_id'            => $pageId,
+                'error'              => $e->getMessage(),
+            ]);
+        }
     }
 
     /**

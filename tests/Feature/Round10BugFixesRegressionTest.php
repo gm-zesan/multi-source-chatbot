@@ -344,4 +344,52 @@ class Round10BugFixesRegressionTest extends TestCase
         $this->assertSame('EVENT_IGNORED', $response->getContent());
         \Illuminate\Support\Facades\Queue::assertNothingPushed();
     }
+
+    public function test_conversations_index_search_filters_matching_threads(): void
+    {
+        [$ws, $user] = $this->createOwnerWorkspace();
+        $perm = \Spatie\Permission\Models\Permission::firstOrCreate(
+            [
+                'name'       => \App\Enums\Permissions\ConversationPermission::VIEW->value,
+                'guard_name' => 'web',
+            ],
+            [
+                'display_name' => 'View Conversations',
+                'module'       => 'conversation',
+            ]
+        );
+        $user->givePermissionTo($perm);
+
+        $channel = \App\Models\Channel::firstOrCreate(['slug' => 'facebook'], ['name' => 'Facebook Messenger', 'is_active' => true]);
+        $account = \App\Models\ChannelAccount::create([
+            'workspace_id' => $ws->id,
+            'channel_id'   => $channel->id,
+            'name'         => 'FB Page',
+            'external_id'  => 'fb_search_1',
+            'access_token' => 'dummy_tok',
+            'is_active'    => true,
+        ]);
+
+        \App\Models\Conversation::create([
+            'channel_account_id' => $account->id,
+            'external_user_id'   => 'u_alpha',
+            'customer_name'      => 'Rahim Uddin',
+            'last_message'       => 'Sharee price koto?',
+            'last_message_at'    => now(),
+            'last_direction'     => 'inbound',
+        ]);
+        \App\Models\Conversation::create([
+            'channel_account_id' => $account->id,
+            'external_user_id'   => 'u_beta',
+            'customer_name'      => 'Karim Mia',
+            'last_message'       => 'Delivery update please',
+            'last_message_at'    => now()->subMinute(),
+            'last_direction'     => 'inbound',
+        ]);
+
+        $res = $this->actingAs($user)->get('/dashboard/conversations?search=Rahim');
+        $res->assertOk();
+        $res->assertSee('Rahim Uddin');
+        $res->assertDontSee('Karim Mia');
+    }
 }

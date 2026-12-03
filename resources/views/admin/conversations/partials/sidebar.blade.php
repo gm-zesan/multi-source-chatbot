@@ -4,6 +4,8 @@
             <i class="ri-search-line absolute left-2.5 top-1/2 -translate-y-1/2 text-light-muted dark:text-dark-muted text-xs"></i>
             <input
                 type="text"
+                id="conversation-search-input"
+                value="{{ request('search') }}"
                 class="app-input w-full !h-8 !pl-8 !pr-2 !text-xs bg-light-canvas dark:bg-dark-canvas border-light-border dark:border-dark-border text-light-text dark:text-dark-text placeholder:text-light-muted dark:placeholder:text-dark-muted"
                 placeholder="Search conversations...">
         </div>
@@ -41,3 +43,17 @@
         @include('admin.conversations.partials.conversation-list')
     </div>
 </div>
+
+<script>
+    (function () {
+        const searchInput = document.getElementById('conversation-search-input');
+        if (!searchInput) return;
+        searchInput.addEventListener('input', function () {
+            const q = this.value.trim().toLowerCase();
+            document.querySelectorAll('.conversation-list .conversation-card').forEach(function (card) {
+                const text = (card.textContent || '').toLowerCase();
+                card.style.display = (q === '' || text.includes(q)) ? '' : 'none';
+            });
+        });
+    })();
+</script>
