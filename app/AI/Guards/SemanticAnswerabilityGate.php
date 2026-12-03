@@ -93,6 +93,28 @@ class SemanticAnswerabilityGate
             );
         }
 
+        // Promote a verified lexically-aligned hybrid hit above weak unaligned zero-keyword vector noise
+        if ($retrievalHits->count() > 1) {
+            $first = $retrievalHits->first();
+            $firstIsWeakVectorNoise = $first !== null
+                && (string) ($first->matchType ?? '') === 'vector'
+                && (float) ($first->keywordScore ?? 0.0) <= 0.05
+                && (float) ($first->finalScore ?? 0.0) < 0.55
+                && ! $this->hasLexicalAlignmentWithDocument($cleanQuery, $first->faq ?? null);
+
+            if ($firstIsWeakVectorNoise) {
+                $retrievalHits = $retrievalHits->sortByDesc(function (object $hit) use ($cleanQuery) {
+                    $base = (float) ($hit->finalScore ?? 0.0);
+                    $kw = (float) ($hit->keywordScore ?? 0.0);
+                    $isAlignedHybrid = (string) ($hit->matchType ?? '') === 'hybrid'
+                        && $kw >= 0.35
+                        && $this->hasLexicalAlignmentWithDocument($cleanQuery, $hit->faq ?? null);
+
+                    return $isAlignedHybrid ? ($base + 0.15) : $base;
+                })->values();
+            }
+        }
+
         $topHit = $retrievalHits->first();
         if ($topHit === null) {
             return new AnswerabilityDecision(
@@ -156,6 +178,9 @@ class SemanticAnswerabilityGate
                 if ($this->isCorroboratingEvidence($topHit, $candidate)) {
                     continue;
                 }
+                if ($this->isUnalignedVectorNoise($cleanQuery, $topHit, $candidate)) {
+                    continue;
+                }
                 $firstCompetitor = $candidate;
                 break;
             }
@@ -164,6 +189,7 @@ class SemanticAnswerabilityGate
         $hasCompetitor = $firstCompetitor !== null;
         $competitorScore = $hasCompetitor ? (float) ($firstCompetitor->finalScore ?? 0.0) : 0.0;
         $competitorMargin = $hasCompetitor ? round($topScore - $competitorScore, 4) : 0.0;
+        $isNearlyTied = $hasCompetitor && ($competitorMargin < 0.03);
 
         $matchType = property_exists($topHit, 'matchType') ? (string) $topHit->matchType : 'hybrid';
         $isDegradedMode = in_array($matchType, ['bm25', 'keyword', 'keyword_fallback'], true);
@@ -279,9 +305,12 @@ class SemanticAnswerabilityGate
         // - High-confidence semantic retrieval (>= 0.65) does not require commerce keywords.
         // - Moderate confidence (>= 0.45) is accepted with aligned evidence (lexical or domain) and separation from competitors.
         // - Corroborated evidence (>= 0.38) is accepted with aligned evidence and separation from competitors.
-        // - Marginal scores (0.38 - 0.44) require validated margin separation (>= 0.05) from competitors and alignment.
+        // - Marginal scores (0.38 - 0.44) require validated margin separation (>= 0.05) against competing hits (never when only 1 hit was retrieved).
+        $isLexicalHybridTop = (string) ($topHit->matchType ?? '') === 'hybrid'
+            && (float) ($topHit->keywordScore ?? 0.0) >= 0.35
+            && $hasLexicalAlignment;
         $isModerateSeparated = ($topScore >= 0.45 && $hasAlignedEvidence && (!$hasCompetitor || $competitorMargin >= 0.03 || $this->isBroadCatalogInquiry($cleanQuery)));
-        $isMarginalSeparated = ($topScore >= 0.38 && (!$hasCompetitor || $competitorMargin >= 0.05) && $hasAlignedEvidence);
+        $isMarginalSeparated = ($topScore >= 0.38 && $hasSecondCandidate && ((!$hasCompetitor && ($topScore >= 0.42 || $isLexicalHybridTop)) || ($hasCompetitor && $competitorMargin >= 0.05)) && $hasAlignedEvidence);
         $isCorroboratedSufficient = ($isCorroborating && $topScore >= 0.38 && $hasAlignedEvidence && (!$hasCompetitor || $competitorMargin >= 0.03 || $this->isBroadCatalogInquiry($cleanQuery)));
         $isCatalogSufficient = ($this->isBroadCatalogInquiry($cleanQuery) && $topScore >= 0.28 && $hasAlignedEvidence);
 
@@ -355,6 +384,28 @@ class SemanticAnswerabilityGate
      */
     public function filterGroundedHits(Collection $retrievalHits, ?int $workspaceId = null): Collection
     {
+        // Promote a verified lexically-aligned hybrid hit above weak unaligned zero-keyword vector noise
+        if ($retrievalHits->count() > 1) {
+            $first = $retrievalHits->first();
+            $firstIsWeakVectorNoise = $first !== null
+                && (string) ($first->matchType ?? '') === 'vector'
+                && (float) ($first->keywordScore ?? 0.0) <= 0.05
+                && (float) ($first->finalScore ?? 0.0) < 0.55
+                && ! $this->hasLexicalAlignmentWithDocument($cleanQuery, $first->faq ?? null);
+
+            if ($firstIsWeakVectorNoise) {
+                $retrievalHits = $retrievalHits->sortByDesc(function (object $hit) use ($cleanQuery) {
+                    $base = (float) ($hit->finalScore ?? 0.0);
+                    $kw = (float) ($hit->keywordScore ?? 0.0);
+                    $isAlignedHybrid = (string) ($hit->matchType ?? '') === 'hybrid'
+                        && $kw >= 0.35
+                        && $this->hasLexicalAlignmentWithDocument($cleanQuery, $hit->faq ?? null);
+
+                    return $isAlignedHybrid ? ($base + 0.15) : $base;
+                })->values();
+            }
+        }
+
         $topHit = $retrievalHits->first();
         if ($topHit === null) {
             return new Collection();
@@ -413,7 +464,10 @@ class SemanticAnswerabilityGate
         $stopWords = [
             'the', 'and', 'for', 'are', 'what', 'how', 'you', 'can', 'with', 'from',
             'this', 'that', 'your', 'our', 'have', 'does', 'doing', 'where', 'when',
-            'কি', 'কিভাবে', 'কোন', 'থেকে', 'হলে', 'করব', 'করতে', 'পারি', 'হবে',
+            'kora', 'korbo', 'korte', 'korben', 'jabe', 'jay', 'ache', 'ase', 'hoy',
+            'hobe', 'hole', 'kivabe', 'kibhabe', 'theke', 'pari', 'parbo', 'apni',
+            'apnar', 'apnader', 'amader', 'ami', 'taka', 'bdt', 'extra',
+            'কি', 'কিভাবে', 'কোন', 'থেকে', 'হলে', 'করব', 'করতে', 'করা', 'পারি', 'হবে', 'যায়', 'যাবে', 'আছে', 'হয়',
         ];
 
         $meaningfulQ = array_filter($qTokens, fn ($t) => mb_strlen($t) >= 3 && !in_array($t, $stopWords, true));
@@ -423,6 +477,25 @@ class SemanticAnswerabilityGate
         $overlap = array_intersect($meaningfulQ, $meaningfulDoc);
         if (count($overlap) >= 1) {
             return true;
+        }
+
+        // Cross-script bilingual equivalence for common Banglish/English/Bengali commerce tokens
+        $bilingualEquivalents = [
+            'return'   => ['রিটার্ন', 'ফেরত'],
+            'refund'   => ['রিফান্ড', 'ফেরত'],
+            'exchange' => ['এক্সচেঞ্জ', 'বদল'],
+            'delivery' => ['ডেলিভারি', 'ডেলিভারী'],
+            'charge'   => ['চার্জ', 'খরচ'],
+            'price'    => ['দাম', 'মূল্য'],
+            'stock'    => ['স্টক', 'মজুদ'],
+            'jamdani'  => ['জামদানি', 'জামদানী'],
+            'saree'    => ['শাড়ি', 'শাড়ী'],
+            'sharee'   => ['শাড়ি', 'শাড়ী'],
+        ];
+        foreach ($meaningfulQ as $qt) {
+            if (isset($bilingualEquivalents[$qt]) && count(array_intersect($bilingualEquivalents[$qt], $meaningfulDoc)) >= 1) {
+                return true;
+            }
         }
 
         // Bengali definitive/inflectional suffix stemming overlap
@@ -500,7 +573,7 @@ class SemanticAnswerabilityGate
 
         $text = mb_strtolower(($faq->question ?? '') . ' ' . ($faq->answer ?? ''));
 
-        if (preg_match('/(return|ফেরত|exchange|বদলানো|পরিবর্তন)/u', $text)) {
+        if (preg_match('/(return|রিটার্ন|ফেরত|exchange|এক্সচেঞ্জ|বদলানো|পরিবর্তন)/u', $text)) {
             return 'return_exchange';
         }
         if (preg_match('/(payment|cod|cash\s*on\s*delivery|advance\s*(?:deposit|confirmation)?|অগ্রিম|পেমেন্ট|বিকাশ|bkash|nagad|card)/u', $text)) {
@@ -534,6 +607,25 @@ class SemanticAnswerabilityGate
         }
 
         return false;
+    }
+
+    /**
+     * Determine if a secondary candidate is pure off-topic vector noise against a lexically grounded top hit.
+     */
+    protected function isUnalignedVectorNoise(string $cleanQuery, object $topHit, object $candidate): bool
+    {
+        $topKw = (float) ($topHit->keywordScore ?? 0.0);
+        if ($topKw < 0.30 || ! $this->hasLexicalAlignmentWithDocument($cleanQuery, $topHit->faq ?? null)) {
+            return false;
+        }
+
+        $candMatchType = (string) ($candidate->matchType ?? '');
+        $candKw = (float) ($candidate->keywordScore ?? 0.0);
+        if ($candMatchType !== 'vector' || $candKw > 0.05) {
+            return false;
+        }
+
+        return ! $this->hasLexicalAlignmentWithDocument($cleanQuery, $candidate->faq ?? null);
     }
 
     /**

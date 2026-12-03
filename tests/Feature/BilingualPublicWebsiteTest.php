@@ -176,7 +176,7 @@ class BilingualPublicWebsiteTest extends TestCase
                 'en' => 'Terms of Service',
             ],
             'cookies' => [
-                'bn' => 'ব্রাউজার স্টোরেজ প্রকাশনা ও<br>কুকি পলিসি',
+                'bn' => 'ব্রাউজার স্টোরেজ প্রকাশনা ও <br>কুকি পলিসি',
                 'en' => 'Browser Storage Disclosure &<br>Cookie Policy',
             ],
         ];

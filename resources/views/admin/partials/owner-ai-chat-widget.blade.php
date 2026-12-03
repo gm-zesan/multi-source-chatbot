@@ -5,24 +5,24 @@
     <div id="ownerAiWindow" class="hidden w-[calc(100vw-2rem)] sm:w-[420px] max-w-[420px] h-[540px] max-h-[80vh] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl flex flex-col overflow-hidden mb-3 transition-all duration-200 animate-in fade-in slide-in-from-bottom-4">
         
         {{-- Window Header --}}
-        <div class="px-4 py-3 bg-gradient-to-r from-indigo-600 via-indigo-700 to-violet-800 text-white flex items-center justify-between shrink-0 shadow-sm">
+        <div class="px-4 py-3 bg-light-surface dark:bg-dark-surface border-b border-light-border dark:border-dark-border flex items-center justify-between shrink-0">
             <div class="flex items-center gap-2.5">
-                <div class="w-8 h-8 rounded-lg bg-white/10 backdrop-blur-md flex items-center justify-center text-amber-300 border border-white/20">
-                    <i class="ri-sparkling-fill text-base"></i>
+                <div class="w-8 h-8 rounded-lg bg-brand-500/15 text-brand-500 flex items-center justify-center border border-brand-500/20">
+                    <i class="ri-bar-chart-grouped-line text-sm"></i>
                 </div>
                 <div>
-                    <h3 class="text-xs font-bold leading-tight flex items-center gap-1.5">
+                    <h3 class="text-xs font-bold leading-tight text-light-text dark:text-dark-text flex items-center gap-1.5">
                         Virtual CFO & Intelligence
-                        <span class="text-3xs px-1.5 py-0.5 rounded-full bg-white/20 text-white font-medium">BO-2</span>
+                        <span class="text-3xs px-1.5 py-0.5 rounded bg-brand-500/10 text-brand-500 font-mono font-semibold">BO-2</span>
                     </h3>
-                    <p class="text-2xs text-indigo-100 font-normal">রিয়েল-টাইম কমার্স ও অ্যানালিটিক্স সহকারী</p>
+                    <p class="text-2xs text-light-muted dark:text-dark-muted font-normal">রিয়েল-টাইম কমার্স ও অ্যানালিটিক্স সহকারী</p>
                 </div>
             </div>
             <div class="flex items-center gap-1">
-                <button type="button" onclick="clearOwnerAiChat()" title="চ্যাট হিস্ট্রি ক্লিয়ার করুন" class="w-7 h-7 rounded-md hover:bg-white/10 flex items-center justify-center text-indigo-100 hover:text-white transition-colors text-xs">
+                <button type="button" onclick="clearOwnerAiChat()" title="চ্যাট হিস্ট্রি ক্লিয়ার করুন" class="w-7 h-7 rounded-md hover:bg-light-canvas dark:hover:bg-dark-canvas flex items-center justify-center text-light-muted hover:text-light-text dark:text-dark-muted dark:hover:text-dark-text transition-colors text-xs">
                     <i class="ri-delete-bin-line"></i>
                 </button>
-                <button type="button" onclick="toggleOwnerAiWidget(false)" title="Minimize" class="w-7 h-7 rounded-md hover:bg-white/10 flex items-center justify-center text-indigo-100 hover:text-white transition-colors text-sm">
+                <button type="button" onclick="toggleOwnerAiWidget(false)" title="Minimize" class="w-7 h-7 rounded-md hover:bg-light-canvas dark:hover:bg-dark-canvas flex items-center justify-center text-light-muted hover:text-light-text dark:text-dark-muted dark:hover:text-dark-text transition-colors text-sm">
                     <i class="ri-close-line"></i>
                 </button>
             </div>
@@ -44,9 +44,9 @@
         </div>
 
         {{-- Input Form Footer (Strictly prevents traditional page reload) --}}
-        <form id="ownerAiForm" onsubmit="event.preventDefault(); submitOwnerAiPrompt(event); return false;" class="p-2.5 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-200 dark:border-slate-800 flex items-center gap-2 shrink-0">
-            <input type="text" id="ownerAiInput" placeholder="ব্যবসা, সেলস বা মেসেজ খরচ নিয়ে প্রশ্ন করুন..." autocomplete="off" class="flex-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 transition-all">
-            <button type="submit" id="ownerAiSubmitBtn" class="w-8 h-8 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white flex items-center justify-center shrink-0 shadow-sm transition-all disabled:opacity-50">
+        <form id="ownerAiForm" onsubmit="event.preventDefault(); submitOwnerAiPrompt(event); return false;" class="p-2.5 bg-light-canvas/70 dark:bg-dark-canvas/70 border-t border-light-border dark:border-dark-border flex items-center gap-2 shrink-0">
+            <input type="text" id="ownerAiInput" placeholder="ব্যবসা, সেলস বা মেসেজ খরচ নিয়ে প্রশ্ন করুন..." autocomplete="off" class="flex-1 bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border rounded-lg px-3 py-2 text-xs text-light-text dark:text-dark-text placeholder:text-light-muted dark:placeholder:text-dark-muted focus:outline-none focus:ring-1 focus:ring-brand-500 focus:border-brand-500 transition-all">
+            <button type="submit" id="ownerAiSubmitBtn" class="w-8 h-8 rounded-lg bg-brand-600 hover:bg-brand-500 text-white flex items-center justify-center shrink-0 shadow-xs transition-all disabled:opacity-50">
                 <i class="ri-send-plane-2-fill text-xs"></i>
             </button>
         </form>
@@ -54,13 +54,12 @@
     </div>
 
     {{-- Floating Trigger Pill Button --}}
-    <button type="button" id="ownerAiTriggerBtn" onclick="toggleOwnerAiWidget(true)" class="group flex items-center gap-2 px-3.5 py-2.5 rounded-full bg-gradient-to-r from-indigo-600 via-indigo-700 to-violet-700 text-white shadow-lg hover:shadow-xl hover:scale-105 active:scale-95 transition-all duration-200 border border-white/20">
-        <span class="relative flex h-2.5 w-2.5">
-            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
-            <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-400"></span>
+    <button type="button" id="ownerAiTriggerBtn" onclick="toggleOwnerAiWidget(true)" class="group flex items-center gap-2 pl-2 pr-3.5 py-1.5 rounded-xl bg-light-surface/95 dark:bg-dark-surface/95 backdrop-blur-md text-light-text dark:text-dark-text border border-light-border dark:border-dark-border-strong hover:border-brand-500/60 shadow-lg dark:shadow-[0_8px_24px_rgba(0,0,0,0.45)] hover:-translate-y-0.5 active:translate-y-0 transition-all duration-150">
+        <span class="w-7 h-7 rounded-lg bg-brand-500/15 text-brand-500 flex items-center justify-center border border-brand-500/20 group-hover:bg-brand-500 group-hover:text-white transition-colors">
+            <i class="ri-bar-chart-grouped-line text-sm"></i>
         </span>
-        <i class="ri-sparkling-fill text-amber-300 text-sm"></i>
-        <span class="text-xs font-semibold tracking-wide">Ask Virtual CFO</span>
+        <span class="text-xs font-semibold tracking-tight">Ask Virtual CFO</span>
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 ml-0.5"></span>
     </button>
 
 </div>

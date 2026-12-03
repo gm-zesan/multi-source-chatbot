@@ -208,9 +208,20 @@ class Round10BugFixesRegressionTest extends TestCase
 
         $bnCookies = $this->withSession(['locale' => 'bn'])->get(route('cookies'));
         $bnCookies->assertOk();
+        $bnCookies->assertSee('কুকি পলিসি — Entrepreneurs Automation');
+        $bnCookies->assertSee('প্রকাশনা ও <br>কুকি পলিসি', false);
         $bnCookies->assertSee('কুকি / কী নাম');
+        $bnCookies->assertSee('ব্যবহারের উদ্দেশ্য');
         $bnCookies->assertSee('১২০ মিনিট');
         $bnCookies->assertSee('২৪ ঘণ্টা');
+
+        $bnPlatform = $this->withSession(['locale' => 'bn'])->get(route('platform'));
+        $bnPlatform->assertOk();
+        $bnPlatform->assertDontSee('সরাসরি হিউম্যান টেকওভার');
+
+        $bnAbout = $this->withSession(['locale' => 'bn'])->get(route('about'));
+        $bnAbout->assertOk();
+        $bnAbout->assertDontSee('সরাসরি হিউম্যান টেকওভার');
 
         $chatJs = file_get_contents(public_path('widget/chat.js'));
         $this->assertIsString($chatJs);

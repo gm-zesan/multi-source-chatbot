@@ -8,7 +8,7 @@
 @endpush
 
 @section('content')
-<div class="inbox-container w-full h-full overflow-hidden">
+<div class="inbox-container inbox-mode-index w-full h-full overflow-hidden">
     <div class="inbox-sidebar">
         @include('admin.conversations.partials.sidebar')
     </div>

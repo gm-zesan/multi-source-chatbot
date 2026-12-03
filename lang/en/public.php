@@ -271,7 +271,7 @@ return array (
     'step2_title' => 'Context Resolution',
     'step2_desc' => 'The engine classifies intent and searches uploaded Excel catalogs, CSVs, and structured business FAQs.',
     'step3_title' => 'Quality & Safety Gate',
-    'step3_desc' => 'Hallucination check and confidence score validation. Unverified queries transfer to human reps.',
+    'step3_desc' => 'Hallucination check and confidence score validation. Unverified queries return a safe support notice, while staff can manually click Pause AI anytime.',
     'step4_title' => 'Telemetry & BI Logging',
     'step4_desc' => 'Latency, token costs, customer demand patterns, and resolution KPIs are logged to analytics.',
     's1_tag' => '01. AI Knowledge Engine',
@@ -445,7 +445,7 @@ return array (
     'title' => 'Building the Operating System for<br>Intelligent Commerce.',
     'desc' => 'We believe enterprise AI shouldn\'t guess, invent facts, or create customer friction. It must be deeply connected to your business truth: spreadsheets, policies, and operational workflows.',
     'v1_title' => 'Grounded Truth Over Guesswork',
-    'v1_desc' => 'We reject generic AI bots that fabricate inventory, pricing, or return promises. If an answer cannot be verified from your uploaded business data, our quality gates enforce human escalation.',
+    'v1_desc' => 'We reject generic AI bots that fabricate inventory, pricing, or return promises. When an answer is missing from your uploaded data, AI replies honestly and staff can manually take over via 1-click Pause AI.',
     'v2_title' => 'Fast, Reliable Execution',
     'v2_desc' => 'In high-velocity commerce, response speed dictates conversion. Our pipeline is architected for rapid retrieval and reliable answer dispatch across web and messaging channels.',
     'v3_title' => 'Owner-First Clarity',
@@ -697,6 +697,8 @@ return array (
   ),
   'cookies' => 
   array (
+    'page_title' => 'Cookie Policy — Entrepreneurs Automation',
+    'meta_desc' => 'Browser Storage Disclosure. Understand how Entrepreneurs Automation uses cookies and local browser storage for authentication, preferences, and website analytics.',
     'badge' => 'Browser Storage Disclosure',
     'title' => 'Browser Storage Disclosure &<br>Cookie Policy',
     'effective' => 'Effective Date: December 2026 / Technical Overview',

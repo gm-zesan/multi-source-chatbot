@@ -1240,12 +1240,24 @@ html[data-theme="dark"] .unread-divider span {
     border: 1px solid #334155 !important;
 }
 
-/* Ensure Chat Header and Sidebar Search Header have identical 56px height */
-.chat-header,
+/* Keep Sidebar Search Header 56px; allow Chat Header to wrap below lg without overflowing */
 .search-box-wrapper {
     height: 56px !important;
     min-height: 56px !important;
     max-height: 56px !important;
+}
+
+.chat-header {
+    height: auto !important;
+    min-height: 56px !important;
+    max-height: none !important;
+}
+
+@media (min-width: 1024px) {
+    .chat-header {
+        height: 56px !important;
+        max-height: 56px !important;
+    }
 }
 
 /* Ensure Conversation Cards and Content cannot cause horizontal text leakage */

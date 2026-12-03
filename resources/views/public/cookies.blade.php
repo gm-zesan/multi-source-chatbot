@@ -1,7 +1,7 @@
 @extends('layouts.public')
 
-@section('title', 'Cookie Policy — Entrepreneurs Automation')
-@section('meta_description', 'Browser Storage Disclosure. Understand how Entrepreneurs Automation uses cookies and local browser storage for authentication, preferences, and website analytics.')
+@section('title', __('public.cookies.page_title'))
+@section('meta_description', __('public.cookies.meta_desc'))
 
 @section('content')
 <div class="py-20 lg:py-28">
@@ -101,6 +101,13 @@
                         <p class="text-xs mb-2">{{ __('public.cookies.s2_box2_desc') }}</p>
                         <div class="overflow-x-auto">
                             <table class="w-full text-left text-xs font-mono">
+                                <thead>
+                                    <tr class="border-b border-light-border dark:border-dark-border text-light-muted dark:text-dark-muted font-sans">
+                                        <th class="py-2">{{ __('public.cookies.col_identifier') }}</th>
+                                        <th class="py-2">{{ __('public.cookies.col_purpose') }}</th>
+                                        <th class="py-2">{{ __('public.cookies.col_duration') }}</th>
+                                    </tr>
+                                </thead>
                                 <tbody class="divide-y divide-light-border/40 dark:divide-dark-border/40 text-light-text dark:text-dark-text">
                                     <tr>
                                         <td class="py-2 text-sky-600 dark:text-sky-400 font-bold w-1/4">agy_widget_visitor_id</td>

@@ -372,15 +372,13 @@ a {
 }
 
 .chat-header {
-    height: 56px !important;
-    min-height: 56px !important;
-    max-height: 56px !important;
-    background: var(--surface-primary);
-    border-bottom: 1px solid var(--border-color);
+    min-height: 56px;
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 0 16px;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 8px 16px;
     flex-shrink: 0;
 }
 
@@ -716,13 +714,15 @@ a {
    ============ RESPONSIVE DESIGN ======================
 ===================================================== */
 
-@media (max-width: 1024px) {
+@media (max-width: 1023px) {
     .inbox-container {
         flex-direction: column;
     }
 
     .inbox-sidebar {
         width: 100%;
+        min-width: 0;
+        max-width: 100%;
         height: 40%;
         border-right: none;
         border-bottom: 1px solid var(--border-color);
@@ -731,6 +731,39 @@ a {
     .inbox-chat-panel,
     .inbox-empty {
         height: 60%;
+        width: 100%;
+    }
+
+    .inbox-container.inbox-mode-index .inbox-sidebar {
+        display: flex;
+        width: 100%;
+        min-width: 0;
+        max-width: 100%;
+        height: 100% !important;
+        max-height: 100% !important;
+        border-right: none;
+        border-bottom: none;
+    }
+
+    .inbox-container.inbox-mode-index .inbox-empty {
+        display: none;
+    }
+
+    .inbox-container.inbox-mode-show .inbox-sidebar {
+        display: none;
+    }
+
+    .inbox-container.inbox-mode-show .inbox-sidebar.show {
+        display: flex;
+        width: 100%;
+        min-width: 0;
+        max-width: 100%;
+        height: 100% !important;
+    }
+
+    .inbox-container.inbox-mode-show .inbox-chat-panel {
+        width: 100%;
+        height: 100%;
     }
 
     .message-bubble {
@@ -739,11 +772,11 @@ a {
 }
 
 @media (max-width: 768px) {
-    .inbox-sidebar {
+    .inbox-container:not(.inbox-mode-index) .inbox-sidebar {
         display: none;
     }
 
-    .inbox-sidebar.show {
+    .inbox-container:not(.inbox-mode-index) .inbox-sidebar.show {
         display: flex;
     }
 
@@ -758,8 +791,7 @@ a {
     }
 
     .chat-header {
-        padding: 10px 16px;
-        height: 56px;
+        padding: 8px 12px;
     }
 
     .messages-wrapper {
