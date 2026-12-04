@@ -105,11 +105,11 @@ class CustomerInsightsTool extends AbstractGovernedTool
         $entryCount = $customerStats->where('total_spend', '<', 1000.0)->count();
         $entryRevenue = round((float) $customerStats->where('total_spend', '<', 1000.0)->sum('total_spend'), 2);
 
-        // 5. Anonymized Top Customer Cohorts (Strict Zero PII - No names, phones, or emails)
+        // 5. Anonymized Top Customer Cohorts (Strict Zero PII - No names, phones, emails, or DB customer IDs)
         $topCohorts = $customerStats->take($limit)->map(function ($stat, $index) {
             return [
                 'cohort_rank'         => $index + 1,
-                'customer_id'         => (int) $stat->customer_id,
+                'cohort_label'        => 'Cohort #' . ($index + 1),
                 'order_count'         => (int) $stat->order_count,
                 'total_spend'         => (float) $stat->total_spend,
                 'average_order_value' => (float) $stat->average_order_value,

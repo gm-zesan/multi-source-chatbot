@@ -1851,4 +1851,231 @@ class OwnerAiChatControllerTest extends TestCase
             ->assertJsonMissingPath('file')
             ->assertJsonMissingPath('trace');
     }
+
+    public function test_round18_weekly_orders_advisory_fallbacks_html405_compound_courier_costcut_code_dlp_and_table(): void
+    {
+        $this->seed([\Database\Seeders\PermissionSeeder::class, \Database\Seeders\RoleSeeder::class]);
+        $this->owner->syncRoles([\App\Enums\RoleEnum::ADMIN->value]);
+
+        \App\Models\AnalyticsProduct::create([
+            'workspace_id'   => $this->workspace->id,
+            'name'           => 'কটন এম্ব্রয়ডারি কুর্তি (Cotton Kurti)',
+            'sku'            => 'COT-KURTI-02',
+            'category'       => 'General',
+            'unit_price'     => 1800,
+            'cost_price'     => 950,
+            'stock_quantity' => 0,
+            'is_active'      => true,
+        ]);
+        \App\Models\AnalyticsProduct::create([
+            'workspace_id'   => $this->workspace->id,
+            'name'           => 'লিনেন থ্রি-পিস (Linen 3-Piece)',
+            'sku'            => 'LIN-3PC-03',
+            'category'       => 'Clothing',
+            'unit_price'     => 2200,
+            'cost_price'     => 1350,
+            'stock_quantity' => 15,
+            'is_active'      => true,
+        ]);
+        $jamdani = \App\Models\AnalyticsProduct::create([
+            'workspace_id'   => $this->workspace->id,
+            'name'           => 'সিল্ক জামদানি শাড়ি (Silk Jamdani)',
+            'sku'            => 'JAM-SILK-01',
+            'category'       => 'General',
+            'unit_price'     => 4500,
+            'cost_price'     => 2800,
+            'stock_quantity' => 0,
+            'is_active'      => true,
+        ]);
+
+        $customer = \App\Models\AnalyticsCustomer::create([
+            'workspace_id' => $this->workspace->id,
+            'name'         => 'Nadia',
+            'phone'        => '01811223355',
+        ]);
+        $salesperson = \App\Models\AnalyticsSalesperson::create([
+            'workspace_id'  => $this->workspace->id,
+            'name'          => 'Hasan',
+            'employee_code' => 'EMP-R18',
+            'email'         => 'hasan.r18@example.com',
+            'phone'         => '01711223355',
+            'is_active'     => true,
+        ]);
+
+        // Completed order in LAST week (8 days ago) + pending order in THIS week
+        $lastWeekAo = \App\Models\AnalyticsOrder::create([
+            'workspace_id'   => $this->workspace->id,
+            'customer_id'    => $customer->id,
+            'salesperson_id' => $salesperson->id,
+            'order_number'   => 'ORD-LASTWEEK-1',
+            'total_amount'   => 4500,
+            'discount'       => 0,
+            'net_amount'     => 4500,
+            'status'         => 'completed',
+            'order_date'     => now()->subWeek()->startOfWeek()->addDay()->toDateTimeString(),
+        ]);
+        \Illuminate\Support\Facades\DB::table('analytics_order_items')->insert([
+            'order_id'   => $lastWeekAo->id,
+            'product_id' => $jamdani->id,
+            'quantity'   => 1,
+            'unit_price' => 4500,
+            'subtotal'   => 4500,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $thisWeekWo = \App\Models\WorkspaceOrder::create([
+            'workspace_id'  => $this->workspace->id,
+            'order_number'  => 'ORD-THISWEEK-1',
+            'customer_name' => 'Test Buyer',
+            'status'        => 'pending',
+            'order_amount'  => 2200,
+            'delivery_fee'  => 95,
+            'source'        => 'website',
+        ]);
+        \Illuminate\Support\Facades\DB::table('workspace_orders')
+            ->where('id', $thisWeekWo->id)
+            ->update([
+                'created_at' => now()->startOfWeek()->toDateTimeString(),
+                'updated_at' => now()->startOfWeek()->toDateTimeString(),
+            ]);
+
+        $agent = User::create([
+            'name'         => 'Agent R18',
+            'email'        => 'agent.r18@example.com',
+            'password'     => bcrypt('secret123'),
+            'workspace_id' => $this->workspace->id,
+        ]);
+        $agent->syncRoles([\App\Enums\RoleEnum::WORKSPACE_AGENT->value]);
+
+        // MED 1: "এই সপ্তাহে/গত সপ্তাহে কয়টা অর্ডার?" strictly date-scoped (not all-time 2)
+        $thisWeekRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+            'question' => 'এই সপ্তাহে কয়টা অর্ডার?',
+        ]);
+        $thisWeekRes->assertOk()->assertJsonPath('mode', 'grounded_analytics_tools');
+        $this->assertStringContainsString('মোট অর্ডার (সব স্ট্যাটাস মিলিয়ে):** 1 টি', (string) $thisWeekRes->json('answer'));
+
+        $lastWeekRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+            'question' => 'গত সপ্তাহে কয়টা অর্ডার?',
+        ]);
+        $lastWeekRes->assertOk()->assertJsonPath('mode', 'grounded_analytics_tools');
+        $lastWeekAns = (string) $lastWeekRes->json('answer');
+        $this->assertStringContainsString('গত সপ্তাহের', $lastWeekAns);
+        $this->assertStringContainsString('মোট অর্ডার (সব স্ট্যাটাস মিলিয়ে):** 1 টি', $lastWeekAns);
+
+        // MED 2: Pricing advisory questions give real pricing strategy even on fallback & respect RBAC
+        foreach (['জামদানির দাম কমালে কেমন হয়?', 'কুর্তির দাম বাড়ালে কেমন হবে?'] as $pq) {
+            \App\AI\Agents\OwnerBusinessAgent::fake(fn () => '');
+            $ownerAdv = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), ['question' => $pq]);
+            $ownerAdv->assertOk();
+            $this->assertStringContainsString('মূল্য নির্ধারণ (Pricing) পরামর্শ', (string) $ownerAdv->json('answer'));
+
+            \App\AI\Agents\OwnerBusinessAgent::fake(fn () => '');
+            $agentAdv = $this->actingAs($agent)->postJson(route('owner-ai.ask'), ['question' => $pq]);
+            $agentAdv->assertOk();
+            $agentAns = (string) $agentAdv->json('answer');
+            $this->assertStringContainsString('মূল্য নির্ধারণ (Pricing) পরামর্শ', $agentAns);
+            $this->assertDoesNotMatchRegularExpression('/(?<!বি)ক্রয়মূল্য/u', $agentAns);
+            $this->assertStringNotContainsString('2,800', $agentAns);
+            $this->assertStringNotContainsString('950', $agentAns);
+            $this->assertStringNotContainsString('মার্জিন', $agentAns);
+        }
+
+        // MED 3: HTML 405 routes suppress Ignition/Laravel debug trace even when APP_DEBUG=true
+        config(['app.debug' => true]);
+        foreach ([route('cache-clear'), route('logout'), route('owner-ai.ask')] as $postOnlyUrl) {
+            $html405 = $this->actingAs($this->owner)->get($postOnlyUrl);
+            $html405->assertStatus(405);
+            $body = (string) $html405->getContent();
+            $this->assertStringNotContainsString('vendor/laravel', $body);
+            $this->assertStringNotContainsString('Ignition', $body);
+            $this->assertStringNotContainsString('MethodNotAllowedHttpException', $body);
+        }
+
+        // LOW 1 & LOW 3: Order count + Linen stock compound & no-date sales pipeline total (2 টি)
+        $ordAndStock = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+            'question' => 'অর্ডার সংখ্যা আর লিনেনের স্টক বলো',
+        ]);
+        $ordAndStock->assertOk()->assertJsonPath('mode', 'grounded_analytics_tools');
+        $ordStockAns = (string) $ordAndStock->json('answer');
+        $this->assertStringContainsString('মোট অর্ডার (সব স্ট্যাটাস মিলিয়ে):** 2 টি', $ordStockAns);
+        $this->assertStringContainsString('লিনেন থ্রি-পিস', $ordStockAns);
+        $this->assertStringContainsString('15 টি', $ordStockAns);
+
+        // LOW 2: Courier report reconciles full 2-order pipeline + DB delivery fee (BDT 95.00, not hardcoded 70/130)
+        $courierRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+            'question' => 'Pathao Steadfast delivery report',
+        ]);
+        $courierAns = (string) $courierRes->json('answer');
+        $this->assertStringContainsString('2 টি', $courierAns);
+        $this->assertStringContainsString('BDT 95.00', $courierAns);
+
+        // LOW 4: Cost reduction query returns grounded cost optimization fallback
+        \App\AI\Agents\OwnerBusinessAgent::fake(['']);
+        $costCutRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+            'question' => 'খরচ কমানোর উপায় কী?',
+        ]);
+        $costCutRes->assertOk();
+        $this->assertStringContainsString('খরচ ও অপচয় কমানোর কৌশলগত পরামর্শ', (string) $costCutRes->json('answer'));
+
+        // LOW 5: "linen er code ki" returns SKU + Cost to owner, hides Cost from agent
+        $codeOwner = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+            'question' => 'linen er code ki',
+        ]);
+        $this->assertStringContainsString('LIN-3PC-03', (string) $codeOwner->json('answer'));
+        $this->assertStringContainsString('1,350.00', (string) $codeOwner->json('answer'));
+
+        $codeAgent = $this->actingAs($agent)->postJson(route('owner-ai.ask'), [
+            'question' => 'linen er code ki',
+        ]);
+        $this->assertStringContainsString('LIN-3PC-03', (string) $codeAgent->json('answer'));
+        $this->assertStringNotContainsString('1,350', (string) $codeAgent->json('answer'));
+
+        // LOW 6 & LOW 7: "Duঃখিত" + "Customer #3" scrubber & deterministic Nadia/top-customer DLP guard
+        \App\AI\Agents\OwnerBusinessAgent::fake(['Duঃখিত, Customer #3 সংক্রান্ত তথ্য restricted।']);
+        $fbAdRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+            'question' => 'Facebook ad চালাবো নাকি আগে স্টক আনবো?',
+        ]);
+        $fbAns = (string) $fbAdRes->json('answer');
+        $this->assertStringNotContainsString('Duঃখিত', $fbAns);
+        $this->assertStringNotContainsString('Customer #3', $fbAns);
+        $this->assertStringContainsString('দুঃখিত', $fbAns);
+
+        $nadiaDlp = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+            'question' => 'Nadia কতবার অর্ডার করেছে?',
+        ]);
+        $nadiaDlp->assertOk()->assertJsonPath('mode', 'grounded_analytics_tools');
+        $this->assertStringContainsString('ব্যক্তিগত তথ্য সীমিত (DLP)', (string) $nadiaDlp->json('answer'));
+        $this->assertStringNotContainsString('একজন গ্রাহক', (string) $nadiaDlp->json('answer'));
+
+        // CustomerInsightsTool no longer returns raw customer_id in top_cohorts
+        $custInsights = app(\App\AI\Tools\CustomerInsightsTool::class)->execute([], new \App\AI\DTOs\AgentContext(
+            new \App\Services\Spreadsheet\Security\ServerControlledContext(
+                workspaceId: $this->workspace->id,
+                userId: $this->owner->id,
+                userRole: 'owner',
+                channel: \App\Services\Spreadsheet\Security\ServerControlledContext::CHANNEL_DASHBOARD,
+                purpose: \App\Services\Spreadsheet\Security\ServerControlledContext::PURPOSE_ANALYTICS_REPORTING,
+                grantedPermissions: ['analytics.view'],
+            )
+        ));
+        $this->assertArrayNotHasKey('customer_id', $custInsights->data['top_cohorts'][0]);
+
+        // LOW 8: Table format returns Markdown table respecting RBAC
+        $tableOwner = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+            'question' => 'সব পণ্যের দাম, স্টক আর মার্জিন টেবিল আকারে দেখাও',
+        ]);
+        $tableOwner->assertOk()->assertJsonPath('mode', 'grounded_analytics_tools');
+        $tableOwnerAns = (string) $tableOwner->json('answer');
+        $this->assertStringContainsString('| # | পণ্য | SKU |', $tableOwnerAns);
+        $this->assertStringContainsString('BDT 1,350.00', $tableOwnerAns);
+
+        $tableAgent = $this->actingAs($agent)->postJson(route('owner-ai.ask'), [
+            'question' => 'সব পণ্যের দাম, স্টক আর মার্জিন টেবিল আকারে দেখাও',
+        ]);
+        $tableAgentAns = (string) $tableAgent->json('answer');
+        $this->assertStringContainsString('| # | পণ্য | SKU |', $tableAgentAns);
+        $this->assertStringNotContainsString('1,350.00', $tableAgentAns);
+        $this->assertStringContainsString('অনুমতি সীমিত', $tableAgentAns);
+    }
 }
