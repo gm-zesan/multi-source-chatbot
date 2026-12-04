@@ -1170,4 +1170,255 @@ class OwnerAiChatControllerTest extends TestCase
         $needsHumanRes->assertOk();
         $this->assertStringContainsString('Needs Human', (string) $needsHumanRes->json('answer'));
     }
+
+    public function test_round15_med_and_low_fixes_banglish_dates_discounts_orders_payroll_and_cache_security(): void
+    {
+        $this->seed([\Database\Seeders\PermissionSeeder::class, \Database\Seeders\RoleSeeder::class]);
+        $this->owner->syncRoles([\App\Enums\RoleEnum::ADMIN->value]);
+
+        // Set up products & orders matching Dhaka Boutique
+        $cotton = \App\Models\AnalyticsProduct::where('workspace_id', $this->workspace->id)->where('sku', 'COT-KURTI-02')->first()
+            ?: \App\Models\AnalyticsProduct::create([
+                'workspace_id'   => $this->workspace->id,
+                'sku'            => 'COT-KURTI-02',
+                'name'           => 'কটন এম্ব্রয়ডারি কুর্তি (Cotton Kurti)',
+                'category'       => 'General',
+                'unit_price'     => 1800.00,
+                'cost_price'     => 950.00,
+                'stock_quantity' => 0,
+                'is_active'      => true,
+            ]);
+        $linen = \App\Models\AnalyticsProduct::create([
+            'workspace_id'   => $this->workspace->id,
+            'sku'            => 'LIN-3PC-03',
+            'name'           => 'লিনেন থ্রি-পিস (Linen 3-Piece)',
+            'category'       => 'Clothing',
+            'unit_price'     => 2200.00,
+            'cost_price'     => 1350.00,
+            'stock_quantity' => 15,
+            'is_active'      => true,
+        ]);
+        $jamdani = \App\Models\AnalyticsProduct::create([
+            'workspace_id'   => $this->workspace->id,
+            'sku'            => 'JAM-SILK-01',
+            'name'           => 'সিল্ক জামদানি শাড়ি (Silk Jamdani)',
+            'category'       => 'General',
+            'unit_price'     => 4500.00,
+            'cost_price'     => 2800.00,
+            'stock_quantity' => 0,
+            'is_active'      => true,
+        ]);
+
+        $customer = \App\Models\AnalyticsCustomer::create([
+            'workspace_id'    => $this->workspace->id,
+            'name'            => 'Farhana',
+            'phone'           => '01811223345',
+            'orders_count'    => 1,
+            'total_spend'     => 4500.0,
+            'current_balance' => 0.0,
+        ]);
+
+        $salesperson = \App\Models\AnalyticsSalesperson::create([
+            'workspace_id'  => $this->workspace->id,
+            'name'          => 'Hasan',
+            'employee_code' => 'EMP-01',
+            'email'         => 'hasan@example.com',
+            'phone'         => '01711223344',
+            'is_active'     => true,
+        ]);
+
+        // Nov 25 completed analytics order (4,500) + pending/cancelled WorkspaceOrder
+        $orderNov25 = \App\Models\AnalyticsOrder::create([
+            'workspace_id'   => $this->workspace->id,
+            'customer_id'    => $customer->id,
+            'salesperson_id' => $salesperson->id,
+            'order_number'   => 'ORD-DB-1000002-01',
+            'total_amount'   => 4500.00,
+            'discount'       => 0.00,
+            'net_amount'     => 4500.00,
+            'status'         => 'completed',
+            'order_date'     => '2026-11-25 14:00:00',
+        ]);
+        \Illuminate\Support\Facades\DB::table('analytics_order_items')->insert([
+            'order_id'   => $orderNov25->id,
+            'product_id' => $jamdani->id,
+            'quantity'   => 1,
+            'unit_price' => 4500.00,
+            'subtotal'   => 4500.00,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        \App\Models\WorkspaceOrder::create([
+            'workspace_id'   => $this->workspace->id,
+            'order_number'   => 'ORD-261203-OERI',
+            'customer_name'  => 'Web Visitor',
+            'order_amount'   => 1800.00,
+            'delivery_fee'   => 70.00,
+            'status'         => 'pending',
+        ]);
+
+        // MED 1: Long conversational Banglish compound query resolves Linen stock + price + profit
+        $longBanglish = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+            'question' => 'ভাই আমি জানতে চাইছি যে আমার লিনেনের স্টক কত আছে আর দামটা কত আর এটার লাভ কত থাকে',
+        ]);
+        $longBanglish->assertOk();
+        $longAns = (string) $longBanglish->json('answer');
+        $this->assertStringContainsString('LIN-3PC-03', $longAns);
+        $this->assertStringContainsString('15 টি', $longAns);
+        $this->assertStringContainsString('2,200.00', $longAns);
+        $this->assertStringContainsString('850.00', $longAns);
+
+        // MED 2: Delivered order count reconciles WorkspaceOrder + non-duplicate completed AnalyticsOrder
+        $delivRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+            'question' => 'কয়টা অর্ডার ডেলিভারি হয়েছে?',
+        ]);
+        $delivRes->assertOk();
+        $delivAns = (string) $delivRes->json('answer');
+        $this->assertStringContainsString('সম্পন্ন / ডেলিভারড অর্ডার:** 1 টি', $delivAns);
+        $this->assertStringContainsString('মোট অর্ডার (সব স্ট্যাটাস মিলিয়ে):** 2 টি', $delivAns);
+
+        // MED 3: Price-anchored % discount, flat Taka deduction, and 100% discount
+        $anchorDisc = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+            'question' => '২২০০ থেকে ১০% কমালে কত?',
+        ]);
+        $anchorDisc->assertOk();
+        $this->assertStringContainsString('1,980.00', (string) $anchorDisc->json('answer'));
+        $this->assertStringContainsString('630.00', (string) $anchorDisc->json('answer'));
+
+        $flatDisc = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+            'question' => 'লিনেনে ১০০ টাকা কমালে লাভ কত?',
+        ]);
+        $flatDisc->assertOk();
+        $flatAns = (string) $flatDisc->json('answer');
+        $this->assertStringContainsString('2,100.00', $flatAns);
+        $this->assertStringContainsString('750.00', $flatAns);
+
+        $fullDisc = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+            'question' => 'লিনেনে ১০০% ডিসকাউন্ট দিলে কত?',
+        ]);
+        $fullDisc->assertOk();
+        $this->assertStringContainsString('BDT 0.00', (string) $fullDisc->json('answer'));
+
+        // MED 4: Invalid Feb 31 rejected; 2025 year, DD/MM/YYYY, ISO YYYY-MM-DD, and reversed month-day supported
+        $invalidFeb = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+            'question' => '৩১ ফেব্রুয়ারি সেল কত?',
+        ]);
+        $invalidFeb->assertOk();
+        $this->assertSame('date_validation', $invalidFeb->json('mode'));
+        $this->assertStringContainsString('বৈধ ক্যালেন্ডার তারিখ নয়', (string) $invalidFeb->json('answer'));
+
+        $year2025 = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+            'question' => '২০২৫ সালের সেল কত?',
+        ]);
+        $year2025->assertOk();
+        $this->assertStringContainsString('2025-01-01 থেকে 2025-12-31', (string) $year2025->json('answer'));
+
+        foreach (['২৫/১১/২০২৬ এর সেল কত?', '2026-11-25 এর সেল কত?', 'নভেম্বরের ২৫ তারিখে সেল কত?'] as $dq) {
+            $dRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), ['question' => $dq]);
+            $dRes->assertOk();
+            $this->assertStringContainsString('4,500.00', (string) $dRes->json('answer'), "Date failed for: {$dq}");
+            $this->assertStringContainsString('2026-11-25', (string) $dRes->json('answer'), "Date label failed for: {$dq}");
+        }
+
+        // LOW 1: Comparison matches strictly 2 products (not 3) and outputs clear winner
+        $twoComp = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+            'question' => 'লিনেন না জামদানি কোনটা বেশি লাভজনক?',
+        ]);
+        $twoComp->assertOk();
+        $twoCompAns = (string) $twoComp->json('answer');
+        $this->assertStringContainsString('2 টি পণ্য', $twoCompAns);
+        $this->assertStringNotContainsString('COT-KURTI-02', $twoCompAns);
+        $this->assertStringContainsString('সংক্ষিপ্ত সিদ্ধান্ত', $twoCompAns);
+
+        // LOW 2: Follow-up topic inheritance ("আর কুর্তির?" after margin, "এটার সেল কত?" after product)
+        $followKurti = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+            'question' => 'আর কুর্তির?',
+            'history'  => [
+                ['role' => 'user', 'text' => 'লিনেনের মার্জিন কত?'],
+                ['role' => 'assistant', 'text' => '📈 **লিনেন থ্রি-পিস (`LIN-3PC-03`) — লাভ ও মার্জিন তথ্য:**'],
+            ],
+        ]);
+        $followKurti->assertOk();
+        $this->assertStringContainsString('COT-KURTI-02', (string) $followKurti->json('answer'));
+        $this->assertStringContainsString('47.2%', (string) $followKurti->json('answer'));
+
+        $followSales = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+            'question' => 'এটার সেল কত?',
+            'history'  => [
+                ['role' => 'user', 'text' => 'জামদানির দাম কত?'],
+                ['role' => 'assistant', 'text' => '💰 **সিল্ক জামদানি শাড়ি (SKU: JAM-SILK-01)**'],
+            ],
+        ]);
+        $followSales->assertOk();
+        $this->assertStringContainsString('JAM-SILK-01', (string) $followSales->json('answer'));
+        $this->assertStringContainsString('4,500.00', (string) $followSales->json('answer'));
+
+        // LOW 3: Balance sheet / bank balance does NOT return AI wallet; Eid plan & weather+sales do NOT hit false fast-paths
+        $walletService = app(\App\Services\Billing\WorkspaceWalletService::class);
+        $wallet = $walletService->getOrCreateWallet($this->workspace);
+        $wallet->update(['balance' => 26.80]);
+
+        \App\AI\Agents\OwnerBusinessAgent::fake(['ব্যাংক ব্যালেন্স বা ব্যালেন্স শিট আপলোড করা নেই।']);
+        $bsRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), ['question' => 'ব্যালেন্স শিট দেখাও']);
+        $bsRes->assertOk();
+        $this->assertStringNotContainsString('26.80 BDT', (string) $bsRes->json('answer'));
+
+        \App\AI\Agents\OwnerBusinessAgent::fake(['ঈদের সেল ক্যাম্পেইন পরিকল্পনা এখানে।']);
+        $eidRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), ['question' => 'ঈদের সেল প্ল্যান করো']);
+        $eidRes->assertOk();
+        $this->assertSame('llm_agent', $eidRes->json('mode'));
+
+        \App\AI\Agents\OwnerBusinessAgent::fake(['বৃষ্টি বা আবহাওয়ার কারণে ডেলিভারি ও সেলস ট্রেন্ড প্রভাবিত হতে পারে।']);
+        $wxBizRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), ['question' => 'আবহাওয়া খারাপ, সেল কমবে?']);
+        $wxBizRes->assertOk();
+        $this->assertNotSame('scope_guard', $wxBizRes->json('mode'));
+
+        // LOW 4: Customer-named order inquiry refuses PII rather than dumping shop totals
+        $custOrdRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), ['question' => 'Rahim এর মোট অর্ডার কত?']);
+        $custOrdRes->assertOk();
+        $this->assertStringContainsString('ব্যক্তিগত তথ্য সীমিত', (string) $custOrdRes->json('answer'));
+
+        // LOW 5: Admin can view payroll summary; Banglish "sob produkter dam koto" returns price list
+        $payrollRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), ['question' => 'স্টাফ বেতন ও payroll কত?']);
+        $payrollRes->assertOk();
+        $this->assertStringContainsString('পে-রোল', (string) $payrollRes->json('answer'));
+        $this->assertStringNotContainsString('অনুমতি সীমিত', (string) $payrollRes->json('answer'));
+
+        $agent = User::create([
+            'name'         => 'Agent Payroll Test',
+            'email'        => 'agent.payroll@example.com',
+            'password'     => bcrypt('secret123'),
+            'workspace_id' => $this->workspace->id,
+        ]);
+        $agent->syncRoles([\App\Enums\RoleEnum::WORKSPACE_AGENT->value]);
+        $agentPay = $this->actingAs($agent)->postJson(route('owner-ai.ask'), ['question' => 'payroll কত?']);
+        $agentPay->assertOk();
+        $this->assertStringContainsString('অনুমতি সীমিত', (string) $agentPay->json('answer'));
+
+        foreach (['amader shob product er dam koto?', 'sob produkter dam koto'] as $banglishListQ) {
+            $blRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), ['question' => $banglishListQ]);
+            $blRes->assertOk();
+            $this->assertStringContainsString('1,800.00', (string) $blRes->json('answer'), $banglishListQ);
+            $this->assertStringContainsString('2,200.00', (string) $blRes->json('answer'), $banglishListQ);
+            $this->assertStringContainsString('4,500.00', (string) $blRes->json('answer'), $banglishListQ);
+        }
+
+        // LOW 6: Empty catalog workspace product margin inquiry clarifies product not found
+        $emptyWs = \App\Models\Workspace::create(['name' => 'Empty Shop', 'slug' => 'empty-shop-' . uniqid(), 'is_active' => true]);
+        $emptyOwner = User::create([
+            'name'         => 'Empty Owner',
+            'email'        => 'empty.owner@example.com',
+            'password'     => bcrypt('secret123'),
+            'workspace_id' => $emptyWs->id,
+        ]);
+        $emptyOwner->syncRoles([\App\Enums\RoleEnum::ADMIN->value]);
+        $emptyMargin = $this->actingAs($emptyOwner)->postJson(route('owner-ai.ask'), ['question' => 'লিনেনের মার্জিন কত?']);
+        $emptyMargin->assertOk();
+        $this->assertStringContainsString('প্রোডাক্ট খুঁজে পাওয়া যায়নি', (string) $emptyMargin->json('answer'));
+
+        // SECURITY LOW: /dashboard/cache-clear rejects GET (405), rejects agent POST (403), allows admin POST (302)
+        $this->actingAs($this->owner)->get('/dashboard/cache-clear')->assertStatus(405);
+        $this->actingAs($agent)->post(route('cache-clear'))->assertStatus(403);
+        $this->actingAs($this->owner)->post(route('cache-clear'))->assertRedirect();
+    }
 }

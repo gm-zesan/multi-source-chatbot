@@ -11,10 +11,15 @@
                 <span>Storefront</span>
             </a>
 
-            <a href="{{ route('cache-clear') }}" class="hidden lg:inline-flex items-center gap-1 px-2 py-1 rounded text-xs text-light-text-secondary dark:text-dark-text-secondary hover:text-light-text dark:hover:text-dark-text hover:bg-light-elevated dark:hover:bg-dark-elevated transition-colors" title="Flush Application Cache">
-                <i class="ri-sparkling-2-line text-xs"></i>
-                <span>Clear Cache</span>
-            </a>
+            @if(auth()->user()?->hasAnyRole([\App\Enums\RoleEnum::SUPERADMIN->value, \App\Enums\RoleEnum::ADMIN->value]))
+                <form method="POST" action="{{ route('cache-clear') }}" class="hidden lg:inline-flex">
+                    @csrf
+                    <button type="submit" class="inline-flex items-center gap-1 px-2 py-1 rounded text-xs text-light-text-secondary dark:text-dark-text-secondary hover:text-light-text dark:hover:text-dark-text hover:bg-light-elevated dark:hover:bg-dark-elevated transition-colors" title="Flush Application Cache">
+                        <i class="ri-sparkling-2-line text-xs"></i>
+                        <span>Clear Cache</span>
+                    </button>
+                </form>
+            @endif
         </div>
 
         {{-- Center Section: Compact Omnisearch Trigger for Command Palette --}}

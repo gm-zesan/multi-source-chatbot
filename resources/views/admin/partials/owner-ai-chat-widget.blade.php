@@ -8,6 +8,58 @@
     $defaultCfoWsId = (int) (request()->query('workspace_id') ?: session('active_simulator_workspace_id') ?: session('simulator_workspace_id') ?: ($cfoUser?->workspace_id ?: 1));
     $defaultCfoWsName = $cfoWorkspaces->firstWhere('id', $defaultCfoWsId)?->name ?? ($cfoUser?->workspace?->name ?? 'Workspace #' . $defaultCfoWsId);
 @endphp
+<style>
+    .owner-ai-bot-bubble {
+        min-width: 0;
+        max-width: calc(100% - 2.25rem);
+        overflow: hidden;
+        overflow-wrap: anywhere;
+    }
+    .cfo-md-table-wrap {
+        display: block;
+        width: 100%;
+        max-width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        margin: 0.5rem 0;
+        border-radius: 0.5rem;
+        border: 1px solid rgba(148, 163, 184, 0.35);
+    }
+    .cfo-md-table {
+        width: 100%;
+        min-width: max-content;
+        border-collapse: collapse;
+        font-size: 11px;
+        line-height: 1.35;
+    }
+    .cfo-md-table thead th {
+        background-color: #e2e8f0;
+        color: #0f172a;
+        font-weight: 700;
+        text-align: left;
+        padding: 0.375rem 0.5rem;
+        border-bottom: 1px solid #cbd5e1;
+        white-space: nowrap;
+    }
+    .dark .cfo-md-table thead th {
+        background-color: #1e293b;
+        color: #f8fafc;
+        border-bottom-color: #475569;
+    }
+    .cfo-md-table tbody td {
+        padding: 0.375rem 0.5rem;
+        color: #1e293b;
+        border-top: 1px solid rgba(203, 213, 225, 0.55);
+        white-space: nowrap;
+    }
+    .dark .cfo-md-table tbody td {
+        color: #e2e8f0;
+        border-top-color: rgba(71, 85, 105, 0.55);
+    }
+    .cfo-md-table tbody tr:nth-child(even) {
+        background-color: rgba(148, 163, 184, 0.08);
+    }
+</style>
 <div id="ownerAiWidgetRoot" style="bottom: {{ request()->routeIs('conversations.*') ? '5rem' : '1rem' }}; right: 1rem;" class="fixed {{ request()->routeIs('conversations.*') ? 'bottom-20' : 'bottom-4' }} right-4 z-50 flex flex-col items-end print:hidden">
 
     {{-- Chat Window (Initially Hidden, restored via localStorage if left open) --}}
@@ -196,8 +248,8 @@
                         <div class="w-6 h-6 rounded-md bg-indigo-100 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0 border border-indigo-200 dark:border-indigo-800">
                             <i class="ri-sparkling-fill text-xs"></i>
                         </div>
-                        <div class="bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/60 rounded-xl p-3 text-slate-700 dark:text-slate-200 max-w-[85%] min-w-0 break-words space-y-1.5 shadow-sm">
-                            <div class="prose prose-xs dark:prose-invert max-w-none text-xs leading-relaxed break-words overflow-x-auto">
+                        <div class="owner-ai-bot-bubble bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/60 rounded-xl p-3 text-slate-700 dark:text-slate-200 max-w-[85%] min-w-0 break-words space-y-1.5 shadow-sm">
+                            <div class="text-xs leading-relaxed break-words min-w-0 w-full">
                                 ${formatted}
                             </div>
                             <div class="flex items-center justify-between gap-2 pt-1">
@@ -418,16 +470,16 @@
                 const splitCells = (row) => row.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => formatInlineMarkdown(c.trim()));
                 const headers = splitCells(trimmed);
                 i += 2;
-                let tableHtml = '<div class="my-2 overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-700"><table class="min-w-full text-[11px] border-collapse"><thead class="bg-slate-100 dark:bg-slate-700/60"><tr>';
+                let tableHtml = '<div class="cfo-md-table-wrap"><table class="cfo-md-table"><thead><tr>';
                 for (const h of headers) {
-                    tableHtml += '<th class="px-2 py-1 text-left font-semibold text-slate-800 dark:text-slate-100 border-b border-slate-200 dark:border-slate-700 whitespace-nowrap">' + h + '</th>';
+                    tableHtml += '<th>' + h + '</th>';
                 }
-                tableHtml += '</tr></thead><tbody class="divide-y divide-slate-200 dark:divide-slate-700/60">';
+                tableHtml += '</tr></thead><tbody>';
                 while (i < lines.length && lines[i].trim().includes('|') && lines[i].trim() !== '') {
                     const cells = splitCells(lines[i].trim());
-                    tableHtml += '<tr class="bg-white/60 dark:bg-slate-800/40">';
+                    tableHtml += '<tr>';
                     for (let c = 0; c < headers.length; c++) {
-                        tableHtml += '<td class="px-2 py-1 text-slate-700 dark:text-slate-200">' + (cells[c] !== undefined ? cells[c] : '') + '</td>';
+                        tableHtml += '<td>' + (cells[c] !== undefined ? cells[c] : '') + '</td>';
                     }
                     tableHtml += '</tr>';
                     i++;

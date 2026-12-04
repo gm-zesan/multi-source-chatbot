@@ -119,8 +119,17 @@ class BusinessOverviewTool extends AbstractGovernedTool
 
         if (\App\Models\WorkspaceOrder::where('workspace_id', $workspaceId)->exists()) {
             $capturedBase = \App\Models\WorkspaceOrder::where('workspace_id', $workspaceId);
-            $allStatusOrdersCount = (int) (clone $capturedBase)->count();
-            $cancelledOrdersCount = (int) (clone $capturedBase)->whereIn('status', ['cancelled', 'refunded'])->count();
+            $capturedOrderNums = (clone $capturedBase)->pluck('order_number')->filter()->all();
+            $extraAnalyticsCount = (int) AnalyticsOrder::where('workspace_id', $workspaceId)
+                ->when(! empty($capturedOrderNums), fn ($q) => $q->whereNotIn('order_number', $capturedOrderNums))
+                ->count();
+            $extraAnalyticsCancelled = (int) AnalyticsOrder::where('workspace_id', $workspaceId)
+                ->whereIn('status', ['cancelled', 'refunded'])
+                ->when(! empty($capturedOrderNums), fn ($q) => $q->whereNotIn('order_number', $capturedOrderNums))
+                ->count();
+
+            $allStatusOrdersCount = (int) (clone $capturedBase)->count() + $extraAnalyticsCount;
+            $cancelledOrdersCount = (int) (clone $capturedBase)->whereIn('status', ['cancelled', 'refunded'])->count() + $extraAnalyticsCancelled;
             $pendingQuery = (clone $capturedBase)->whereNotIn('status', ['completed', 'delivered', 'cancelled', 'refunded']);
             if ($startDateTime !== null && $endDateTime !== null) {
                 $pendingQuery->whereBetween('created_at', [$startDateTime, $endDateTime]);

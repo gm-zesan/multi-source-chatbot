@@ -136,7 +136,9 @@ Route::middleware('auth')->prefix('dashboard')->group(function () {
 
     // ── 4.1 Executive Dashboard & System Cache ─────────────────────────
     Route::get('/', [DashboardController::class, 'dashboard'])->name('dashboard');
-    Route::get('/cache-clear', [DashboardController::class, 'cacheClear'])->name('cache-clear');
+    Route::post('/cache-clear', [DashboardController::class, 'cacheClear'])
+        ->name('cache-clear')
+        ->middleware('role:' . \App\Enums\RoleEnum::SUPERADMIN->value . '|' . \App\Enums\RoleEnum::ADMIN->value);
 
     // ── 4.2 Customer Conversations & Live Chat (External Customer Portal) 
     // ONLY for customer & business chatting (Strict zero internal leak)

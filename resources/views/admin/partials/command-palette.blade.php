@@ -87,13 +87,18 @@
                         </span>
                         <kbd class="text-2xs text-light-muted dark:text-dark-muted font-mono">T</kbd>
                     </button>
-                    <a href="{{ route('cache-clear') }}" class="palette-item flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-medium text-light-text dark:text-dark-text hover:bg-light-elevated dark:hover:bg-dark-elevated transition-colors" data-keywords="clear cache flush optimize artisan">
-                        <span class="flex items-center gap-2.5">
-                            <i class="ri-sparkling-2-line text-cyan-500 text-sm"></i>
-                            <span>Flush Application Cache</span>
-                        </span>
-                        <kbd class="text-2xs text-light-muted dark:text-dark-muted font-mono">C</kbd>
-                    </a>
+                    @if(auth()->user()?->hasAnyRole([\App\Enums\RoleEnum::SUPERADMIN->value, \App\Enums\RoleEnum::ADMIN->value]))
+                        <form method="POST" action="{{ route('cache-clear') }}" class="w-full">
+                            @csrf
+                            <button type="submit" class="palette-item w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-medium text-light-text dark:text-dark-text hover:bg-light-elevated dark:hover:bg-dark-elevated transition-colors" data-keywords="clear cache flush optimize artisan">
+                                <span class="flex items-center gap-2.5">
+                                    <i class="ri-sparkling-2-line text-cyan-500 text-sm"></i>
+                                    <span>Flush Application Cache</span>
+                                </span>
+                                <kbd class="text-2xs text-light-muted dark:text-dark-muted font-mono">C</kbd>
+                            </button>
+                        </form>
+                    @endif
                     <a href="{{ route('home') }}" target="_blank" class="palette-item flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-medium text-light-text dark:text-dark-text hover:bg-light-elevated dark:hover:bg-dark-elevated transition-colors" data-keywords="visit storefront customer view shop live">
                         <span class="flex items-center gap-2.5">
                             <i class="ri-external-link-line text-rose-500 text-sm"></i>
