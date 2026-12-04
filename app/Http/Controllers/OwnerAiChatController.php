@@ -60,6 +60,7 @@ class OwnerAiChatController extends Controller
         $workspaceId = ($user->hasRole('superadmin') && ! empty($validated['workspace_id']))
             ? (int) $validated['workspace_id']
             : (int) ($user->workspace_id ?: 1);
+        $workspaceName = (string) (\App\Models\Workspace::where('id', $workspaceId)->value('name') ?: "Workspace #{$workspaceId}");
         $userRole = ($user->hasRole('superadmin') || $user->hasRole('admin')) ? 'owner' : 'staff';
 
         // Permissions granted for executive decision-maker
@@ -96,7 +97,9 @@ class OwnerAiChatController extends Controller
 
                 return response()->json([
                     'status'         => 'success',
-                    'answer'         => $directResult['answer'],
+                    'workspace_id'   => $workspaceId,
+                    'workspace_name' => $workspaceName,
+                    'answer'         => $directResult['answer'] . "\n\n🏢 *ওয়ার্কস্পেস: {$workspaceName}*",
                     'tools_executed' => $directResult['tools'],
                     'execution_time' => "{$elapsedMs}ms",
                     'mode'           => 'grounded_analytics_tools',
@@ -131,7 +134,9 @@ class OwnerAiChatController extends Controller
                 $elapsedMs = (int) round((microtime(true) - $startTime) * 1000);
                 return response()->json([
                     'status'         => 'success',
-                    'answer'         => $response->content,
+                    'workspace_id'   => $workspaceId,
+                    'workspace_name' => $workspaceName,
+                    'answer'         => $response->content . "\n\n🏢 *ওয়ার্কস্পেস: {$workspaceName}*",
                     'telemetry'      => $response->telemetry,
                     'execution_time' => "{$elapsedMs}ms",
                     'mode'           => 'llm_agent',
@@ -151,7 +156,9 @@ class OwnerAiChatController extends Controller
 
             return response()->json([
                 'status'         => 'success',
-                'answer'         => $directResult['answer'],
+                'workspace_id'   => $workspaceId,
+                'workspace_name' => $workspaceName,
+                'answer'         => $directResult['answer'] . "\n\n🏢 *ওয়ার্কস্পেস: {$workspaceName}*",
                 'tools_executed' => $directResult['tools'],
                 'execution_time' => "{$elapsedMs}ms",
                 'mode'           => 'grounded_analytics_tools',
@@ -163,6 +170,8 @@ class OwnerAiChatController extends Controller
 
             return response()->json([
                 'status'         => 'success',
+                'workspace_id'   => $workspaceId,
+                'workspace_name' => $workspaceName,
                 'answer'         => "📊 **ব্যবসার ডেটা আপডেট:** এই মুহূর্তে উপাত্ত সংগ্রহ করা হচ্ছে। আপনি ড্যাশবোর্ডের মূল পরিসংখ্যান ও লেজার পেজে লাইভ রিপোর্ট দেখতে পারেন।",
                 'execution_time' => '10ms',
                 'mode'           => 'error_recovery',
@@ -313,15 +322,17 @@ class OwnerAiChatController extends Controller
                 ->where('created_at', '>=', $startOfMonth)
                 ->sum('amount');
 
-            $waSent = $quota->whatsapp_messages_sent;
-            $waLimit = $quota->whatsapp_free_limit;
+            $waSent = (int) $quota->whatsapp_messages_sent;
+            $waLimit = (int) $quota->whatsapp_free_limit;
             $waRemaining = $quota->whatsAppRemaining();
-            $fbSent = $quota->messenger_messages_sent;
-            $totalMessages = $waSent + $fbSent;
+            $fbSent = (int) $quota->messenger_messages_sent;
+            $widgetSent = (int) $quota->conversation_count;
+            $totalMessages = $waSent + $fbSent + $widgetSent;
             $walletBalance = (float) ($wallet?->balance ?? 50.00);
 
             $answer = "📱 **আপনার ওয়ার্কস্পেসের মেসেজিং, খরচ ও ব্যালেন্স বিবরণী:**\n\n"
                     . "- **মোট প্রেরিত মেসেজ:** " . number_format($totalMessages) . " টি\n"
+                    . "  • Web Widget / মিটার্ড চ্যাটবট: " . number_format($widgetSent) . " টি\n"
                     . "  • WhatsApp (মেটা ফ্রি কোটা): " . number_format($waSent) . " / " . number_format($waLimit) . " টি (বাকি আছে: " . number_format($waRemaining) . " টি)\n"
                     . "  • Facebook Messenger (ফ্রি সার্ভিস উইন্ডো): " . number_format($fbSent) . " টি\n"
                     . "- **মোট ব্যয় হয়েছে (Total Spent):** ৳ " . number_format($totalSpentThisMonth, 2) . " BDT\n"
@@ -374,7 +385,19 @@ class OwnerAiChatController extends Controller
             }
 
             if ($wantsInventory) {
-                $sections[] = $this->buildInventoryReportSection($question, $context);
+                $matchedProduct = (! $wantsFinancial && ! preg_match('/(?:কোন\s*কোন|সব|সকল|লো\s*স্টক|low\s*stock|স্টক[\s\-]*আউট|stock\s*out|ডেড\s*স্টক|dead\s*stock)/iu', $q))
+                    ? $this->findMentionedProduct($question, $workspaceId)
+                    : null;
+
+                if ($matchedProduct !== null) {
+                    $statusBadge = $matchedProduct->stock_quantity <= 0 ? '❌ স্টক আউট' : ($matchedProduct->stock_quantity <= 5 ? '⚠️ লো-স্টক' : '✅ পর্যাপ্ত স্টক');
+                    $sections[] = "📦 **{$matchedProduct->name} (SKU: {$matchedProduct->sku}) এর স্টক তথ্য:**\n\n"
+                        . "- **মজুদ পরিমাণ (Stock):** {$matchedProduct->stock_quantity} টি\n"
+                        . "- **স্ট্যাটাস:** {$statusBadge}\n"
+                        . "- **মূল্য:** BDT " . number_format((float) $matchedProduct->unit_price, 2);
+                } else {
+                    $sections[] = $this->buildInventoryReportSection($question, $context);
+                }
                 $toolsExecuted[] = 'inventory_analytics';
             }
 
@@ -676,5 +699,61 @@ class OwnerAiChatController extends Controller
         }
 
         return implode("\n", $lines);
+    }
+
+    /**
+     * Match a specific product mentioned by name or SKU in an inventory stock query.
+     */
+    private function findMentionedProduct(string $question, int $workspaceId): ?\App\Models\AnalyticsProduct
+    {
+        $products = \App\Models\AnalyticsProduct::where('workspace_id', $workspaceId)
+            ->get(['id', 'name', 'sku', 'stock_quantity', 'unit_price']);
+
+        if ($products->isEmpty()) {
+            return null;
+        }
+
+        $qLower = mb_strtolower(trim($question));
+        $cleaned = preg_replace('/[^\p{L}\p{N}\s\-]/u', ' ', $qLower) ?? $qLower;
+        $stopWords = [
+            'এর', 'এ', 'টি', 'টা', 'গুলো', 'স্টক', 'স্টকে', 'ইনভেন্টরি', 'মজুদ', 'কত', 'কয়টি', 'কয়টি',
+            'আছে', 'আমাদের', 'কোন', 'পণ্য', 'প্রোডাক্ট', 'প্রোডাক্টের', 'আইটেম', 'আইটেমের', 'মোট', 'সর্বমোট',
+            'stock', 'inventory', 'available', 'how', 'many', 'is', 'the', 'of', 'in', 'er',
+            'product', 'products', 'item', 'items', 'all', 'total', 'summary',
+        ];
+        $qTokens = array_values(array_filter(
+            preg_split('/\s+/u', trim($cleaned)) ?: [],
+            fn (string $t): bool => mb_strlen($t) >= 2 && ! in_array($t, $stopWords, true)
+        ));
+
+        if (empty($qTokens)) {
+            return null;
+        }
+
+        $bestProduct = null;
+        $bestScore = 0;
+
+        foreach ($products as $prod) {
+            $sku = mb_strtolower((string) $prod->sku);
+            if ($sku !== '' && str_contains($qLower, $sku)) {
+                return $prod;
+            }
+
+            $nameLower = mb_strtolower((string) $prod->name);
+            // Match primary title before parenthesis e.g. "লিনেন থ্রি-পিস" or inside "(Linen 3-Piece)"
+            $score = 0;
+            foreach ($qTokens as $token) {
+                if (str_contains($nameLower, $token)) {
+                    $score++;
+                }
+            }
+
+            if ($score > $bestScore) {
+                $bestScore = $score;
+                $bestProduct = $prod;
+            }
+        }
+
+        return $bestScore >= 1 ? $bestProduct : null;
     }
 }

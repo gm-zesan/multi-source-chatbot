@@ -386,4 +386,54 @@ class OwnerAiChatControllerTest extends TestCase
         $superRes->assertOk();
         $this->assertStringContainsString('Jamani Saree Special', $superRes->json('answer'));
     }
+
+    public function test_cfo_includes_widget_conversation_count_in_total_messages(): void
+    {
+        $quota = \App\Models\WorkspaceUsageQuota::currentForWorkspace($this->workspace->id);
+        $quota->conversation_count = 184;
+        $quota->save();
+
+        $res = $this->actingAs($this->owner)
+            ->postJson(route('owner-ai.ask'), [
+                'question' => 'আমার কয়টা মেসেজ গেছে?',
+            ]);
+
+        $res->assertOk();
+        $answer = (string) $res->json('answer');
+        $this->assertStringContainsString('184 টি', $answer);
+        $this->assertStringContainsString('Web Widget', $answer);
+    }
+
+    public function test_specific_product_stock_query_returns_single_product_stock(): void
+    {
+        AnalyticsProduct::create([
+            'workspace_id'      => $this->workspace->id,
+            'name'              => 'লিনেন থ্রি-পিস (Linen 3-Piece)',
+            'sku'               => 'LIN-3PC-03',
+            'stock_quantity'    => 15,
+            'unit_price'        => 2200.0,
+            'unit_cost'         => 1400.0,
+            'reorder_threshold' => 5,
+        ]);
+        AnalyticsProduct::create([
+            'workspace_id'      => $this->workspace->id,
+            'name'              => 'সিল্ক জামদানি শাড়ি (Silk Jamdani)',
+            'sku'               => 'JAM-SILK-01',
+            'stock_quantity'    => 0,
+            'unit_price'        => 4500.0,
+            'unit_cost'         => 3000.0,
+            'reorder_threshold' => 5,
+        ]);
+
+        $res = $this->actingAs($this->owner)
+            ->postJson(route('owner-ai.ask'), [
+                'question' => 'লিনেন থ্রি-পিস এর স্টক কত?',
+            ]);
+
+        $res->assertOk();
+        $answer = (string) $res->json('answer');
+        $this->assertStringContainsString('LIN-3PC-03', $answer);
+        $this->assertStringContainsString('15 টি', $answer);
+        $this->assertStringNotContainsString('JAM-SILK-01', $answer);
+    }
 }

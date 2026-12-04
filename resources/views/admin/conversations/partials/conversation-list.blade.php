@@ -1,5 +1,5 @@
-@foreach ($conversations as $conversation)
-    <a href="{{ route('conversations.show', $conversation) }}"
+@forelse ($conversations as $conversation)
+    <a href="{{ route('conversations.show', array_merge(['conversation' => $conversation->id], request()->only(['search', 'tag', 'status', 'assigned_to', 'page']))) }}"
         class="conversation-card flex items-center gap-2.5 px-2.5 py-2 mx-1.5 my-1 rounded-md transition-colors min-w-0 overflow-hidden {{ request()->routeIs('conversations.show') && request()->route('conversation')->id == $conversation->id ? 'active' : '' }}">
 
         <div class="w-8 h-8 rounded-full shrink-0 flex items-center justify-center font-bold text-xs bg-brand-500 text-white overflow-hidden">
@@ -67,7 +67,11 @@
             </div>
         </div>
     </a>
-@endforeach
+@empty
+    <div class="px-4 py-8 text-center text-xs text-light-muted dark:text-dark-muted">
+        No conversations found.
+    </div>
+@endforelse
 
 @if ($conversations->hasPages())
     <div class="p-2.5 border-t border-light-border dark:border-dark-border bg-light-surface/70 dark:bg-dark-surface/70">

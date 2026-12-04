@@ -444,8 +444,10 @@ HTML;
         // 5. Orchestrate Synchronous AI Decision & Tool Execution
         $outboundMessage = $this->supportService->handleConversation($conversation, $inboundMessage);
 
-        // 6. Record Subscription Quota Usage
-        $this->quotaService->recordConversationUsage($workspaceId);
+        // 6. Record Subscription Quota Usage & wallet deduction ONLY when AI actually replied
+        if ($outboundMessage !== null) {
+            $this->quotaService->recordConversationUsage($workspaceId);
+        }
 
         $reply = $outboundMessage?->body ?? 'ধন্যবাদ! আপনার বার্তাটি আমরা পেয়েছি। আমাদের প্রতিনিধি শীঘ্রই আপনার সাথে যোগাযোগ করবেন।';
         $reply = preg_replace('/\s*\[(?:Doc|doc)\s*\d+(?:\s*:[^\]]*)?\]/u', '', $reply) ?? $reply;

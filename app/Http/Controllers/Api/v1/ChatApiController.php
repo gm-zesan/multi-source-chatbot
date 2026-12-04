@@ -124,8 +124,10 @@ class ChatApiController extends Controller
         // 5. Orchestrate Synchronous AI Decision & Knowledge Retrieval
         $outboundMessage = $this->supportService->handleConversation($conversation, $inboundMessage);
 
-        // 6. Record Subscription Quota Usage
-        $this->quotaService->recordConversationUsage($workspace->id);
+        // 6. Record Subscription Quota Usage ONLY when AI actually replied
+        if ($outboundMessage !== null) {
+            $this->quotaService->recordConversationUsage($workspace->id);
+        }
 
         $reply = $outboundMessage?->body 
             ?? 'Thank you. We have received your query and will reply shortly.';

@@ -1,4 +1,13 @@
 {{-- Floating Owner Virtual CFO AI Chat Widget --}}
+@php
+    $cfoUser = Auth::user();
+    $isSuperAdminCfo = $cfoUser && $cfoUser->hasRole(\App\Enums\RoleEnum::SUPERADMIN->value);
+    $cfoWorkspaces = $isSuperAdminCfo
+        ? \App\Models\Workspace::where('is_active', true)->orderBy('id')->get(['id', 'name', 'slug'])
+        : collect();
+    $defaultCfoWsId = (int) (request()->query('workspace_id') ?: session('active_simulator_workspace_id') ?: session('simulator_workspace_id') ?: ($cfoUser?->workspace_id ?: 1));
+    $defaultCfoWsName = $cfoWorkspaces->firstWhere('id', $defaultCfoWsId)?->name ?? ($cfoUser?->workspace?->name ?? 'Workspace #' . $defaultCfoWsId);
+@endphp
 <div id="ownerAiWidgetRoot" style="bottom: {{ request()->routeIs('conversations.*') ? '5rem' : '1rem' }}; right: 1rem;" class="fixed {{ request()->routeIs('conversations.*') ? 'bottom-20' : 'bottom-4' }} right-4 z-50 flex flex-col items-end print:hidden">
 
     {{-- Chat Window (Initially Hidden, restored via localStorage if left open) --}}
@@ -27,6 +36,22 @@
                 </button>
             </div>
         </div>
+
+        @if($isSuperAdminCfo && $cfoWorkspaces->isNotEmpty())
+            <div class="px-3 py-2 bg-light-canvas/80 dark:bg-dark-canvas/80 border-b border-light-border dark:border-dark-border flex items-center justify-between gap-2 shrink-0">
+                <label for="ownerAiWorkspaceSelect" class="text-2xs font-medium text-light-muted dark:text-dark-muted whitespace-nowrap flex items-center gap-1">
+                    <i class="ri-building-2-line text-brand-500"></i>
+                    <span>Workspace:</span>
+                </label>
+                <select id="ownerAiWorkspaceSelect" onchange="handleOwnerAiWorkspaceChange(this.value)" class="app-select !h-7 !min-h-0 !py-0 !px-2 !text-2xs flex-1 bg-light-surface dark:bg-dark-surface border-light-border dark:border-dark-border text-light-text dark:text-dark-text">
+                    @foreach($cfoWorkspaces as $cfoWs)
+                        <option value="{{ $cfoWs->id }}" {{ $cfoWs->id === $defaultCfoWsId ? 'selected' : '' }}>
+                            {{ $cfoWs->name }} ({{ $cfoWs->slug }} · #{{ $cfoWs->id }})
+                        </option>
+                    @endforeach
+                </select>
+            </div>
+        @endif
 
         {{-- Messages Container (Populated dynamically and persisted via localStorage) --}}
         <div id="ownerAiMessages" class="flex-1 overflow-y-auto p-4 space-y-3 text-xs scrollbar">
@@ -66,9 +91,45 @@
 
 <script>
     // Workspace-isolated storage keys to prevent cross-account leak
-    const OWNER_AI_WS_ID = {{ (int)(Auth::user()?->workspace_id ?: 1) }};
-    const OWNER_AI_STORAGE_KEY = 'owner_ai_chat_history_v2_ws_' + OWNER_AI_WS_ID;
-    const OWNER_AI_OPEN_KEY = 'owner_ai_chat_open_ws_' + OWNER_AI_WS_ID;
+    const OWNER_AI_BASE_WS_ID = {{ $defaultCfoWsId }};
+    const OWNER_AI_IS_SUPERADMIN = {{ $isSuperAdminCfo ? 'true' : 'false' }};
+    const OWNER_AI_SELECTED_WS_KEY = 'owner_ai_selected_ws_v1';
+
+    function getOwnerAiWsId() {
+        if (OWNER_AI_IS_SUPERADMIN) {
+            const sel = document.getElementById('ownerAiWorkspaceSelect');
+            if (sel && sel.value) {
+                return Number(sel.value);
+            }
+        }
+        return OWNER_AI_BASE_WS_ID;
+    }
+
+    function getOwnerAiStorageKey() {
+        return 'owner_ai_chat_history_v2_ws_' + getOwnerAiWsId();
+    }
+
+    function getOwnerAiOpenKey() {
+        return 'owner_ai_chat_open_ws_' + OWNER_AI_BASE_WS_ID;
+    }
+
+    function handleOwnerAiWorkspaceChange(wsId) {
+        try {
+            localStorage.setItem(OWNER_AI_SELECTED_WS_KEY, String(wsId));
+        } catch (e) {}
+        loadOwnerAiHistoryForActiveWorkspace();
+        renderAllOwnerAiMessages();
+    }
+
+    function loadOwnerAiHistoryForActiveWorkspace() {
+        try {
+            const saved = localStorage.getItem(getOwnerAiStorageKey());
+            ownerAiChatMessages = saved ? JSON.parse(saved) : [];
+            if (!Array.isArray(ownerAiChatMessages)) ownerAiChatMessages = [];
+        } catch (e) {
+            ownerAiChatMessages = [];
+        }
+    }
 
     // In-memory messages array
     let ownerAiChatMessages = [];
@@ -127,6 +188,7 @@
                 `;
             } else if (msg.sender === 'bot') {
                 const formatted = formatSimpleMarkdown(msg.text);
+                const wsBadge = msg.workspaceName ? `<span class="text-3xs text-brand-500/80 font-medium">🏢 ${escapeHtml(msg.workspaceName)}</span>` : '';
                 const timeBadge = msg.execTime ? `<span class="text-3xs text-slate-400 font-mono">⚡ ${msg.execTime}</span>` : '';
                 html += `
                     <div class="flex items-start gap-2.5 animate-in fade-in">
@@ -137,7 +199,8 @@
                             <div class="prose prose-xs dark:prose-invert max-w-none text-xs leading-relaxed break-words overflow-x-auto">
                                 ${formatted}
                             </div>
-                            <div class="flex justify-end pt-1">
+                            <div class="flex items-center justify-between gap-2 pt-1">
+                                ${wsBadge}
                                 ${timeBadge}
                             </div>
                         </div>
@@ -152,22 +215,22 @@
 
     // Load history and open state from localStorage on page load
     function initOwnerAiWidget() {
-        try {
-            const saved = localStorage.getItem(OWNER_AI_STORAGE_KEY);
-            if (saved) {
-                ownerAiChatMessages = JSON.parse(saved);
-                if (!Array.isArray(ownerAiChatMessages)) ownerAiChatMessages = [];
-            }
-        } catch (e) {
-            console.warn('[VirtualCFO] Failed to load chat history:', e);
-            ownerAiChatMessages = [];
+        if (OWNER_AI_IS_SUPERADMIN) {
+            try {
+                const savedWs = localStorage.getItem(OWNER_AI_SELECTED_WS_KEY);
+                const sel = document.getElementById('ownerAiWorkspaceSelect');
+                if (savedWs && sel && Array.from(sel.options).some(o => o.value === savedWs)) {
+                    sel.value = savedWs;
+                }
+            } catch (e) {}
         }
 
+        loadOwnerAiHistoryForActiveWorkspace();
         renderAllOwnerAiMessages();
 
         try {
             const isInboxView = {{ request()->routeIs('conversations.*') ? 'true' : 'false' }};
-            const isOpen = localStorage.getItem(OWNER_AI_OPEN_KEY);
+            const isOpen = localStorage.getItem(getOwnerAiOpenKey());
             if (isOpen === 'true' && !isInboxView) {
                 toggleOwnerAiWidget(true, false);
             }
@@ -177,7 +240,7 @@
     // Persist messages array into localStorage
     function saveOwnerAiChatHistory() {
         try {
-            localStorage.setItem(OWNER_AI_STORAGE_KEY, JSON.stringify(ownerAiChatMessages));
+            localStorage.setItem(getOwnerAiStorageKey(), JSON.stringify(ownerAiChatMessages));
         } catch (e) {
             console.warn('[VirtualCFO] Failed to save chat history:', e);
         }
@@ -203,7 +266,7 @@
 
         if (persist) {
             try {
-                localStorage.setItem(OWNER_AI_OPEN_KEY, show ? 'true' : 'false');
+                localStorage.setItem(getOwnerAiOpenKey(), show ? 'true' : 'false');
             } catch (e) {}
         }
     }
@@ -219,7 +282,7 @@
     function clearOwnerAiChat() {
         ownerAiChatMessages = [];
         try {
-            localStorage.removeItem(OWNER_AI_STORAGE_KEY);
+            localStorage.removeItem(getOwnerAiStorageKey());
         } catch (e) {}
         renderAllOwnerAiMessages();
     }
@@ -278,7 +341,8 @@
                 },
                 body: JSON.stringify({ 
                     question: question,
-                    history: recentHistory
+                    history: recentHistory,
+                    workspace_id: OWNER_AI_IS_SUPERADMIN ? getOwnerAiWsId() : undefined
                 })
             });
 
@@ -291,6 +355,7 @@
                 ownerAiChatMessages.push({
                     sender: 'bot',
                     text: data.answer,
+                    workspaceName: data.workspace_name || null,
                     execTime: data.execution_time
                 });
                 saveOwnerAiChatHistory();

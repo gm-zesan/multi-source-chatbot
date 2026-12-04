@@ -177,10 +177,24 @@ class ChatSimulatorController extends Controller
 
         // ── Direct Agent Mode Routing for Superadmin Diagnostics ───────
         if ($agentMode === 'cfo') {
+            $cfoHistory = $conversation->messages()
+                ->where('id', '<', $conversation->messages()->max('id') ?? 0)
+                ->latest('id')
+                ->take(6)
+                ->get()
+                ->reverse()
+                ->map(fn ($m) => [
+                    'role' => $m->direction === 'inbound' ? 'user' : 'assistant',
+                    'text' => mb_substr(trim((string) $m->body), 0, 1900),
+                ])
+                ->values()
+                ->all();
+
             $ownerAiController = app(\App\Http\Controllers\OwnerAiChatController::class);
             $cfoResponse = $ownerAiController->ask(new Request([
                 'question'     => $query,
                 'workspace_id' => $workspaceId,
+                'history'      => $cfoHistory,
             ]));
             $cfoData = $cfoResponse->getData(true);
 

@@ -391,5 +391,94 @@ class Round10BugFixesRegressionTest extends TestCase
         $res->assertOk();
         $res->assertSee('Rahim Uddin');
         $res->assertDontSee('Karim Mia');
+
+        $updatePerm = \Spatie\Permission\Models\Permission::firstOrCreate(
+            [
+                'name'       => \App\Enums\Permissions\ConversationPermission::UPDATE->value,
+                'guard_name' => 'web',
+            ],
+            [
+                'display_name' => 'Update Conversations',
+                'module'       => 'conversation',
+            ]
+        );
+        $user->givePermissionTo($updatePerm);
+
+        // show() preserves ?search= sidebar filter and renders paused banner when AI is paused
+        $rahimConv = \App\Models\Conversation::where('customer_name', 'Rahim Uddin')->firstOrFail();
+        $showRes = $this->actingAs($user)->get('/dashboard/conversations/' . $rahimConv->id . '?search=Rahim');
+        $showRes->assertOk()->assertSee('Rahim Uddin')->assertDontSee('Karim Mia');
+
+        // Re-analyze on a Banglish thread preserves Bengali executive summary
+        \App\Models\Message::create([
+            'conversation_id' => $rahimConv->id,
+            'direction'       => 'inbound',
+            'type'            => 'text',
+            'body'            => 'apnader package er dam koto?',
+            'status'          => 'sent',
+        ]);
+
+        $reanalyzeRes = $this->actingAs($user)->postJson(route('conversations.regenerate-intelligence', $rahimConv));
+        $reanalyzeRes->assertOk()->assertJsonPath('success', true);
+        $this->assertMatchesRegularExpression('/[\x{0980}-\x{09FF}]/u', (string) $reanalyzeRes->json('summary'));
+        $this->assertContains('price_inquiry', (array) $reanalyzeRes->json('tags'));
+
+        // Wildcard search characters (%) must be escaped and not match all rows
+        $wildcardRes = $this->actingAs($user)->get('/dashboard/conversations?search=' . urlencode('%'));
+        $wildcardRes->assertOk()->assertSee('No conversations found.');
+
+        // Pausing AI shows persistent banner on thread reload
+        $this->actingAs($user)->postJson(route('conversations.toggle-ai', $rahimConv))->assertOk()->assertJsonPath('is_ai_paused', true);
+        $pausedShow = $this->actingAs($user)->get(route('conversations.show', $rahimConv));
+        $pausedShow->assertOk()->assertSee('id="ai-paused-banner" class=" px-3', false);
+
+        // Even superadmin cannot assign a conversation to a regular user from another workspace
+        Role::firstOrCreate(['name' => RoleEnum::SUPERADMIN->value, 'guard_name' => 'web']);
+        $superadmin = User::factory()->create(['workspace_id' => $ws->id]);
+        $superadmin->assignRole(RoleEnum::SUPERADMIN->value);
+        $otherWs = Workspace::create(['name' => 'Other Store', 'slug' => 'other-store']);
+        $otherUser = User::factory()->create(['workspace_id' => $otherWs->id]);
+
+        $assignRes = $this->actingAs($superadmin)->post(route('conversations.assign', $rahimConv), [
+            'assigned_to_user_id' => $otherUser->id,
+        ]);
+        $assignRes->assertStatus(403);
+    }
+
+    public function test_paused_widget_conversation_does_not_deduct_wallet_or_increment_quota(): void
+    {
+        [$ws] = $this->createOwnerWorkspace();
+        $channel = \App\Models\Channel::firstOrCreate(['slug' => 'website'], ['name' => 'Website Widget', 'is_active' => true]);
+        $account = \App\Models\ChannelAccount::create([
+            'workspace_id' => $ws->id,
+            'channel_id'   => $channel->id,
+            'name'         => 'Web Widget',
+            'external_id'  => 'widget_pause_test_1',
+            'access_token' => 'dummy_tok',
+            'is_active'    => true,
+        ]);
+
+        $wallet = app(\App\Services\Billing\WorkspaceWalletService::class)->getOrCreateWallet($ws);
+        $initialBalance = (float) $wallet->balance;
+
+        $conv = \App\Models\Conversation::create([
+            'channel_account_id' => $account->id,
+            'external_user_id'   => 'vis_paused_1',
+            'customer_name'      => 'Paused Visitor',
+            'last_message'       => 'hi',
+            'last_message_at'    => now(),
+            'last_direction'     => 'inbound',
+        ]);
+        $conv->pauseAi();
+
+        $res = $this->postJson('/api/widget/chat', [
+            'channel_account_id' => $account->id,
+            'visitor_id'         => 'vis_paused_1',
+            'text'               => 'Hello while paused?',
+        ]);
+
+        $res->assertOk()->assertJsonPath('ai_paused', true);
+        $this->assertSame($initialBalance, (float) $wallet->fresh()->balance);
+        $this->assertSame(0, (int) \App\Models\WorkspaceUsageQuota::currentForWorkspace($ws->id)->conversation_count);
     }
 }

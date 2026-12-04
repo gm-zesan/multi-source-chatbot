@@ -90,6 +90,7 @@ class LeadIntelligenceService
         $pricePatterns = [
             'দাম কত', 'কত টাকা', 'price', 'টাকা', 'rate', 'cost', 'খরচ', 'discount', 'অফার', 'কম রাখা',
             'কমানো যাবে', 'delivery charge', 'ডেলিভারি চার্জ', 'শিপিং চার্জ', 'how much', 'offer', 'charge',
+            'dam koto', 'koto dam', 'er dam', 'koto taka', 'pricing', 'package er dam',
         ];
         if ($this->matchesAny($lowerCustomerText, $pricePatterns)) {
             $detectedTags[] = LeadTagEnum::PRICE_INQUIRY->value;
@@ -126,7 +127,7 @@ class LeadIntelligenceService
         $detectedTags = array_values(array_unique($detectedTags));
 
         // 4. Generate 1-2 Sentence AI Executive Summary
-        $summary = $this->generateConversationSummary($conversation, $detectedTags, $lowerCustomerText);
+        $summary = $this->generateConversationSummary($conversation, $detectedTags, $lowerCustomerText . ' ' . $lowerAllText);
 
         // 5. Persist to Conversation with Manager Handoff Evidence
         $fillData = [
@@ -203,7 +204,8 @@ class LeadIntelligenceService
     protected function generateConversationSummary(Conversation $conversation, array $tags, string $customerText): string
     {
         $customerName = $conversation->customer_name ?: 'Visitor';
-        $isBengali = (bool) preg_match('/[\x{0980}-\x{09FF}]/u', $customerText);
+        $isBengali = (bool) preg_match('/[\x{0980}-\x{09FF}]/u', $customerText)
+            || (bool) preg_match('/\b(?:apnader|amader|dam|koto|taka|ache|kinte|chai|keno|lagbe|korbo|kobe|pabo)\b/iu', $customerText);
 
         if (in_array(LeadTagEnum::ORDER_PLACED->value, $tags, true)) {
             $latestOrder = $conversation->orders()->latest('id')->first();
