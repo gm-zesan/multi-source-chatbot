@@ -205,16 +205,18 @@ class KnowledgeDocumentService
                 return $doc->formattedFileSize();
             })
             ->addColumn('mime_type', function (KnowledgeDocument $doc) {
-                return '<span class="badge bg-light text-dark border">' . e($doc->mime_type) . '</span>';
+                return '<span class="app-badge app-badge-pill app-badge-secondary font-mono">' . e($doc->mime_type) . '</span>';
             })
             ->addColumn('sheets_count', function (KnowledgeDocument $doc) {
                 $count = (int) ($doc->sheets_count ?: 1);
                 if ($count > 1) {
                     $sheetNames = $doc->metadata['sheets'] ?? [];
                     $titleAttr = ! empty($sheetNames) ? implode(', ', $sheetNames) : "{$count} sheets";
-                    return '<span class="badge bg-primary" title="' . e($titleAttr) . '">' . $count . ' sheets</span>';
+                    return '<span class="app-badge app-badge-pill app-badge-primary font-mono" title="' . e($titleAttr) . '">'
+                        . '<i class="ri-stack-line"></i><span>' . $count . ' sheets</span></span>';
                 }
-                return '<span class="badge bg-light text-dark border">1 sheet</span>';
+                return '<span class="app-badge app-badge-pill app-badge-secondary font-mono">'
+                    . '<i class="ri-file-list-line"></i><span>1 sheet</span></span>';
             })
             ->addColumn('created_at', function (KnowledgeDocument $doc) {
                 return $doc->created_at ? $doc->created_at->format('M d, Y H:i') : '-';

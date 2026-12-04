@@ -67,9 +67,11 @@ class AgentContext
         public readonly float $timeoutSeconds = 4.0,
         public readonly ?Conversation $conversation = null,
         ?string $correlationId = null,
+        ?User $user = null,
     ) {
         $this->startedAt = hrtime(true) / 1e9;
         $this->correlationId = $correlationId ?? (string) Str::uuid();
+        $this->user = $user;
 
         // Enforce fail-closed boundary on construction: workspace must be positive integer
         if ($this->serverControlledContext->workspaceId <= 0) {

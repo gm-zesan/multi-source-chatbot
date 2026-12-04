@@ -1,6 +1,14 @@
+@php
+    $sidebarBaseUrl = request()->routeIs('conversations.show') && request()->route('conversation')
+        ? route('conversations.show', ['conversation' => request()->route('conversation')->id])
+        : route('conversations.index');
+    $clearSearchUrl = request()->routeIs('conversations.show') && request()->route('conversation')
+        ? route('conversations.show', array_merge(['conversation' => request()->route('conversation')->id], request()->except(['search', 'page', 'conversation'])))
+        : route('conversations.index', request()->except(['search', 'page']));
+@endphp
 <div class="sidebar-wrapper flex flex-col h-full overflow-hidden">
     <div class="search-box-wrapper h-14 min-h-[56px] max-h-[56px] flex items-center px-3 border-b border-light-border dark:border-dark-border bg-light-surface dark:bg-dark-surface shrink-0">
-        <form id="conversation-search-form" action="{{ route('conversations.index') }}" method="GET" class="search-box relative w-full">
+        <form id="conversation-search-form" action="{{ $sidebarBaseUrl }}" method="GET" class="search-box relative w-full">
             @if(request()->filled('tag'))
                 <input type="hidden" name="tag" value="{{ request('tag') }}">
             @endif
@@ -10,23 +18,22 @@
             @if(request()->filled('assigned_to'))
                 <input type="hidden" name="assigned_to" value="{{ request('assigned_to') }}">
             @endif
-            <i class="ri-search-line absolute left-2.5 top-1/2 -translate-y-1/2 text-light-muted dark:text-dark-muted text-xs"></i>
+            <i class="ri-search-line"></i>
             <input
                 type="text"
                 id="conversation-search-input"
                 name="search"
                 value="{{ request('search') }}"
                 autocomplete="off"
-                class="app-input w-full !h-8 !pl-8 {{ request()->filled('search') ? '!pr-8' : '!pr-2' }} !text-xs bg-light-canvas dark:bg-dark-canvas border-light-border dark:border-dark-border text-light-text dark:text-dark-text placeholder:text-light-muted dark:placeholder:text-dark-muted"
+                class="app-input w-full !h-8 !text-xs bg-light-canvas dark:bg-dark-canvas border-light-border dark:border-dark-border text-light-text dark:text-dark-text placeholder:text-light-muted dark:placeholder:text-dark-muted"
                 placeholder="Search conversations...">
-            @if(request()->filled('search'))
-                <a href="{{ route('conversations.index', request()->except(['search', 'page'])) }}"
-                   title="Clear search"
-                   aria-label="Clear search"
-                   class="absolute right-1.5 top-1/2 -translate-y-1/2 z-10 inline-flex items-center justify-center w-6 h-6 rounded text-light-muted hover:text-light-text dark:text-dark-muted dark:hover:text-dark-text text-sm leading-none">
-                    <i class="ri-close-circle-line pointer-events-none"></i>
-                </a>
-            @endif
+            <a id="conversation-search-clear"
+               href="{{ $clearSearchUrl }}"
+               title="Clear search"
+               aria-label="Clear search"
+               class="search-clear-btn {{ request()->filled('search') ? 'inline-flex' : 'hidden' }} rounded text-light-muted hover:text-light-text dark:text-dark-muted dark:hover:text-dark-text text-sm leading-none">
+                <i class="ri-close-circle-line pointer-events-none"></i>
+            </a>
         </form>
     </div>
 
@@ -67,24 +74,92 @@
     (function () {
         const searchForm = document.getElementById('conversation-search-form');
         const searchInput = document.getElementById('conversation-search-input');
-        if (!searchForm || !searchInput) return;
+        const clearLink = document.getElementById('conversation-search-clear');
+        const listContainer = document.querySelector('.conversation-list');
+        if (!searchForm || !searchInput || !listContainer) return;
 
-        const initialQuery = (searchInput.value || '').trim();
         let debounceTimer = null;
+        let activeController = null;
+        let latestSeq = 0;
+
+        function buildTargetUrl(rawValue, includePartial) {
+            const url = new URL(searchForm.action, window.location.origin);
+            const params = new URLSearchParams();
+            searchForm.querySelectorAll('input[type="hidden"]').forEach(function (inp) {
+                if (inp.value) params.set(inp.name, inp.value);
+            });
+            const trimmed = rawValue.trim();
+            if (trimmed !== '') {
+                params.set('search', trimmed);
+            }
+            if (includePartial) {
+                params.set('partial', '1');
+            }
+            url.search = params.toString();
+            return url;
+        }
+
+        async function runLiveServerSearch(rawValue) {
+            const seq = ++latestSeq;
+            const fetchUrl = buildTargetUrl(rawValue, true);
+            const cleanUrl = buildTargetUrl(rawValue, false);
+
+            if (activeController) {
+                activeController.abort();
+            }
+            activeController = new AbortController();
+
+            try {
+                const res = await fetch(fetchUrl.toString(), {
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                    signal: activeController.signal,
+                });
+                if (!res.ok || seq !== latestSeq) return;
+
+                const html = await res.text();
+                if (seq !== latestSeq) return;
+
+                listContainer.innerHTML = html;
+                window.history.replaceState({}, '', cleanUrl.toString());
+            } catch (e) {
+                if (e.name !== 'AbortError') {
+                    console.warn('[InboxSearch] Fetch fallback:', e);
+                }
+            }
+        }
+
+        if (clearLink) {
+            clearLink.addEventListener('click', function (e) {
+                e.preventDefault();
+                clearTimeout(debounceTimer);
+                searchInput.value = '';
+                clearLink.classList.add('hidden');
+                clearLink.classList.remove('inline-flex');
+                window.history.replaceState({}, '', buildTargetUrl('', false).toString());
+                runLiveServerSearch('');
+                searchInput.focus();
+            });
+        }
+
+        searchForm.addEventListener('submit', function (e) {
+            e.preventDefault();
+            clearTimeout(debounceTimer);
+            runLiveServerSearch(searchInput.value);
+        });
 
         searchInput.addEventListener('input', function () {
-            const q = this.value.trim().toLowerCase();
-            document.querySelectorAll('.conversation-list .conversation-card').forEach(function (card) {
-                const text = (card.textContent || '').toLowerCase();
-                card.style.display = (q === '' || text.includes(q)) ? '' : 'none';
-            });
+            const val = this.value;
+            const trimmed = val.trim().toLowerCase();
+
+            if (clearLink) {
+                clearLink.classList.toggle('hidden', trimmed === '');
+                clearLink.classList.toggle('inline-flex', trimmed !== '');
+            }
 
             clearTimeout(debounceTimer);
-            if (this.value.trim() !== initialQuery) {
-                debounceTimer = setTimeout(function () {
-                    searchForm.submit();
-                }, 450);
-            }
+            debounceTimer = setTimeout(function () {
+                runLiveServerSearch(val);
+            }, 300);
         });
     })();
 </script>

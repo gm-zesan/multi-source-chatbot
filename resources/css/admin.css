@@ -341,10 +341,34 @@
         text-transform: capitalize !important;
     }
 
+    .app-badge-pill {
+        border-radius: 9999px !important;
+        padding: 0.25rem 0.625rem !important;
+        gap: 0.35rem !important;
+    }
+
     .app-badge-primary {
         background-color: rgba(2, 132, 199, 0.15) !important;
         color: #38BDF8 !important;
         border-color: rgba(2, 132, 199, 0.3) !important;
+    }
+
+    .app-badge-purple {
+        background-color: rgba(139, 92, 246, 0.16) !important;
+        color: #A78BFA !important;
+        border-color: rgba(139, 92, 246, 0.32) !important;
+    }
+
+    html:not(.dark) .app-badge-primary {
+        color: #0369A1 !important;
+    }
+
+    html:not(.dark) .app-badge-purple {
+        color: #6D28D9 !important;
+    }
+
+    html:not(.dark) .app-badge-success {
+        color: #047857 !important;
     }
 
     .app-badge-success {

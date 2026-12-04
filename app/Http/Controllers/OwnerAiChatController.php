@@ -86,8 +86,42 @@ class OwnerAiChatController extends Controller
         $history = $validated['history'] ?? [];
         $startTime = microtime(true);
 
+        // ── Fast-path: Pure greetings & short acknowledgements (strictly Bengali or English, zero CJK/IDs) ──
+        $normalizedGreeting = trim(preg_replace('/[.!?,।]+$/u', '', mb_strtolower($question)) ?? '');
+        if (preg_match(
+            '/^(?:হ্যালো|হাই|সালাম|আসসালামু\s*আলাইকুম|নমস্কার|শুভ\s*(?:সকাল|দুপুর|বিকাল|সন্ধ্যা|রাত্রি)|কেমন\s*(?:আছো|আছেন)|ভালো\s*আছো|ধন্যবাদ|থ্যাংকস|ওকে|ঠিক\s*আছে|hello|hi|hey|assalamu\s*alaikum|good\s*(?:morning|afternoon|evening)|how\s*are\s*you|ok|okay|thanks|thank\s*you)$/iu',
+            $normalizedGreeting
+        )) {
+            $isEnglishGreeting = (bool) preg_match('/^(?:hello|hi|hey|good\s*(?:morning|afternoon|evening)|how\s*are\s*you)$/i', $normalizedGreeting);
+            $isAck = (bool) preg_match('/^(?:ধন্যবাদ|থ্যাংকস|ওকে|ঠিক\s*আছে|ok|okay|thanks|thank\s*you)$/iu', $normalizedGreeting);
+
+            if ($isAck) {
+                $greetingAnswer = "👍 ঠিক আছে! **{$workspaceName}**-এর সেলস, প্রফিট ও মার্জিন, ইনভেন্টরি স্টক, প্রোডাক্ট লিস্ট বা মেসেজ/ওয়ালেট হিসাব সম্পর্কে যেকোনো প্রশ্ন করতে পারেন।";
+            } elseif ($isEnglishGreeting) {
+                $greetingAnswer = "👋 Hello! I'm the Virtual CFO & Business Intelligence Assistant for **{$workspaceName}**.\n\nYou can ask me about today's sales, profit & margins, inventory stock, the product catalog list, customer insights, or messaging/wallet usage. How can I help?";
+            } else {
+                $greetingAnswer = "👋 স্বাগতম! আমি **{$workspaceName}**-এর ভার্চুয়াল সিএফও (Virtual CFO) ও বিজনেস ইন্টেলিজেন্স অ্যাসিস্ট্যান্ট।\n\nআপনি আমাকে আজকের সেলস, প্রফিট ও মার্জিন, ইনভেন্টরি স্টক, প্রোডাক্ট লিস্ট, কাস্টমার ইনসাইটস বা মেসেজ ও ওয়ালেট হিসাব সম্পর্কে জিজ্ঞাসা করতে পারেন। কীভাবে সাহায্য করতে পারি?";
+            }
+
+            $elapsedMs = (int) round((microtime(true) - $startTime) * 1000);
+
+            return response()->json([
+                'status'         => 'success',
+                'workspace_id'   => $workspaceId,
+                'workspace_name' => $workspaceName,
+                'answer'         => $greetingAnswer . "\n\n🏢 *ওয়ার্কস্পেস: {$workspaceName}*",
+                'tools_executed' => [],
+                'execution_time' => "{$elapsedMs}ms",
+                'mode'           => 'grounded_greeting',
+            ]);
+        }
+
         $qLower = mb_strtolower($question);
-        $isDeterministicTarget = (bool) preg_match('/(?:আজকের|yesterday|গতকাল|গত\s*৭|সেলস|sales|বিক্রি|রেভিনিউ|revenue|প্রফিট|লাভ|মার্জিন|profit|margin|cogs|লাভ-ক্ষতি|স্টক|stock|ইনভেন্টরি|inventory|ডেড\s*স্টক|dead\s*stock|টপ|সেরা|বেশি\s*বিক্রি|চলছে|বাকি|due|ডিউ|কাস্টমার|balance|মেসেজ|message|কোটা|quota|খরচ|spend|ওয়ালেট|wallet|এটার|এটির|এর|ঐ)/iu', $qLower);
+        $isPricingAdviceQuery = (bool) preg_match('/(?:রাখব|রাখা\s*উচিত|উচিত|বাড়ান|বাড়াব|কমান|কমাব|কত\s*হলে|should|strategy|পরামর্শ|ধারণা|কেমন\s*হওয়া)/iu', $qLower);
+        $isDeterministicTarget = ! $isPricingAdviceQuery && (
+            (bool) preg_match('/(?:আজকের|yesterday|গতকাল|গত\s*৭|সেলস|sales|বিক্রি|রেভিনিউ|revenue|প্রফিট|লাভ|মার্জিন|profit|margin|cogs|লাভ-ক্ষতি|স্টক|stock|ইনভেন্টরি|inventory|ডেড\s*স্টক|dead\s*stock|টপ|সেরা|বেশি\s*বিক্রি|চলছে|বাকি|due|ডিউ|কাস্টমার|balance|মেসেজ|message|কোটা|quota|খরচ|spend|ওয়ালেট|wallet|দাম|মূল্য|price|তালিকা|লিস্ট|price\s*list|product\s*list|catalog|ক্যাটালগ|এটার|এটির|এর|ঐ)/iu', $qLower)
+            || $this->findMentionedProduct($this->extractProductQueryTokens($question), $question, $workspaceId) !== null
+        );
 
         // ── Fast-path: Grounded Analytics & CFO Engine for precise real-time database figures (Instant 0-latency) ──
         if ($isDeterministicTarget) {
@@ -127,20 +161,29 @@ class OwnerAiChatController extends Controller
         }
 
         try {
-            // Second attempt: Run Governed LLM Agent via AgentRuntimeEngine
-            $response = $this->runtimeEngine->run($this->agent, $contextualPrompt, $context);
+            // Second attempt: Run Governed LLM Agent via AgentRuntimeEngine with generous multi-step timeout budget
+            $llmContext = new AgentContext(
+                serverControlledContext: $scc,
+                maxIterations: 3,
+                timeoutSeconds: 15.0,
+                user: $user,
+            );
+            $response = $this->runtimeEngine->run($this->agent, $contextualPrompt, $llmContext);
 
             if ($response->isSuccess() && ! empty($response->content)) {
-                $elapsedMs = (int) round((microtime(true) - $startTime) * 1000);
-                return response()->json([
-                    'status'         => 'success',
-                    'workspace_id'   => $workspaceId,
-                    'workspace_name' => $workspaceName,
-                    'answer'         => $response->content . "\n\n🏢 *ওয়ার্কস্পেস: {$workspaceName}*",
-                    'telemetry'      => $response->telemetry,
-                    'execution_time' => "{$elapsedMs}ms",
-                    'mode'           => 'llm_agent',
-                ]);
+                $cleanContent = trim((string) preg_replace('/[\x{4E00}-\x{9FFF}\x{3400}-\x{4DBF}\x{3000}-\x{303F}]+/u', '', $response->content));
+                if ($cleanContent !== '') {
+                    $elapsedMs = (int) round((microtime(true) - $startTime) * 1000);
+                    return response()->json([
+                        'status'         => 'success',
+                        'workspace_id'   => $workspaceId,
+                        'workspace_name' => $workspaceName,
+                        'answer'         => $cleanContent . "\n\n🏢 *ওয়ার্কস্পেস: {$workspaceName}*",
+                        'telemetry'      => $response->telemetry,
+                        'execution_time' => "{$elapsedMs}ms",
+                        'mode'           => 'llm_agent',
+                    ]);
+                }
             }
         } catch (\Throwable $e) {
             Log::info('[OwnerAiChatController] LLM execution bypassed or threw error, falling back to deterministic tool engine', [
@@ -240,17 +283,25 @@ class OwnerAiChatController extends Controller
             }
         }
 
-        // Detect if query is a follow-up referring to an entity from previous turn
-        $hasAnaphora = (bool) preg_match('/(?:এটার|এটির|এর|এগুলো|এই|ঐ|তার|it|this|that|its|these|item|product)/iu', $q);
+        // Detect if query is a follow-up referring to an entity from previous turn (excluding generic postposition 'এর')
+        $explicitTokens = $this->extractProductQueryTokens($question);
+        $hasAnaphora = empty($explicitTokens)
+            && (bool) preg_match('/(?:এটার|এটির|এগুলোর|ওটার|ওটির|এটি|ওটি|তার|\bit\b|\bthis\b|\bthat\b|\bits\b)/iu', $q);
 
-        // Try extracting previous product name if mentioned (e.g. **Silk Panjabi Navy Blue**)
+        // Try extracting previous product SKU or clean name from previous assistant reply
+        $previousProductSku = null;
         $previousProductName = null;
-        if ($hasAnaphora && ! empty($lastAssistantText)) {
+        if ($hasAnaphora && ! empty($lastAssistantText) && ! str_contains($this->normalizeProductText($lastAssistantText), $this->normalizeProductText('পাওয়া যায়নি'))) {
+            if (preg_match('/\(SKU:\s*([^)]+)\)/iu', $lastAssistantText, $skuMatch)) {
+                $previousProductSku = trim($skuMatch[1]);
+            }
+
             if (preg_match_all('/\*\*(.*?)\*\*/u', $lastAssistantText, $matches)) {
                 foreach ($matches[1] as $candidate) {
                     $c = trim($candidate);
-                    // Filter out non-product header words
-                    if (! preg_match('/(?:সারাংশ|বিক্রয়|স্বাস্থ্য|শীর্ষ|Overview|Analytics|স্ট্যাটাস|রেভিনিউ|Executive|ব্যালেন্স)/iu', $c)) {
+                    $c = preg_replace('/\s*\(SKU:\s*[^)]+\)\s*(?:এর\s*(?:স্টক|মূল্য ও স্টক)\s*তথ্য:?)?$/iu', '', $c) ?? $c;
+                    $c = trim(rtrim($c, ':'));
+                    if ($c !== '' && ! preg_match('/(?:সারাংশ|বিক্রয়|স্বাস্থ্য|শীর্ষ|Overview|Analytics|স্ট্যাটাস|রেভিনিউ|Executive|ব্যালেন্স|মজুদ পরিমাণ|মূল্য|প্রোডাক্ট খুঁজে পাওয়া যায়নি|ক্যাটালগে থাকা পণ্য)/iu', $c)) {
                         $previousProductName = $c;
                         break;
                     }
@@ -258,25 +309,43 @@ class OwnerAiChatController extends Controller
             }
         }
 
-        // Context follow-up for specific product stock inquiry (e.g. "এটার স্টক কত?")
-        if ($previousProductName && preg_match('/(?:স্টক|stock|ইনভেন্টরি|কয়টি|মজুদ|available|বাকি)/iu', $q)) {
-            $product = \App\Models\AnalyticsProduct::where('workspace_id', $workspaceId)
-                ->where(function ($query) use ($previousProductName) {
-                    $query->where('name', 'like', "%{$previousProductName}%")
-                          ->orWhere('sku', 'like', "%{$previousProductName}%");
-                })
-                ->first();
+        // Context follow-up for specific product stock or price inquiry (e.g. "এটার স্টক কত?", "এটার দাম কত?")
+        $wantsFollowUpStock = (bool) preg_match('/(?:স্টক|stock|ইনভেন্টরি|কয়টি|মজুদ|available|বাকি)/iu', $q);
+        $wantsFollowUpPrice = (bool) preg_match('/(?:দাম|মূল্য|price|dam|koto\s*taka|টাকা)/iu', $q);
+        if ($hasAnaphora && ($wantsFollowUpStock || $wantsFollowUpPrice)) {
+            if ($previousProductSku !== null || $previousProductName !== null) {
+                $product = \App\Models\AnalyticsProduct::where('workspace_id', $workspaceId)
+                    ->where(function ($query) use ($previousProductSku, $previousProductName) {
+                        if ($previousProductSku !== null && $previousProductSku !== '') {
+                            $query->where('sku', $previousProductSku);
+                        }
+                        if ($previousProductName !== null && $previousProductName !== '') {
+                            $method = ($previousProductSku !== null && $previousProductSku !== '') ? 'orWhere' : 'where';
+                            $query->{$method}('name', 'like', "%{$previousProductName}%")
+                                  ->orWhere('sku', 'like', "%{$previousProductName}%");
+                        }
+                    })
+                    ->first();
 
-            if ($product) {
-                $statusBadge = $product->stock_quantity <= 0 ? '❌ স্টক আউট' : ($product->stock_quantity <= 5 ? '⚠️ লো-স্টক' : '✅ পর্যাপ্ত স্টক');
-                $answer = "📦 **{$product->name} (SKU: {$product->sku}) এর স্টক তথ্য:**\n\n"
-                        . "- **মজুদ পরিমাণ (Stock):** {$product->stock_quantity} টি\n"
-                        . "- **স্ট্যাটাস:** {$statusBadge}\n"
-                        . "- **মূল্য:** BDT " . number_format((float) $product->unit_price, 2) . "\n\n"
-                        . "💡 *টিপস: পূর্ববর্তী প্রসঙ্গের রেফারেন্সে '{$product->name}'-এর স্টক উপাত্ত দেখানো হয়েছে।*";
+                if ($product) {
+                    $statusBadge = $product->stock_quantity <= 0 ? '❌ স্টক আউট' : ($product->stock_quantity <= 5 ? '⚠️ লো-স্টক' : '✅ পর্যাপ্ত স্টক');
+                    $heading = $wantsFollowUpPrice && ! $wantsFollowUpStock
+                        ? "💰 **{$product->name} (SKU: {$product->sku}) এর মূল্য ও স্টক তথ্য:**"
+                        : "📦 **{$product->name} (SKU: {$product->sku}) এর স্টক তথ্য:**";
+                    $answer = "{$heading}\n\n"
+                            . "- **মূল্য:** BDT " . number_format((float) $product->unit_price, 2) . "\n"
+                            . "- **মজুদ পরিমাণ (Stock):** {$product->stock_quantity} টি\n"
+                            . "- **স্ট্যাটাস:** {$statusBadge}\n\n"
+                            . "💡 *টিপস: পূর্ববর্তী প্রসঙ্গের রেফারেন্সে '{$product->name}'-এর তথ্য দেখানো হয়েছে।*";
 
-                return ['answer' => $answer, 'tools' => ['contextual_product_stock']];
+                    return ['answer' => $answer, 'tools' => ['contextual_product_stock']];
+                }
             }
+
+            return [
+                'answer' => "ℹ️ **কোন পণ্যের তথ্য জানতে চাচ্ছেন স্পষ্ট নয়:** অনুগ্রহ করে পণ্যের নাম বা SKU উল্লেখ করুন (যেমন: 'লিনেন থ্রি-পিস এর স্টক কত?')।",
+                'tools'  => ['contextual_product_stock'],
+            ];
         }
 
         // Context follow-up for previous sales topic with relative dates (e.g. "আর গতকালের?", "আর গত মাসের?")
@@ -317,10 +386,19 @@ class OwnerAiChatController extends Controller
             $wallet = $workspace?->wallet;
             $startOfMonth = Carbon::now()->startOfMonth();
 
-            $totalSpentThisMonth = (float) \App\Models\WorkspaceWalletTransaction::where('workspace_id', $workspaceId)
+            $grossDebits = (float) \App\Models\WorkspaceWalletTransaction::where('workspace_id', $workspaceId)
                 ->where('type', 'debit')
                 ->where('created_at', '>=', $startOfMonth)
                 ->sum('amount');
+
+            $refundedCredits = (float) \App\Models\WorkspaceWalletTransaction::where('workspace_id', $workspaceId)
+                ->where('type', 'credit')
+                ->where('category', 'adjustment')
+                ->where('description', 'like', '%Refund%')
+                ->where('created_at', '>=', $startOfMonth)
+                ->sum('amount');
+
+            $totalSpentThisMonth = max(0.0, round($grossDebits - $refundedCredits, 2));
 
             $waSent = (int) $quota->whatsapp_messages_sent;
             $waLimit = (int) $quota->whatsapp_free_limit;
@@ -343,11 +421,47 @@ class OwnerAiChatController extends Controller
             return ['answer' => $answer, 'tools' => ['workspace_quota_tracker']];
         }
 
-        // 1. Combined / Individual Sales, Financial (Profit/Margin/P&L) & Inventory (Stock-Out / Low-Stock / Dead Stock) Inquiries
+        // 1. Combined / Individual Sales, Financial (Profit/Margin/P&L), Inventory & Specific Product Inquiries
         $isTopProductQuery = (bool) preg_match('/(?:টপ\s*সেলিং|বেশি\s*বিক্রি|কোন\s*প্রোডাক্ট|top\s*selling|best\s*selling|কোন\s*পণ্য)/iu', $q);
         $wantsSales = ! $isTopProductQuery && (bool) preg_match('/(?:আজকের|গতকাল|today|yesterday|sales|বিক্রি|সেলস|রেভিনিউ|revenue|অর্ডার\s*সংখ্যা)/iu', $q);
         $wantsFinancial = (bool) preg_match('/(?:প্রফিট|লাভ|মার্জিন|profit|margin|cogs|লাভ-ক্ষতি|পিঅ্যান্ডএল|p&l|খরচ-লাভ)/iu', $q);
         $wantsInventory = (bool) preg_match('/(?:স্টক|stock|ইনভেন্টরি|inventory|লো\s*স্টক|ফুরিয়ে|ডেড\s*স্টক|dead\s*stock)/iu', $q);
+        $wantsPriceWord = (bool) preg_match('/(?:দাম|মূল্য|price|dam)/iu', $q);
+        $isPricingAdviceQuery = (bool) preg_match('/(?:রাখব|রাখা\s*উচিত|উচিত|বাড়ান|বাড়াব|কমান|কমাব|কত\s*হলে|should|strategy|পরামর্শ|ধারণা|কেমন\s*হওয়া)/iu', $q);
+        $isPriceListQuery = (bool) preg_match('/(?:সব|সকল|সবগুলো|সবগুলোর|তালিকা|লিস্ট|list|catalog|ক্যাটালগ|\ball\b|\bevery\b)/iu', $q);
+        $isExplicitCatalogListQuery = (bool) preg_match('/(?:(?:প্রোডাক্ট|পণ্য|পণ্যের|প্রোডাক্টের|product|products|item|items)\s*(?:লিস্ট|তালিকা|list|catalog|ক্যাটালগ)|(?:লিস্ট|তালিকা|list|catalog|ক্যাটালগ)\s*(?:প্রোডাক্ট|পণ্য|product|products)|catalog|ক্যাটালগ|price\s*list|প্রাইস\s*লিস্ট)/iu', $q);
+
+        // 1a. Full Catalog Price List ("সব পণ্যের দাম কত?", "price list দাও", "প্রোডাক্ট লিস্ট", "all product price")
+        if ((($wantsPriceWord && $isPriceListQuery) || $isExplicitCatalogListQuery) && ! $isPricingAdviceQuery && ! $wantsSales && ! $wantsFinancial && ! $isTopProductQuery) {
+            return [
+                'answer' => $this->buildCatalogPriceList($workspaceId),
+                'tools'  => ['inventory_analytics'],
+            ];
+        }
+
+        $wantsSpecificProductPrice = ! $wantsSales && ! $wantsFinancial && ! $wantsInventory && ! $isTopProductQuery
+            && ! $isPricingAdviceQuery && ! $isPriceListQuery
+            && ! empty($explicitTokens)
+            && ! (bool) preg_match('/(?:প্যাকেজ|প্ল্যান|সাবস্ক্রিপশন|ডেলিভারি\s*চার্জ)/iu', $q)
+            && $wantsPriceWord;
+
+        if ($wantsSpecificProductPrice) {
+            $matchedProduct = $this->findMentionedProduct($explicitTokens, $question, $workspaceId);
+            if ($matchedProduct !== null) {
+                $statusBadge = $matchedProduct->stock_quantity <= 0 ? '❌ স্টক আউট' : ($matchedProduct->stock_quantity <= 5 ? '⚠️ লো-স্টক' : '✅ পর্যাপ্ত স্টক');
+                $answer = "💰 **{$matchedProduct->name} (SKU: {$matchedProduct->sku}) এর মূল্য ও স্টক তথ্য:**\n\n"
+                    . "- **মূল্য:** BDT " . number_format((float) $matchedProduct->unit_price, 2) . "\n"
+                    . "- **মজুদ পরিমাণ (Stock):** {$matchedProduct->stock_quantity} টি\n"
+                    . "- **স্ট্যাটাস:** {$statusBadge}";
+
+                return ['answer' => $answer, 'tools' => ['inventory_analytics']];
+            }
+
+            return [
+                'answer' => $this->buildProductNotFoundMessage($explicitTokens, $workspaceId),
+                'tools'  => ['inventory_analytics'],
+            ];
+        }
 
         if ($wantsSales || $wantsFinancial || $wantsInventory) {
             $sections = [];
@@ -385,16 +499,21 @@ class OwnerAiChatController extends Controller
             }
 
             if ($wantsInventory) {
-                $matchedProduct = (! $wantsFinancial && ! preg_match('/(?:কোন\s*কোন|সব|সকল|লো\s*স্টক|low\s*stock|স্টক[\s\-]*আউট|stock\s*out|ডেড\s*স্টক|dead\s*stock)/iu', $q))
-                    ? $this->findMentionedProduct($question, $workspaceId)
-                    : null;
+                $isGeneralInventoryQuery = (bool) preg_match('/(?:কোন\s*কোন|সব|সকল|লো[\s\-]*স্টক|low\s*stock|স্টক[\s\-]*আউট|stock\s*out|ডেড\s*স্টক|dead\s*stock|ইনভেন্টরি\s*হেলথ|inventory\s*health|সারাংশ)/iu', $q);
+                $inquiredProductTokens = $this->extractProductQueryTokens($question);
 
-                if ($matchedProduct !== null) {
-                    $statusBadge = $matchedProduct->stock_quantity <= 0 ? '❌ স্টক আউট' : ($matchedProduct->stock_quantity <= 5 ? '⚠️ লো-স্টক' : '✅ পর্যাপ্ত স্টক');
-                    $sections[] = "📦 **{$matchedProduct->name} (SKU: {$matchedProduct->sku}) এর স্টক তথ্য:**\n\n"
-                        . "- **মজুদ পরিমাণ (Stock):** {$matchedProduct->stock_quantity} টি\n"
-                        . "- **স্ট্যাটাস:** {$statusBadge}\n"
-                        . "- **মূল্য:** BDT " . number_format((float) $matchedProduct->unit_price, 2);
+                if (! $wantsFinancial && ! $isGeneralInventoryQuery && ! $isPricingAdviceQuery && ! empty($inquiredProductTokens)) {
+                    $matchedProduct = $this->findMentionedProduct($inquiredProductTokens, $question, $workspaceId);
+
+                    if ($matchedProduct !== null) {
+                        $statusBadge = $matchedProduct->stock_quantity <= 0 ? '❌ স্টক আউট' : ($matchedProduct->stock_quantity <= 5 ? '⚠️ লো-স্টক' : '✅ পর্যাপ্ত স্টক');
+                        $sections[] = "📦 **{$matchedProduct->name} (SKU: {$matchedProduct->sku}) এর স্টক তথ্য:**\n\n"
+                            . "- **মজুদ পরিমাণ (Stock):** {$matchedProduct->stock_quantity} টি\n"
+                            . "- **স্ট্যাটাস:** {$statusBadge}\n"
+                            . "- **মূল্য:** BDT " . number_format((float) $matchedProduct->unit_price, 2);
+                    } else {
+                        $sections[] = $this->buildProductNotFoundMessage($inquiredProductTokens, $workspaceId);
+                    }
                 } else {
                     $sections[] = $this->buildInventoryReportSection($question, $context);
                 }
@@ -549,6 +668,20 @@ class OwnerAiChatController extends Controller
             }
         }
 
+        // 8.5 Direct bare product mention fallback (e.g. "লিনেন?" -> show product card cleanly)
+        if (! $isPricingAdviceQuery && ! empty($explicitTokens)) {
+            $bareMatched = $this->findMentionedProduct($explicitTokens, $question, $workspaceId);
+            if ($bareMatched !== null) {
+                $statusBadge = $bareMatched->stock_quantity <= 0 ? '❌ স্টক আউট' : ($bareMatched->stock_quantity <= 5 ? '⚠️ লো-স্টক' : '✅ পর্যাপ্ত স্টক');
+                $answer = "📦 **{$bareMatched->name} (SKU: {$bareMatched->sku}) এর স্টক ও মূল্য তথ্য:**\n\n"
+                    . "- **মূল্য:** BDT " . number_format((float) $bareMatched->unit_price, 2) . "\n"
+                    . "- **মজুদ পরিমাণ (Stock):** {$bareMatched->stock_quantity} টি\n"
+                    . "- **স্ট্যাটাস:** {$statusBadge}";
+
+                return ['answer' => $answer, 'tools' => ['inventory_analytics']];
+            }
+        }
+
         // 9. Default Business Overview & Strategic Recommendations
         $res = $this->runtimeEngine->executeTool(
             tool: $this->overviewTool,
@@ -563,12 +696,43 @@ class OwnerAiChatController extends Controller
         $cashCollected = number_format((float) ($data['cash_collected'] ?? 0), 2);
         $customers = $data['active_customers'] ?? 0;
 
-        $answer = "💼 **ব্যবসার সার্বিক বাণিজ্যিক স্বাস্থ্য (Executive Overview):**\n\n"
+        $productContextSection = '';
+        $adviceRecommendation = "সর্বাধিক বিক্রিত পণ্যগুলোর স্টক বজায় রাখুন এবং পেন্ডিং অর্ডারগুলো দ্রুত গ্রাহকের ঠিকানায় ডেলিভারি সম্পন্ন করুন।";
+
+        if (! empty($explicitTokens)) {
+            $mentionedInAdvice = $this->findMentionedProduct($explicitTokens, $question, $workspaceId);
+            if ($mentionedInAdvice !== null) {
+                $unitPrice = (float) $mentionedInAdvice->unit_price;
+                $costPrice = (float) ($mentionedInAdvice->cost_price ?? 0);
+                $stockQty = (int) $mentionedInAdvice->stock_quantity;
+                $stockBadge = $stockQty <= 0 ? '❌ স্টক আউট' : ($stockQty <= 5 ? '⚠️ লো-স্টক' : '✅ পর্যাপ্ত স্টক');
+
+                $productContextSection = "📦 **{$mentionedInAdvice->name} (SKU: {$mentionedInAdvice->sku}) — বর্তমান তথ্য:**\n"
+                    . "- **বিক্রয়মূল্য:** BDT " . number_format($unitPrice, 2) . "\n";
+
+                if ($costPrice > 0 && $unitPrice > 0) {
+                    $unitMargin = $unitPrice - $costPrice;
+                    $marginPct = round(($unitMargin / $unitPrice) * 100, 1);
+                    $productContextSection .= "- **ক্রয়মূল্য:** BDT " . number_format($costPrice, 2)
+                        . " | **প্রতি ইউনিট মার্জিন:** BDT " . number_format($unitMargin, 2) . " ({$marginPct}%)\n";
+                    $adviceRecommendation = "{$mentionedInAdvice->name}-এর বর্তমান মূল্য BDT " . number_format($unitPrice, 2)
+                        . " এবং গ্রস মার্জিন {$marginPct}%। দাম কমানোর আগে এই মার্জিন ও বর্তমান স্টক ({$stockQty} টি) বিবেচনা করে সীমিত ডিসকাউন্ট বা বান্ডেল অফার পরীক্ষা করা ভালো।";
+                } else {
+                    $adviceRecommendation = "{$mentionedInAdvice->name}-এর বর্তমান মূল্য BDT " . number_format($unitPrice, 2)
+                        . " এবং মজুদ {$stockQty} টি। বিক্রির গতি ও স্টক পর্যালোচনা করে ধাপে ধাপে প্রাইসিং সিদ্ধান্ত নিন।";
+                }
+
+                $productContextSection .= "- **মজুদ পরিমাণ (Stock):** {$stockQty} টি ({$stockBadge})\n\n";
+            }
+        }
+
+        $answer = $productContextSection
+                . "💼 **ব্যবসার সার্বিক বাণিজ্যিক স্বাস্থ্য (Executive Overview):**\n\n"
                 . "- **সর্বমোট গ্রস সেলস (Gross Sales):** BDT {$gmv}\n"
                 . "- **মোট সম্পন্ন অর্ডার:** {$orders} টি\n"
                 . "- **ক্যাশ কালেকশন (Total Paid):** BDT {$cashCollected}\n"
                 . "- **সক্রিয় কাস্টমার:** {$customers} জন\n\n"
-                . "💡 *কৌশলগত পরামর্শ: আপনার ব্যবসায়ের চলতি পারফরম্যান্স বিশ্লেষণ করে পরামর্শ হলো—সর্বাধিক বিক্রিত পণ্যগুলোর স্টক বজায় রাখুন এবং পেন্ডিং অর্ডারগুলো দ্রুত গ্রাহকের ঠিকানায় ডেলিভারি সম্পন্ন করুন।*";
+                . "💡 *কৌশলগত পরামর্শ: {$adviceRecommendation}*";
 
         return ['answer' => $answer, 'tools' => ['business_overview']];
     }
@@ -698,62 +862,204 @@ class OwnerAiChatController extends Controller
             }
         }
 
+        if (preg_match('/(?:রাখব|রাখা\s*উচিত|উচিত|বাড়ান|বাড়াব|কমান|কমাব|should|recommend|পরামর্শ)/iu', $question)) {
+            $lines[] = "\n💡 *স্টক পরামর্শ: স্টক-আউট ও লো-স্টক আইটেমগুলো অগ্রাধিকার ভিত্তিতে রিস্টক করুন এবং নিয়মিত চাহিদা থাকা পণ্যগুলোতে নিরাপদ বাফার স্টক বজায় রাখুন।*";
+        }
+
         return implode("\n", $lines);
     }
 
     /**
-     * Match a specific product mentioned by name or SKU in an inventory stock query.
+     * Normalize Bangla & Unicode text to composed NFC form for reliable matching across NFD/NFC inputs.
      */
-    private function findMentionedProduct(string $question, int $workspaceId): ?\App\Models\AnalyticsProduct
+    private function normalizeProductText(string $text): string
     {
+        $trimmed = trim($text);
+        if (class_exists(\Normalizer::class)) {
+            $normalized = \Normalizer::normalize($trimmed, \Normalizer::FORM_C);
+            if (is_string($normalized)) {
+                $trimmed = $normalized;
+            }
+        }
+
+        // Compose common Bangla nukta sequences explicitly as fallback
+        $trimmed = str_replace(["ড\u{09BC}", "ঢ\u{09BC}", "য\u{09BC}"], ["\u{09DC}", "\u{09DD}", "\u{09DF}"], $trimmed);
+
+        return mb_strtolower($trimmed);
+    }
+
+    /**
+     * Generate candidate base stems for a token by stripping common Bangla inflections (-র, -ের, -টি, -টা, etc.).
+     *
+     * @return list<string>
+     */
+    private function stripBanglaInflections(string $token): array
+    {
+        $candidates = [$token];
+        $suffixes = ['গুলোর', 'গুলির', 'গুলো', 'গুলি', 'টির', 'টার', 'ের', 'টি', 'টা', 'র'];
+
+        foreach ($suffixes as $suffix) {
+            if (str_ends_with($token, $suffix)) {
+                $stem = mb_substr($token, 0, mb_strlen($token) - mb_strlen($suffix));
+                if (mb_strlen($stem) >= 3) {
+                    $candidates[] = $stem;
+                }
+            }
+        }
+
+        return array_values(array_unique($candidates));
+    }
+
+    /**
+     * Extract meaningful non-stopword product tokens from an inventory query.
+     *
+     * @return list<string>
+     */
+    private function extractProductQueryTokens(string $question): array
+    {
+        $qLower = $this->normalizeProductText($question);
+        $cleaned = preg_replace('/[^\p{L}\p{M}\p{N}\s\-]/u', ' ', $qLower) ?? $qLower;
+        $stopWords = [
+            'এর', 'এ', 'টি', 'টা', 'গুলো', 'স্টক', 'স্টকে', 'ইনভেন্টরি', 'মজুদ', 'কত', 'কয়টি', 'কয়টি',
+            'আছে', 'আমাদের', 'কোন', 'পণ্য', 'পণ্যের', 'পণ্যগুলোর', 'প্রোডাক্ট', 'প্রোডাক্টের', 'আইটেম', 'আইটেমের', 'মোট', 'সর্বমোট',
+            'কতগুলো', 'কেমন', 'অবস্থা', 'স্ট্যাটাস', 'দেখাও', 'বলো', 'জানাও', 'দাম', 'দামের', 'মূল্য', 'মূল্যের',
+            'সব', 'সকল', 'সবগুলো', 'সবগুলোর', 'তালিকা', 'লিস্ট', 'দাও', 'দিন', 'দেন', 'রাখব', 'রাখা', 'থাকা', 'উচিত', 'বাড়ানো', 'কমানো', 'হবে', 'কিনা',
+            'বেশি', 'কম', 'অধিক', 'দরকার', 'প্রয়োজন', 'ভালো', 'ভাল',
+            'এটার', 'এটির', 'এগুলোর', 'ওটার', 'ওটির', 'এটি', 'ওটি', 'তার', 'এই', 'ঐ',
+            'stock', 'inventory', 'available', 'how', 'many', 'much', 'is', 'are', 'the', 'of', 'in', 'er',
+            'product', 'products', 'item', 'items', 'all', 'every', 'total', 'summary', 'status', 'check', 'show', 'me',
+            'koyta', 'koto', 'ache', 'price', 'prices', 'list', 'catalog', 'it', 'this', 'that', 'its', 'these',
+            'should', 'keep', 'more', 'less', 'recommend', 'recommended', 'best', 'increase', 'decrease', 'reduce',
+        ];
+
+        return array_values(array_filter(
+            preg_split('/\s+/u', trim($cleaned)) ?: [],
+            fn (string $t): bool => mb_strlen($t) >= 2 && ! in_array($t, $stopWords, true)
+        ));
+    }
+
+    /**
+     * Match a specific product mentioned by name or SKU in an inventory stock query.
+     * Normalizes NFC/NFD Bangla forms, handles suffixes (-র/-ের), and requires all multi-word product tokens to match.
+     *
+     * @param list<string> $qTokens
+     */
+    private function findMentionedProduct(array $qTokens, string $question, int $workspaceId): ?\App\Models\AnalyticsProduct
+    {
+        if (empty($qTokens)) {
+            return null;
+        }
+
         $products = \App\Models\AnalyticsProduct::where('workspace_id', $workspaceId)
-            ->get(['id', 'name', 'sku', 'stock_quantity', 'unit_price']);
+            ->get(['id', 'name', 'sku', 'stock_quantity', 'unit_price', 'cost_price']);
 
         if ($products->isEmpty()) {
             return null;
         }
 
-        $qLower = mb_strtolower(trim($question));
-        $cleaned = preg_replace('/[^\p{L}\p{N}\s\-]/u', ' ', $qLower) ?? $qLower;
-        $stopWords = [
-            'এর', 'এ', 'টি', 'টা', 'গুলো', 'স্টক', 'স্টকে', 'ইনভেন্টরি', 'মজুদ', 'কত', 'কয়টি', 'কয়টি',
-            'আছে', 'আমাদের', 'কোন', 'পণ্য', 'প্রোডাক্ট', 'প্রোডাক্টের', 'আইটেম', 'আইটেমের', 'মোট', 'সর্বমোট',
-            'stock', 'inventory', 'available', 'how', 'many', 'is', 'the', 'of', 'in', 'er',
-            'product', 'products', 'item', 'items', 'all', 'total', 'summary',
-        ];
-        $qTokens = array_values(array_filter(
-            preg_split('/\s+/u', trim($cleaned)) ?: [],
-            fn (string $t): bool => mb_strlen($t) >= 2 && ! in_array($t, $stopWords, true)
-        ));
-
-        if (empty($qTokens)) {
-            return null;
-        }
-
+        $qLower = $this->normalizeProductText($question);
+        $tokenCount = count($qTokens);
         $bestProduct = null;
         $bestScore = 0;
 
         foreach ($products as $prod) {
-            $sku = mb_strtolower((string) $prod->sku);
+            $sku = $this->normalizeProductText((string) $prod->sku);
             if ($sku !== '' && str_contains($qLower, $sku)) {
                 return $prod;
             }
 
-            $nameLower = mb_strtolower((string) $prod->name);
-            // Match primary title before parenthesis e.g. "লিনেন থ্রি-পিস" or inside "(Linen 3-Piece)"
-            $score = 0;
+            $nameWords = $this->extractProductWordIndex((string) $prod->name);
+            $matchedTokens = 0;
             foreach ($qTokens as $token) {
-                if (str_contains($nameLower, $token)) {
-                    $score++;
+                foreach ($this->stripBanglaInflections($token) as $candidate) {
+                    $collapsed = str_replace('-', '', $candidate);
+                    if (in_array($candidate, $nameWords, true) || ($collapsed !== $candidate && in_array($collapsed, $nameWords, true))) {
+                        $matchedTokens++;
+                        break;
+                    }
                 }
             }
 
-            if ($score > $bestScore) {
-                $bestScore = $score;
+            // Require full token match when 2+ product tokens were specified
+            $requiredMatches = $tokenCount >= 2 ? $tokenCount : 1;
+            if ($matchedTokens >= $requiredMatches && $matchedTokens > $bestScore) {
+                $bestScore = $matchedTokens;
                 $bestProduct = $prod;
             }
         }
 
-        return $bestScore >= 1 ? $bestProduct : null;
+        return $bestProduct;
+    }
+
+    /**
+     * Build whole-word lookup index for a product name (preserving hyphenated, split, and collapsed forms).
+     *
+     * @return list<string>
+     */
+    private function extractProductWordIndex(string $productName): array
+    {
+        $normalized = $this->normalizeProductText($productName);
+        $rawWords = preg_split('/[^\p{L}\p{M}\p{N}\-]+/u', $normalized, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $index = [];
+
+        foreach ($rawWords as $word) {
+            $index[] = $word;
+            if (str_contains($word, '-')) {
+                $index[] = str_replace('-', '', $word);
+                foreach (explode('-', $word) as $part) {
+                    if ($part !== '') {
+                        $index[] = $part;
+                    }
+                }
+            }
+        }
+
+        return array_values(array_unique($index));
+    }
+
+    /**
+     * Format consistent not-found response when a queried product is absent from the workspace catalog.
+     *
+     * @param list<string> $tokens
+     */
+    private function buildProductNotFoundMessage(array $tokens, int $workspaceId): string
+    {
+        $requestedName = implode(' ', $tokens);
+        $availableNames = \App\Models\AnalyticsProduct::where('workspace_id', $workspaceId)
+            ->orderBy('name')
+            ->pluck('name')
+            ->take(5)
+            ->implode(', ');
+
+        if ($availableNames !== '') {
+            return "📦 **প্রোডাক্ট খুঁজে পাওয়া যায়নি:** আপনার ইনভেন্টরি ক্যাটালগে '**{$requestedName}**' নামে কোনো পণ্য পাওয়া যায়নি।\n\n- **ক্যাটালগে থাকা পণ্য:** {$availableNames}";
+        }
+
+        return "📦 **প্রোডাক্ট খুঁজে পাওয়া যায়নি:** আপনার ইনভেন্টরি ক্যাটালগে '**{$requestedName}**' নামে কোনো পণ্য পাওয়া যায়নি। এই ওয়ার্কস্পেসে এখনো কোনো প্রোডাক্ট যোগ করা হয়নি।";
+    }
+
+    /**
+     * Format complete catalog price list across all active workspace products.
+     */
+    private function buildCatalogPriceList(int $workspaceId): string
+    {
+        $products = \App\Models\AnalyticsProduct::where('workspace_id', $workspaceId)
+            ->orderBy('name')
+            ->get(['name', 'sku', 'unit_price', 'stock_quantity']);
+
+        if ($products->isEmpty()) {
+            return "💰 **ক্যাটালগ প্রাইস লিস্ট:** এই ওয়ার্কস্পেসে এখনো কোনো প্রোডাক্ট যোগ করা হয়নি।";
+        }
+
+        $lines = ["💰 **ক্যাটালগ প্রাইস লিস্ট ({$products->count()} টি পণ্য):**\n"];
+        foreach ($products as $idx => $prod) {
+            $num = $idx + 1;
+            $price = number_format((float) $prod->unit_price, 2);
+            $stock = (int) $prod->stock_quantity;
+            $stockBadge = $stock <= 0 ? '❌ স্টক আউট' : ($stock <= 5 ? "⚠️ {$stock} টি" : "✅ {$stock} টি");
+            $lines[] = "{$num}. **{$prod->name}** (`{$prod->sku}`) — **BDT {$price}** ({$stockBadge})";
+        }
+
+        return implode("\n", $lines);
     }
 }

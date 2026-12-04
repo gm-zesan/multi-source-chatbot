@@ -168,7 +168,7 @@ class ChatSimulatorController extends Controller
         }
 
         // Save incoming user message to conversation history
-        Message::create([
+        $inboundSimMsg = Message::create([
             'conversation_id' => $conversation->id,
             'direction' => 'inbound',
             'type' => 'text',
@@ -178,7 +178,8 @@ class ChatSimulatorController extends Controller
         // ── Direct Agent Mode Routing for Superadmin Diagnostics ───────
         if ($agentMode === 'cfo') {
             $cfoHistory = $conversation->messages()
-                ->where('id', '<', $conversation->messages()->max('id') ?? 0)
+                ->where('id', '<', $inboundSimMsg->id)
+                ->reorder()
                 ->latest('id')
                 ->take(6)
                 ->get()

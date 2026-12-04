@@ -404,10 +404,31 @@ class Round10BugFixesRegressionTest extends TestCase
         );
         $user->givePermissionTo($updatePerm);
 
-        // show() preserves ?search= sidebar filter and renders paused banner when AI is paused
+        // show() preserves ?search= sidebar filter and ?partial=1 returns lightweight list HTML with active highlight
         $rahimConv = \App\Models\Conversation::where('customer_name', 'Rahim Uddin')->firstOrFail();
         $showRes = $this->actingAs($user)->get('/dashboard/conversations/' . $rahimConv->id . '?search=Rahim');
         $showRes->assertOk()->assertSee('Rahim Uddin')->assertDontSee('Karim Mia');
+
+        $partialRes = $this->actingAs($user)->get('/dashboard/conversations/' . $rahimConv->id . '?search=Rahim&partial=1');
+        $partialRes->assertOk()
+            ->assertSee('Rahim Uddin')
+            ->assertDontSee('<!DOCTYPE html>', false);
+
+        // Pagination links generated during ?partial=1 must never carry partial=1
+        for ($i = 1; $i <= 21; $i++) {
+            \App\Models\Conversation::create([
+                'channel_account_id' => $account->id,
+                'external_user_id'   => 'u_page_' . $i,
+                'customer_name'      => 'PageUser ' . $i,
+                'last_message'       => 'Test pagination',
+                'last_message_at'    => now()->subMinutes($i),
+                'last_direction'     => 'inbound',
+            ]);
+        }
+        $paginatedPartial = $this->actingAs($user)->get('/dashboard/conversations?search=PageUser&partial=1');
+        $paginatedPartial->assertOk()
+            ->assertSee('page=2', false)
+            ->assertDontSee('partial=1', false);
 
         // Re-analyze on a Banglish thread preserves Bengali executive summary
         \App\Models\Message::create([
@@ -427,10 +448,13 @@ class Round10BugFixesRegressionTest extends TestCase
         $wildcardRes = $this->actingAs($user)->get('/dashboard/conversations?search=' . urlencode('%'));
         $wildcardRes->assertOk()->assertSee('No conversations found.');
 
-        // Pausing AI shows persistent banner on thread reload
+        // Pausing AI shows persistent banner on thread reload AND matches ?tag=needs_human filter
         $this->actingAs($user)->postJson(route('conversations.toggle-ai', $rahimConv))->assertOk()->assertJsonPath('is_ai_paused', true);
         $pausedShow = $this->actingAs($user)->get(route('conversations.show', $rahimConv));
         $pausedShow->assertOk()->assertSee('id="ai-paused-banner" class=" px-3', false);
+
+        $needsHumanRes = $this->actingAs($user)->get('/dashboard/conversations?tag=needs_human');
+        $needsHumanRes->assertOk()->assertSee('Rahim Uddin');
 
         // Even superadmin cannot assign a conversation to a regular user from another workspace
         Role::firstOrCreate(['name' => RoleEnum::SUPERADMIN->value, 'guard_name' => 'web']);

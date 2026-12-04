@@ -147,6 +147,7 @@ a {
 
 .search-box {
     position: relative;
+    display: block;
     width: 100%;
     margin: 0;
 }
@@ -159,18 +160,33 @@ a {
     color: var(--text-tertiary);
     font-size: 14px;
     pointer-events: none;
+    z-index: 2;
 }
 
 .search-box input {
-    width: 100%;
+    box-sizing: border-box !important;
+    width: 100% !important;
     border: 1px solid var(--border-color);
     background: var(--bg-secondary);
     height: 34px;
     border-radius: var(--radius-sm);
-    padding-left: 32px;
+    padding-left: 32px !important;
+    padding-right: 34px !important;
     outline: none;
     font-size: 13px;
     transition: var(--transition-base);
+}
+
+.search-box .search-clear-btn {
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 24px;
+    height: 24px;
+    z-index: 10;
+    align-items: center;
+    justify-content: center;
 }
 
 .search-box input:focus {

@@ -33,11 +33,15 @@ class ConversationController extends Controller
     /**
      * Conversation List
      */
-    public function index(\Illuminate\Http\Request $request): View
+    public function index(\Illuminate\Http\Request $request): \Illuminate\Contracts\View\View|\Illuminate\Http\Response
     {
         $conversations = $this->buildFilteredConversationsQuery($request, Auth::user())
             ->paginate(20)
-            ->withQueryString();
+            ->appends($request->except(['partial', 'page']));
+
+        if ($request->boolean('partial')) {
+            return response()->view('admin.conversations.partials.conversation-list', compact('conversations'));
+        }
 
         return view('admin.conversations.index', compact('conversations'));
     }
@@ -45,14 +49,18 @@ class ConversationController extends Controller
     /**
      * Conversation Details
      */
-    public function show(\Illuminate\Http\Request $request, Conversation $conversation): View
+    public function show(\Illuminate\Http\Request $request, Conversation $conversation): \Illuminate\Contracts\View\View|\Illuminate\Http\Response
     {
         $conversation->load(['messages', 'channelAccount.channel']);
         $this->authorizeConversation($conversation);
 
         $conversations = $this->buildFilteredConversationsQuery($request, Auth::user(), withAssigned: false)
             ->paginate(20)
-            ->withQueryString();
+            ->appends($request->except(['partial', 'page']));
+
+        if ($request->boolean('partial')) {
+            return response()->view('admin.conversations.partials.conversation-list', compact('conversations'));
+        }
 
         $workspaceId = $conversation->channelAccount?->workspace_id;
 
@@ -345,7 +353,7 @@ class ConversationController extends Controller
 
                 $pausedConvIds = (clone $query)
                     ->whereNotNull('metadata')
-                    ->where('metadata', 'like', '%"ai_paused":true%')
+                    ->where('metadata->ai_paused', true)
                     ->get(['id', 'metadata'])
                     ->filter(static fn (Conversation $c): bool => $c->hasActiveAiPause())
                     ->pluck('id')

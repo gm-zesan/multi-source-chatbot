@@ -327,37 +327,37 @@
                                     @endphp
                                     <button
                                         type="button"
-                                        class="app-btn app-btn-secondary !h-7 !px-2 text-2xs inline-flex items-center gap-1"
+                                        class="app-action-btn bg-sky-500/15 text-sky-500 hover:bg-sky-500 hover:text-white"
                                         data-order="{{ $detailPayload }}"
                                         onclick="openOrderDetailModal(this.getAttribute('data-order'))"
                                         title="View Order Details"
+                                        aria-label="View Order Details"
                                     >
-                                        <i class="ri-eye-line text-sky-500"></i>
-                                        <span>Details</span>
+                                        <i class="ri-eye-line"></i>
                                     </button>
 
                                     {{-- Send to Courier Button (if not already dispatched) --}}
                                     @if(! $order->isDispatchedToCourier())
-                                        <button 
-                                            type="button" 
-                                            class="app-btn app-btn-secondary !h-7 !px-2.5 text-2xs inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 hover:border-emerald-500 hover:bg-emerald-500/10"
+                                        <button
+                                            type="button"
+                                            class="app-action-btn bg-emerald-500/15 text-emerald-500 hover:bg-emerald-500 hover:text-white"
                                             onclick="openSingleCourierModal('{{ $order->id }}', '{{ $order->order_number }}', '{{ addslashes($order->customer_name ?? 'Valued Customer') }}', '{{ $order->getFormatted11DigitPhone() }}', '{{ addslashes($order->delivery_address ?? '') }}', '{{ $grandAmt }}')"
                                             title="Send to Courier (Steadfast / Pathao / RedX)"
+                                            aria-label="Send to Courier"
                                         >
-                                            <i class="ri-truck-line text-emerald-500"></i>
-                                            <span>Send</span>
+                                            <i class="ri-truck-line"></i>
                                         </button>
                                     @endif
 
                                     {{-- Status Update Button --}}
-                                    <button 
-                                        type="button" 
-                                        class="app-btn app-btn-secondary !h-7 !px-2.5 text-2xs inline-flex items-center gap-1"
+                                    <button
+                                        type="button"
+                                        class="app-action-btn bg-brand-500/15 text-brand-500 hover:bg-brand-500 hover:text-white"
                                         onclick="openOrderStatusModal('{{ $order->id }}', '{{ $order->order_number }}', '{{ $order->status }}', '{{ addslashes($order->admin_notes ?? '') }}')"
                                         title="Change Fulfillment Status"
+                                        aria-label="Change Fulfillment Status"
                                     >
-                                        <i class="ri-edit-line text-brand-500"></i>
-                                        <span>Update</span>
+                                        <i class="ri-edit-line"></i>
                                     </button>
                                 </div>
                             </td>

@@ -159,13 +159,19 @@ class FAQService
             })
             ->addColumn('document_type', function (FAQ $faq) {
                 $label = $faq->documentTypeLabel();
-                $isPolicy = $faq->isPolicy();
-                $badgeStyle = $isPolicy
-                    ? 'background-color: #ede9fe; color: #6d28d9; border: 1px solid #ddd6fe;'
-                    : 'background-color: #f1f5f9; color: #475569; border: 1px solid #e2e8f0;';
-                $icon = $isPolicy ? 'ri-shield-check-line' : 'ri-question-line';
-                return '<span class="badge" style="' . $badgeStyle . ' font-weight: 500; font-size: 11px;">'
-                    . '<i class="' . $icon . ' me-1"></i>' . e($label) . '</span>';
+                if ($faq->isPolicy()) {
+                    $badgeClass = 'app-badge app-badge-pill app-badge-purple';
+                    $icon = 'ri-shield-check-line';
+                } elseif ($faq->isBusinessInfo()) {
+                    $badgeClass = 'app-badge app-badge-pill app-badge-success';
+                    $icon = 'ri-building-line';
+                } else {
+                    $badgeClass = 'app-badge app-badge-pill app-badge-primary';
+                    $icon = 'ri-question-line';
+                }
+
+                return '<span class="' . $badgeClass . '">'
+                    . '<i class="' . $icon . '"></i><span>' . e($label) . '</span></span>';
             })
             ->addColumn('priority', function (FAQ $faq) {
                 return $faq->priority;

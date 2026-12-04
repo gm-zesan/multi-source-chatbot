@@ -435,5 +435,228 @@ class OwnerAiChatControllerTest extends TestCase
         $this->assertStringContainsString('LIN-3PC-03', $answer);
         $this->assertStringContainsString('15 টি', $answer);
         $this->assertStringNotContainsString('JAM-SILK-01', $answer);
+
+        // Follow-up price & stock questions after stock card resolve cleanly via SKU
+        $priceFollowUp = $this->actingAs($this->owner)
+            ->postJson(route('owner-ai.ask'), [
+                'question' => 'এটার দাম কত?',
+                'history'  => [
+                    ['role' => 'user', 'text' => 'লিনেন থ্রি-পিস এর স্টক কত?'],
+                    ['role' => 'assistant', 'text' => $answer],
+                ],
+            ]);
+        $priceFollowUp->assertOk();
+        $this->assertStringContainsString('2,200.00', (string) $priceFollowUp->json('answer'));
+        $this->assertStringContainsString('LIN-3PC-03', (string) $priceFollowUp->json('answer'));
+
+        // Partial word collision ("Silk Panjabi" != "Silk Jamdani") and non-existent item ("লাল জুতা") return Not Found
+        $partialMiss = $this->actingAs($this->owner)
+            ->postJson(route('owner-ai.ask'), [
+                'question' => 'Silk Panjabi এর স্টক কত?',
+            ]);
+        $partialMiss->assertOk();
+        $this->assertStringContainsString('পাওয়া যায়নি', (string) $partialMiss->json('answer'));
+        $this->assertStringNotContainsString('JAM-SILK-01', (string) $partialMiss->json('answer'));
+
+        $notFound = $this->actingAs($this->owner)
+            ->postJson(route('owner-ai.ask'), [
+                'question' => 'লাল জুতা এর স্টক কত?',
+            ]);
+        $notFound->assertOk();
+        $this->assertStringContainsString('পাওয়া যায়নি', (string) $notFound->json('answer'));
+
+        // Explicit named product ("লিনেন থ্রি-পিস এর স্টক কত?") wins over previous Silk context in history
+        $explicitAfterOther = $this->actingAs($this->owner)
+            ->postJson(route('owner-ai.ask'), [
+                'question' => 'লিনেন থ্রি-পিস এর স্টক কত?',
+                'history'  => [
+                    ['role' => 'user', 'text' => 'সিল্ক জামদানি শাড়ি এর স্টক কত?'],
+                    ['role' => 'assistant', 'text' => '📦 **সিল্ক জামদানি শাড়ি (SKU: JAM-SILK-01) এর স্টক তথ্য:**'],
+                ],
+            ]);
+        $explicitAfterOther->assertOk();
+        $this->assertStringContainsString('LIN-3PC-03', (string) $explicitAfterOther->json('answer'));
+        $this->assertStringNotContainsString('JAM-SILK-01', (string) $explicitAfterOther->json('answer'));
+
+        // Decomposed NFD Bangla characters (ড+় = ড়) & inflections (-র/-ের) match precomposed product name
+        $decomposedNfd = "জামদানি শা\u{09A1}\u{09BC}ির স্টক কত?";
+        $nfdRes = $this->actingAs($this->owner)
+            ->postJson(route('owner-ai.ask'), [
+                'question' => $decomposedNfd,
+            ]);
+        $nfdRes->assertOk();
+        $this->assertStringContainsString('JAM-SILK-01', (string) $nfdRes->json('answer'));
+
+        // Anaphora after Not Found asks user to specify product name instead of treating "এটার" as product name
+        $anaphoraAfterMiss = $this->actingAs($this->owner)
+            ->postJson(route('owner-ai.ask'), [
+                'question' => 'এটার স্টক কত?',
+                'history'  => [
+                    ['role' => 'user', 'text' => 'লাল জুতা এর স্টক কত?'],
+                    ['role' => 'assistant', 'text' => (string) $notFound->json('answer')],
+                ],
+            ]);
+        $anaphoraAfterMiss->assertOk();
+        $this->assertStringContainsString('স্পষ্ট নয়', (string) $anaphoraAfterMiss->json('answer'));
+        $this->assertStringNotContainsString("'**এটার**'", (string) $anaphoraAfterMiss->json('answer'));
+
+        // Tiny/partial gibberish substrings ("জার", "jam", "pie") must NOT falsely match Jamdani or 3-Piece
+        foreach (['জার স্টক কত?', 'jam stock koto?', 'pie stock koto?'] as $falsePosQuery) {
+            $fpRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+                'question' => $falsePosQuery,
+            ]);
+            $fpRes->assertOk();
+            $this->assertStringContainsString('পাওয়া যায়নি', (string) $fpRes->json('answer'));
+            $this->assertStringNotContainsString('JAM-SILK-01', (string) $fpRes->json('answer'));
+            $this->assertStringNotContainsString('LIN-3PC-03', (string) $fpRes->json('answer'));
+        }
+
+        // Empty-catalog workspace returns Not Found for specific product price inquiry (not Executive Overview)
+        $emptyWs = Workspace::create(['name' => 'Empty Store', 'slug' => 'empty-store']);
+        $emptyOwner = User::create([
+            'name'         => 'Empty Owner',
+            'email'        => 'emptyowner@example.com',
+            'password'     => bcrypt('secret123'),
+            'workspace_id' => $emptyWs->id,
+        ]);
+        $emptyPriceRes = $this->actingAs($emptyOwner)->postJson(route('owner-ai.ask'), [
+            'question' => 'লাল জুতা এর দাম কত?',
+        ]);
+        $emptyPriceRes->assertOk();
+        $this->assertStringContainsString('পাওয়া যায়নি', (string) $emptyPriceRes->json('answer'));
+
+        // Advisory pricing ("দাম কেমন রাখব?") must route to strategy/overview, never "'রাখব' নামে পণ্য নেই"
+        $adviceRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+            'question' => 'দাম কেমন রাখব?',
+        ]);
+        $adviceRes->assertOk();
+        $this->assertStringNotContainsString('পাওয়া যায়নি', (string) $adviceRes->json('answer'));
+
+        // Full catalog price lists ("সব পণ্যের দাম কত?", "price list দাও") return all products & prices
+        foreach (['সব পণ্যের দাম কত?', 'price list দাও'] as $listQ) {
+            $listRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+                'question' => $listQ,
+            ]);
+            $listRes->assertOk();
+            $listAns = (string) $listRes->json('answer');
+            $this->assertStringContainsString('ক্যাটালগ প্রাইস লিস্ট', $listAns);
+            $this->assertStringContainsString('LIN-3PC-03', $listAns);
+            $this->assertStringContainsString('JAM-SILK-01', $listAns);
+        }
+
+        // Bare product mention ("লিনেন?") returns product card directly
+        $bareRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+            'question' => 'লিনেন?',
+        ]);
+        $bareRes->assertOk();
+        $this->assertStringContainsString('LIN-3PC-03', (string) $bareRes->json('answer'));
+    }
+
+    public function test_total_spent_subtracts_refund_adjustment_credits(): void
+    {
+        $walletService = app(\App\Services\Billing\WorkspaceWalletService::class);
+        $wallet = $walletService->getOrCreateWallet($this->workspace);
+
+        \App\Models\WorkspaceWalletTransaction::create([
+            'wallet_id'     => $wallet->id,
+            'workspace_id'  => $this->workspace->id,
+            'type'          => 'debit',
+            'category'      => 'message_usage',
+            'amount'        => 1.20,
+            'balance_after' => (float) $wallet->balance - 1.20,
+            'reference_id'  => 'ref_spent_1',
+            'description'   => 'AI Response Generation (Web Widget)',
+        ]);
+        $walletService->adjustBalance($this->workspace, 0.40, 'Refund erroneous tx #246 charged while AI was paused');
+
+        $res = $this->actingAs($this->owner)
+            ->postJson(route('owner-ai.ask'), [
+                'question' => 'আমার কয়টা মেসেজ গেছে এবং কত টাকা খরচ হয়েছে?',
+            ]);
+
+        $res->assertOk();
+        $this->assertStringContainsString('0.80 BDT', (string) $res->json('answer'));
+    }
+
+    public function test_round7_stock_advice_catalog_list_greetings_and_product_pricing_advice_fallback(): void
+    {
+        AnalyticsProduct::create([
+            'workspace_id'   => $this->workspace->id,
+            'name'           => 'সিল্ক জামদানি শাড়ি (Silk Jamdani Saree)',
+            'sku'            => 'JAM-SILK-01',
+            'category'       => 'Saree',
+            'unit_price'     => 6500.00,
+            'cost_price'     => 4000.00,
+            'stock_quantity' => 5,
+            'is_active'      => true,
+        ]);
+
+        AnalyticsProduct::create([
+            'workspace_id'   => $this->workspace->id,
+            'name'           => 'লিনেন থ্রি-পিস (Linen Three-Piece)',
+            'sku'            => 'LIN-3PC-03',
+            'category'       => 'Three-Piece',
+            'unit_price'     => 2200.00,
+            'cost_price'     => 1400.00,
+            'stock_quantity' => 15,
+            'is_active'      => true,
+        ]);
+
+        // 1. Inventory advice ("কোন পণ্য বেশি স্টক রাখা উচিত?") must NOT treat "বেশি" as missing product
+        $stockAdviceRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+            'question' => 'কোন পণ্য বেশি স্টক রাখা উচিত?',
+        ]);
+        $stockAdviceRes->assertOk();
+        $stockAdviceAns = (string) $stockAdviceRes->json('answer');
+        $this->assertStringNotContainsString('পাওয়া যায়নি', $stockAdviceAns);
+        $this->assertStringContainsString('ইনভেন্টরি, স্টক-আউট ও ডেড স্টক সারাংশ', $stockAdviceAns);
+        $this->assertStringContainsString('স্টক পরামর্শ', $stockAdviceAns);
+
+        // 2. "প্রোডাক্ট লিস্ট" & "all product price" route to catalog price list, not empty top-selling report
+        foreach (['প্রোডাক্ট লিস্ট', 'all product price'] as $catalogQuery) {
+            $catalogRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+                'question' => $catalogQuery,
+            ]);
+            $catalogRes->assertOk();
+            $catalogAns = (string) $catalogRes->json('answer');
+            $this->assertStringContainsString('ক্যাটালগ প্রাইস লিস্ট', $catalogAns);
+            $this->assertStringContainsString('LIN-3PC-03', $catalogAns);
+            $this->assertStringContainsString('JAM-SILK-01', $catalogAns);
+            $this->assertStringNotContainsString('শীর্ষ বিক্রিত', $catalogAns);
+        }
+
+        // 3. Greetings "হ্যালো" and "ok" respond cleanly in Bengali with workspace name and zero CJK/IDs
+        foreach (['হ্যালো', 'ok'] as $greet) {
+            $greetRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+                'question' => $greet,
+            ]);
+            $greetRes->assertOk();
+            $greetAns = (string) $greetRes->json('answer');
+            $this->assertStringContainsString($this->workspace->name, $greetAns);
+            $this->assertStringNotContainsString("Workspace #{$this->workspace->id}", $greetAns);
+            $this->assertDoesNotMatchRegularExpression('/[\x{4E00}-\x{9FFF}]/u', $greetAns);
+        }
+
+        // 4. Product-specific pricing advice fallback ("লিনেনের দাম কমানো উচিত?") includes Linen's live metrics
+        $linenAdviceRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+            'question' => 'লিনেনের দাম কমানো উচিত?',
+        ]);
+        $linenAdviceRes->assertOk();
+        $linenAdviceAns = (string) $linenAdviceRes->json('answer');
+        $this->assertStringContainsString('LIN-3PC-03', $linenAdviceAns);
+        $this->assertStringContainsString('2,200.00', $linenAdviceAns);
+        $this->assertStringContainsString('1,400.00', $linenAdviceAns);
+        $this->assertStringContainsString('800.00', $linenAdviceAns);
+        $this->assertStringContainsString('15 টি', $linenAdviceAns);
+        $this->assertStringContainsString('ব্যবসার সার্বিক বাণিজ্যিক স্বাস্থ্য', $linenAdviceAns);
+
+        // 5. System prompt includes actual workspace name, today's date, and forbids CJK output
+        $agent = app(\App\AI\Agents\OwnerBusinessAgent::class);
+        $ctx = \App\AI\DTOs\AgentContext::forUser($this->owner, $this->workspace->id);
+        $instructions = \App\AI\DTOs\AgentContext::withContext($ctx, fn () => (string) $agent->instructions());
+        $this->assertStringContainsString($this->workspace->name, $instructions);
+        $this->assertStringNotContainsString("Workspace #{$this->workspace->id}", $instructions);
+        $this->assertStringContainsString(\Carbon\Carbon::now()->toDateString(), $instructions);
+        $this->assertStringContainsString('NEVER output Chinese (CJK)', $instructions);
     }
 }
