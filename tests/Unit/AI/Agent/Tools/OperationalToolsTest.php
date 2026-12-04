@@ -80,14 +80,15 @@ class OperationalToolsTest extends TestCase
 
     public function test_inventory_analytics_fallback_when_no_sheet_ingested(): void
     {
-        // Create 2 products in catalog without stock records
+        // Create 1 product in catalog without stock spreadsheet records
         AnalyticsProduct::create([
-            'workspace_id' => $this->workspace->id,
-            'name'         => 'Product A',
-            'sku'          => 'SKU-A',
-            'unit_price'   => 50.00,
-            'cost_price'   => 30.00,
-            'is_active'    => true,
+            'workspace_id'   => $this->workspace->id,
+            'name'           => 'Product A',
+            'sku'            => 'SKU-A',
+            'unit_price'     => 50.00,
+            'cost_price'     => 30.00,
+            'stock_quantity' => 5,
+            'is_active'      => true,
         ]);
 
         $tool = new InventoryAnalyticsTool();
@@ -100,8 +101,24 @@ class OperationalToolsTest extends TestCase
 
         $this->assertInstanceOf(ToolResult::class, $result);
         $this->assertTrue($result->success);
+        $this->assertSame('live_catalog_active', $result->data['status']);
+        $this->assertSame(1, $result->data['total_skus']);
+        $this->assertCount(1, $result->data['items']);
+        $this->assertSame('SKU-A', $result->data['items'][0]['sku']);
+    }
+
+    public function test_inventory_analytics_returns_no_inventory_data_when_catalog_is_empty(): void
+    {
+        $tool = new InventoryAnalyticsTool();
+
+        $result = AgentContext::withContext($this->ownerContext, function () use ($tool) {
+            return $tool->handle(new Request());
+        });
+
+        $this->assertInstanceOf(ToolResult::class, $result);
+        $this->assertTrue($result->success);
         $this->assertSame('no_inventory_data_ingested', $result->data['status']);
-        $this->assertSame(1, $result->data['catalog_sku_count']);
+        $this->assertSame(0, $result->data['catalog_sku_count']);
         $this->assertSame([], $result->data['items']);
     }
 

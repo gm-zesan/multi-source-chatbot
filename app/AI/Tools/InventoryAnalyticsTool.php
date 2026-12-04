@@ -176,11 +176,30 @@ class InventoryAnalyticsTool extends AbstractGovernedTool
             ->where('is_active', true)
             ->whereNull('deleted_at');
 
+        $products = null;
+        $categoryFilterApplied = false;
+        $categoryFilterUnmatched = null;
         if ($category !== null && $category !== '') {
-            $catalogQuery->where('category', $category);
+            $escapedCategory = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $category);
+            $filtered = (clone $catalogQuery)
+                ->where(function ($q) use ($category, $escapedCategory) {
+                    $q->where('category', $category)
+                        ->orWhere('category', 'like', "%{$escapedCategory}%");
+                })
+                ->orderBy('stock_quantity', 'asc')
+                ->get();
+
+            if ($filtered->isNotEmpty()) {
+                $products = $filtered;
+                $categoryFilterApplied = true;
+            } else {
+                $categoryFilterUnmatched = $category;
+            }
         }
 
-        $products = (clone $catalogQuery)->orderBy('stock_quantity', 'asc')->get();
+        if ($products === null) {
+            $products = (clone $catalogQuery)->orderBy('stock_quantity', 'asc')->get();
+        }
         $skuCount = $products->count();
 
         if ($skuCount === 0) {
@@ -261,6 +280,8 @@ class InventoryAnalyticsTool extends AbstractGovernedTool
         return ToolResult::success([
             'source'                    => 'live_product_catalog',
             'status'                    => 'live_catalog_active',
+            'category_filter_applied'   => $categoryFilterApplied,
+            'category_filter_unmatched' => $categoryFilterUnmatched,
             'total_skus'                => $skuCount,
             'total_stock_units'         => $totalUnits,
             'low_stock_threshold'       => $threshold,

@@ -39,7 +39,7 @@ class ConversationController extends Controller
             ->paginate(20)
             ->appends($request->except(['partial', 'page']));
 
-        if ($request->boolean('partial')) {
+        if ($this->shouldRenderConversationListPartial($request)) {
             return response()->view('admin.conversations.partials.conversation-list', compact('conversations'));
         }
 
@@ -58,7 +58,7 @@ class ConversationController extends Controller
             ->paginate(20)
             ->appends($request->except(['partial', 'page']));
 
-        if ($request->boolean('partial')) {
+        if ($this->shouldRenderConversationListPartial($request)) {
             return response()->view('admin.conversations.partials.conversation-list', compact('conversations'));
         }
 
@@ -387,5 +387,18 @@ class ConversationController extends Controller
         }
 
         return $query;
+    }
+
+    /**
+     * Render only the lightweight conversation-list fragment for background/AJAX searches,
+     * while returning the full styled page when a user opens a ?partial=1 URL directly in a browser tab.
+     */
+    private function shouldRenderConversationListPartial(\Illuminate\Http\Request $request): bool
+    {
+        if (! $request->boolean('partial')) {
+            return false;
+        }
+
+        return strtolower((string) $request->header('Sec-Fetch-Dest')) !== 'document';
     }
 }

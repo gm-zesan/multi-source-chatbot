@@ -658,5 +658,261 @@ class OwnerAiChatControllerTest extends TestCase
         $this->assertStringNotContainsString("Workspace #{$this->workspace->id}", $instructions);
         $this->assertStringContainsString(\Carbon\Carbon::now()->toDateString(), $instructions);
         $this->assertStringContainsString('NEVER output Chinese (CJK)', $instructions);
+        $this->assertStringContainsString('Arabic', $instructions);
+    }
+
+    public function test_round8_combined_greeting_queries_banglish_advice_thanks_arabic_filter_and_llm_grounding(): void
+    {
+        AnalyticsProduct::create([
+            'workspace_id'   => $this->workspace->id,
+            'name'           => 'সিল্ক জামদানি শাড়ি (Silk Jamdani Saree)',
+            'sku'            => 'JAM-SILK-01',
+            'category'       => 'Saree',
+            'unit_price'     => 6500.00,
+            'cost_price'     => 4000.00,
+            'stock_quantity' => 5,
+            'is_active'      => true,
+        ]);
+
+        AnalyticsProduct::create([
+            'workspace_id'   => $this->workspace->id,
+            'name'           => 'লিনেন থ্রি-পিস (Linen Three-Piece)',
+            'sku'            => 'LIN-3PC-03',
+            'category'       => 'Three-Piece',
+            'unit_price'     => 2200.00,
+            'cost_price'     => 1350.00,
+            'stock_quantity' => 15,
+            'is_active'      => true,
+        ]);
+
+        // 1. Greeting + explicit product price ("হ্যালো, লিনেনের দাম কত?", "hello, linen price?")
+        foreach (['হ্যালো, লিনেনের দাম কত?', 'hello, linen price?'] as $combinedQ) {
+            $res = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), ['question' => $combinedQ]);
+            $res->assertOk();
+            $ans = (string) $res->json('answer');
+            $this->assertStringNotContainsString('পাওয়া যায়নি', $ans);
+            $this->assertStringContainsString('LIN-3PC-03', $ans);
+            $this->assertStringContainsString('2,200.00', $ans);
+        }
+
+        // 2. Banglish pricing advice ("Linen er dam komano uchit?") never reports not-found
+        $banglishRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+            'question' => 'Linen er dam komano uchit?',
+        ]);
+        $banglishRes->assertOk();
+        $banglishAns = (string) $banglishRes->json('answer');
+        $this->assertStringNotContainsString('পাওয়া যায়নি', $banglishAns);
+        $this->assertStringContainsString('LIN-3PC-03', $banglishAns);
+        $this->assertStringContainsString('2,200.00', $banglishAns);
+
+        // 3. "ধন্যবাদ" gives proper thank-you reply distinct from "ok"
+        $thanksRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), ['question' => 'ধন্যবাদ']);
+        $thanksRes->assertOk();
+        $thanksAns = (string) $thanksRes->json('answer');
+        $this->assertStringContainsString('ধন্যবাদ', $thanksAns);
+        $this->assertStringNotContainsString('👍 ঠিক আছে', $thanksAns);
+
+        // 4. InventoryAnalyticsTool matches category column strictly (never product name) and never lies "0 SKUs"
+        $tool = app(\App\AI\Tools\InventoryAnalyticsTool::class);
+        $ctx = \App\AI\DTOs\AgentContext::forUser($this->owner, $this->workspace->id);
+        $toolRes = $tool->execute(['category' => 'জামদানি'], $ctx);
+        $this->assertTrue($toolRes->success);
+        $this->assertGreaterThanOrEqual(2, (int) ($toolRes->data['total_skus'] ?? 0));
+        $this->assertFalse($toolRes->data['category_filter_applied']);
+        $this->assertSame('জামদানি', $toolRes->data['category_filter_unmatched']);
+
+        $catMatchToolRes = $tool->execute(['category' => 'Saree'], $ctx);
+        $this->assertTrue($catMatchToolRes->success);
+        $this->assertTrue($catMatchToolRes->data['category_filter_applied']);
+        $this->assertSame(1, (int) ($catMatchToolRes->data['total_skus'] ?? 0));
+        $this->assertSame('JAM-SILK-01', $catMatchToolRes->data['items'][0]['sku'] ?? null);
+
+        $fallbackCatRes = $tool->execute(['category' => '%nonexistent_category%'], $ctx);
+        $this->assertTrue($fallbackCatRes->success);
+        $this->assertGreaterThanOrEqual(2, (int) ($fallbackCatRes->data['total_skus'] ?? 0));
+        $this->assertFalse($fallbackCatRes->data['category_filter_applied']);
+        $this->assertSame('%nonexistent_category%', $fallbackCatRes->data['category_filter_unmatched']);
+
+        // "hi bhai jamdani dam?" and "kichu stock ache?" ignore filler Banglish words cleanly
+        $bhaiRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), ['question' => 'hi bhai jamdani dam?']);
+        $bhaiRes->assertOk();
+        $this->assertStringContainsString('JAM-SILK-01', (string) $bhaiRes->json('answer'));
+        $this->assertStringNotContainsString('পাওয়া যায়নি', (string) $bhaiRes->json('answer'));
+
+        $kichuRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), ['question' => 'kichu stock ache?']);
+        $kichuRes->assertOk();
+        $this->assertStringContainsString('ইনভেন্টরি, স্টক-আউট ও ডেড স্টক সারাংশ', (string) $kichuRes->json('answer'));
+        $this->assertStringNotContainsString('পাওয়া যায়নি', (string) $kichuRes->json('answer'));
+
+        // Category stock queries disclose unmatched category notice + show stock summary (or filter matched category cleanly)
+        $unmatchedCatRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+            'question' => 'Electronics ক্যাটাগরির স্টক কত?',
+        ]);
+        $unmatchedCatRes->assertOk();
+        $unmatchedCatAns = (string) $unmatchedCatRes->json('answer');
+        $this->assertStringContainsString('ক্যাটাগরি মেলেনি', $unmatchedCatAns);
+        $this->assertStringContainsString('electronics', $unmatchedCatAns);
+        $this->assertStringContainsString('ইনভেন্টরি, স্টক-আউট ও ডেড স্টক সারাংশ', $unmatchedCatAns);
+        $this->assertStringNotContainsString('নামে কোনো পণ্য পাওয়া যায়নি', $unmatchedCatAns);
+
+        $matchedCatRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+            'question' => 'Saree ক্যাটাগরির স্টক কত?',
+        ]);
+        $matchedCatRes->assertOk();
+        $matchedCatAns = (string) $matchedCatRes->json('answer');
+        $this->assertStringContainsString('ফিল্টার করা ক্যাটাগরি', $matchedCatAns);
+        $this->assertStringContainsString('সক্রিয় SKU:** 1 টি', $matchedCatAns);
+        $this->assertStringContainsString('মোট মজুদ ইউনিট:** 5 টি', $matchedCatAns);
+
+        // Bare category queries without "স্টক" ("THREE-PIECE ক্যাটাগরি", "ইলেকট্রনিক্স ক্যাটাগরি") still route cleanly
+        $bareMatchedCat = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+            'question' => 'THREE-PIECE ক্যাটাগরি',
+        ]);
+        $bareMatchedCat->assertOk();
+        $this->assertSame('grounded_analytics_tools', $bareMatchedCat->json('mode'));
+        $this->assertStringContainsString('ফিল্টার করা ক্যাটাগরি', (string) $bareMatchedCat->json('answer'));
+        $this->assertStringContainsString('সক্রিয় SKU:** 1 টি', (string) $bareMatchedCat->json('answer'));
+
+        $bareUnmatchedCat = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+            'question' => 'ইলেকট্রনিক্স ক্যাটাগরি',
+        ]);
+        $bareUnmatchedCat->assertOk();
+        $this->assertSame('grounded_analytics_tools', $bareUnmatchedCat->json('mode'));
+        $this->assertStringContainsString('ক্যাটাগরি মেলেনি', (string) $bareUnmatchedCat->json('answer'));
+        $this->assertStringContainsString('ইনভেন্টরি, স্টক-আউট ও ডেড স্টক সারাংশ', (string) $bareUnmatchedCat->json('answer'));
+
+        // "category wise stock" ignores "wise" stopword; "Jamdani ক্যাটাগরি" does not misclassify product name as category
+        $wiseRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+            'question' => 'category wise stock',
+        ]);
+        $wiseRes->assertOk();
+        $this->assertStringContainsString('ইনভেন্টরি, স্টক-আউট ও ডেড স্টক সারাংশ', (string) $wiseRes->json('answer'));
+        $this->assertStringNotContainsString('ক্যাটাগরি মেলেনি', (string) $wiseRes->json('answer'));
+
+        $productAsCatRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+            'question' => 'Jamdani ক্যাটাগরি',
+        ]);
+        $productAsCatRes->assertOk();
+        $this->assertStringContainsString('ক্যাটাগরি মেলেনি', (string) $productAsCatRes->json('answer'));
+
+        // Category price list ("Three-Piece ক্যাটাগরির দাম কত?") lists matching products with per-unit prices
+        $catPriceRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+            'question' => 'Three-Piece ক্যাটাগরির দাম কত?',
+        ]);
+        $catPriceRes->assertOk();
+        $catPriceAns = (string) $catPriceRes->json('answer');
+        $this->assertStringContainsString('Three-Piece ক্যাটাগরির প্রাইস লিস্ট', $catPriceAns);
+        $this->assertStringContainsString('LIN-3PC-03', $catPriceAns);
+        $this->assertStringContainsString('2,200.00', $catPriceAns);
+        $this->assertStringNotContainsString('JAM-SILK-01', $catPriceAns);
+
+        // Category sales ("সেল") & profit ("লাভ") scope strictly to that category (no cross-category bleed)
+        $sareeProd = AnalyticsProduct::where('workspace_id', $this->workspace->id)->where('sku', 'JAM-SILK-01')->firstOrFail();
+        $cust = \App\Models\AnalyticsCustomer::create([
+            'workspace_id' => $this->workspace->id,
+            'name'         => 'Test Buyer',
+            'email'        => 'buyer@example.com',
+            'phone'        => '01700000001',
+        ]);
+        $salesperson = \App\Models\AnalyticsSalesperson::create([
+            'workspace_id'  => $this->workspace->id,
+            'name'          => 'Rep One',
+            'employee_code' => 'EMP-CAT-1',
+            'email'         => 'repcat@example.com',
+            'phone'         => '01700000002',
+        ]);
+        $order = AnalyticsOrder::create([
+            'workspace_id'   => $this->workspace->id,
+            'customer_id'    => $cust->id,
+            'salesperson_id' => $salesperson->id,
+            'order_number'   => 'ORD-SAREE-1',
+            'total_amount'   => 6500.00,
+            'net_amount'     => 6500.00,
+            'status'         => 'completed',
+            'order_date'     => Carbon::now(),
+        ]);
+        \Illuminate\Support\Facades\DB::table('analytics_order_items')->insert([
+            'order_id'   => $order->id,
+            'product_id' => $sareeProd->id,
+            'quantity'   => 1,
+            'unit_price' => 6500.00,
+            'subtotal'   => 6500.00,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        // Three-Piece has ZERO sales; must show BDT 0.00 instead of Saree's 6,500.00
+        $tpSalesRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+            'question' => 'Three-Piece ক্যাটাগরির সেল কত?',
+        ]);
+        $tpSalesRes->assertOk();
+        $tpSalesAns = (string) $tpSalesRes->json('answer');
+        $this->assertStringNotContainsString('ক্যাটাগরি মেলেনি', $tpSalesAns);
+        $this->assertStringContainsString('Three-Piece', $tpSalesAns);
+        $this->assertStringContainsString('BDT 0.00', $tpSalesAns);
+        $this->assertStringNotContainsString('6,500.00', $tpSalesAns);
+
+        $tpProfitRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+            'question' => 'Three-Piece ক্যাটাগরির লাভ',
+        ]);
+        $tpProfitRes->assertOk();
+        $tpProfitAns = (string) $tpProfitRes->json('answer');
+        $this->assertStringContainsString('BDT 0.00', $tpProfitAns);
+        $this->assertStringNotContainsString('6,500.00', $tpProfitAns);
+
+        // Saree shows its exact sales, COGS (4,000.00), and gross profit (2,500.00)
+        $sareeProfitRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+            'question' => 'Saree ক্যাটাগরির লাভ কত?',
+        ]);
+        $sareeProfitRes->assertOk();
+        $sareeProfitAns = (string) $sareeProfitRes->json('answer');
+        $this->assertStringContainsString('Saree', $sareeProfitAns);
+        $this->assertStringContainsString('6,500.00', $sareeProfitAns);
+        $this->assertStringContainsString('4,000.00', $sareeProfitAns);
+        $this->assertStringContainsString('2,500.00', $sareeProfitAns);
+
+        // Product-scoped margin/profit queries ("লিনেনের মার্জিন কত?", "জামদানির লাভ কেমন?")
+        $linenMarginRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+            'question' => 'লিনেনের মার্জিন কত?',
+        ]);
+        $linenMarginRes->assertOk();
+        $linenMarginAns = (string) $linenMarginRes->json('answer');
+        $this->assertStringContainsString('LIN-3PC-03', $linenMarginAns);
+        $this->assertStringContainsString('850.00', $linenMarginAns);
+        $this->assertStringContainsString('38.6%', $linenMarginAns);
+        $this->assertStringContainsString('BDT 0.00', $linenMarginAns);
+
+        $jamdaniProfitRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+            'question' => 'জামদানির লাভ কেমন?',
+        ]);
+        $jamdaniProfitRes->assertOk();
+        $jamdaniProfitAns = (string) $jamdaniProfitRes->json('answer');
+        $this->assertStringContainsString('JAM-SILK-01', $jamdaniProfitAns);
+        $this->assertStringContainsString('2,500.00', $jamdaniProfitAns);
+        $this->assertStringContainsString('38.5%', $jamdaniProfitAns);
+        $this->assertStringContainsString('6,500.00', $jamdaniProfitAns);
+
+        // 5. Even when live LLM Agent succeeds, prompt receives catalog facts, product card stays grounded, Arabic/CJK is stripped, and Bengali danda (।) is preserved
+        \App\AI\Agents\OwnerBusinessAgent::fake([
+            'আপনার সিদ্ধান্ত সঠিক صحیح হবে যদি ধীরে ধীরে দাম সমন্বয় করেন।',
+        ]);
+
+        $llmAdviceRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+            'question' => 'জামদানি কি বেশি রাখব?',
+        ]);
+        $llmAdviceRes->assertOk();
+        $this->assertSame('llm_agent', $llmAdviceRes->json('mode'));
+
+        \App\AI\Agents\OwnerBusinessAgent::assertPrompted(function ($prompt) {
+            return str_contains($prompt->prompt, 'JAM-SILK-01')
+                && str_contains($prompt->prompt, '6,500.00')
+                && str_contains($prompt->prompt, 'LIN-3PC-03');
+        });
+
+        $llmAdviceAns = (string) $llmAdviceRes->json('answer');
+        $this->assertStringContainsString('JAM-SILK-01', $llmAdviceAns);
+        $this->assertStringContainsString('6,500.00', $llmAdviceAns);
+        $this->assertStringContainsString('করেন।', $llmAdviceAns);
+        $this->assertDoesNotMatchRegularExpression('/[\p{Arabic}\p{Han}]/u', $llmAdviceAns);
     }
 }

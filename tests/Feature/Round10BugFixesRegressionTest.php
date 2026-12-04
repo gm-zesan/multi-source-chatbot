@@ -430,6 +430,14 @@ class Round10BugFixesRegressionTest extends TestCase
             ->assertSee('page=2', false)
             ->assertDontSee('partial=1', false);
 
+        // Direct browser top-level navigation to ?partial=1 (Sec-Fetch-Dest: document) still renders the full layout
+        $browserDirect = $this->actingAs($user)
+            ->withHeaders(['Sec-Fetch-Dest' => 'document'])
+            ->get('/dashboard/conversations?search=PageUser&partial=1&page=2');
+        $browserDirect->assertOk()
+            ->assertSee('<!DOCTYPE html>', false)
+            ->assertSee('PageUser', false);
+
         // Re-analyze on a Banglish thread preserves Bengali executive summary
         \App\Models\Message::create([
             'conversation_id' => $rahimConv->id,
