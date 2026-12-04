@@ -915,4 +915,259 @@ class OwnerAiChatControllerTest extends TestCase
         $this->assertStringContainsString('করেন।', $llmAdviceAns);
         $this->assertDoesNotMatchRegularExpression('/[\p{Arabic}\p{Han}]/u', $llmAdviceAns);
     }
+
+    public function test_round14_rbac_staff_isolation_orders_wallet_dates_comparison_discounts_and_scope_guard(): void
+    {
+        // Seed permissions & roles cleanly
+        $this->seed(\Database\Seeders\PermissionSeeder::class);
+        $this->seed(\Database\Seeders\RoleSeeder::class);
+
+        AnalyticsProduct::create([
+            'workspace_id'   => $this->workspace->id,
+            'name'           => 'কটন এম্ব্রয়ডারি কুর্তি (Cotton Kurti)',
+            'sku'            => 'COT-KURTI-02',
+            'category'       => 'General',
+            'unit_price'     => 1800.00,
+            'cost_price'     => 950.00,
+            'stock_quantity' => 0,
+            'is_active'      => true,
+        ]);
+
+        AnalyticsProduct::create([
+            'workspace_id'   => $this->workspace->id,
+            'name'           => 'লিনেন থ্রি-পিস (Linen 3-Piece)',
+            'sku'            => 'LIN-3PC-03',
+            'category'       => 'Clothing',
+            'unit_price'     => 2200.00,
+            'cost_price'     => 1350.00,
+            'stock_quantity' => 15,
+            'is_active'      => true,
+        ]);
+
+        $jamdani = AnalyticsProduct::create([
+            'workspace_id'   => $this->workspace->id,
+            'name'           => 'সিল্ক জামদানি শাড়ি (Silk Jamdani)',
+            'sku'            => 'JAM-SILK-01',
+            'category'       => 'General',
+            'unit_price'     => 4500.00,
+            'cost_price'     => 2800.00,
+            'stock_quantity' => 0,
+            'is_active'      => true,
+        ]);
+
+        // Seed November 25 sale
+        $cust = \App\Models\AnalyticsCustomer::create([
+            'workspace_id' => $this->workspace->id,
+            'name'         => 'Farhana Buyer',
+            'email'        => 'farhana@example.com',
+            'phone'        => '01700000010',
+        ]);
+        $rep = \App\Models\AnalyticsSalesperson::create([
+            'workspace_id'  => $this->workspace->id,
+            'name'          => 'Sales Rep',
+            'employee_code' => 'EMP-R14',
+            'email'         => 'repr14@example.com',
+            'phone'         => '01700000011',
+        ]);
+        $nov25 = Carbon::create(Carbon::now()->month < 11 ? Carbon::now()->year - 1 : Carbon::now()->year, 11, 25, 14, 0, 0, 'Asia/Dhaka');
+        $completedOrder = AnalyticsOrder::create([
+            'workspace_id'   => $this->workspace->id,
+            'customer_id'    => $cust->id,
+            'salesperson_id' => $rep->id,
+            'order_number'   => 'ORD-DB-1000002-01',
+            'total_amount'   => 4500.00,
+            'net_amount'     => 4500.00,
+            'status'         => 'completed',
+            'order_date'     => $nov25,
+        ]);
+        \Illuminate\Support\Facades\DB::table('analytics_order_items')->insert([
+            'order_id'   => $completedOrder->id,
+            'product_id' => $jamdani->id,
+            'quantity'   => 1,
+            'unit_price' => 4500.00,
+            'subtotal'   => 4500.00,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        // Seed 2 pending + 1 cancelled WorkspaceOrder (matching captured order pipeline)
+        \App\Models\WorkspaceOrder::create([
+            'workspace_id'   => $this->workspace->id,
+            'order_number'   => 'ORD-261203-ROE8',
+            'customer_name'  => 'Karim',
+            'product_summary'=> 'Linen 3-Piece',
+            'order_amount'   => 2130.00,
+            'delivery_fee'   => 70.00,
+            'status'         => 'cancelled',
+        ]);
+        \App\Models\WorkspaceOrder::create([
+            'workspace_id'   => $this->workspace->id,
+            'order_number'   => 'ORD-261203-P1',
+            'customer_name'  => 'Nadia',
+            'product_summary'=> 'Cotton Kurti',
+            'order_amount'   => 1800.00,
+            'delivery_fee'   => 70.00,
+            'status'         => 'pending',
+        ]);
+        \App\Models\WorkspaceOrder::create([
+            'workspace_id'   => $this->workspace->id,
+            'order_number'   => 'ORD-261203-QERA',
+            'customer_name'  => 'QA TEST',
+            'product_summary'=> 'Linen 3-Piece',
+            'order_amount'   => 2130.00,
+            'delivery_fee'   => 70.00,
+            'status'         => 'pending',
+        ]);
+
+        // 1. HIGH: Staff roles (workspace_agent & workspace_manager) MUST NOT see cost, margin, or profit
+        $agentUser = User::create([
+            'name'         => 'Agent User',
+            'email'        => 'agent@example.com',
+            'password'     => bcrypt('secret123'),
+            'workspace_id' => $this->workspace->id,
+        ]);
+        $agentUser->syncRoles([\App\Enums\RoleEnum::WORKSPACE_AGENT->value]);
+
+        $managerUser = User::create([
+            'name'         => 'Manager User',
+            'email'        => 'manager@example.com',
+            'password'     => bcrypt('secret123'),
+            'workspace_id' => $this->workspace->id,
+        ]);
+        $managerUser->syncRoles([\App\Enums\RoleEnum::WORKSPACE_MANAGER->value]);
+
+        foreach ([$agentUser, $managerUser] as $staff) {
+            foreach (['লিনেনের মার্জিন কত?', 'General ক্যাটাগরির লাভ কত?', 'গত ৩০ দিনের নিট লাভ কত?', 'লিনেনের ক্রয়মূল্য কত?'] as $q) {
+                $r = $this->actingAs($staff)->postJson(route('owner-ai.ask'), ['question' => $q]);
+                $r->assertOk();
+                $ans = (string) $r->json('answer');
+                $this->assertStringContainsString('অনুমতি সীমিত', $ans);
+                $this->assertStringNotContainsString('1,350', $ans);
+                $this->assertStringNotContainsString('850', $ans);
+                $this->assertStringNotContainsString('1,700', $ans);
+                $this->assertStringNotContainsString('38.6%', $ans);
+            }
+
+            // Staff inventory summary shows retail valuation, NOT COGS/cost
+            $invRes = $this->actingAs($staff)->postJson(route('owner-ai.ask'), ['question' => 'মোট স্টক ভ্যালু কত?']);
+            $invRes->assertOk();
+            $invAns = (string) $invRes->json('answer');
+            $this->assertStringContainsString('33,000.00', $invAns);
+            $this->assertStringNotContainsString('20,250.00', $invAns);
+
+            // Staff CAN still view selling prices
+            $priceRes = $this->actingAs($staff)->postJson(route('owner-ai.ask'), ['question' => 'লিনেনের দাম কত?']);
+            $priceRes->assertOk();
+            $this->assertStringContainsString('2,200.00', (string) $priceRes->json('answer'));
+        }
+
+        // Staff LLM prompt also omits Cost & Unit Margin
+        \App\AI\Agents\OwnerBusinessAgent::fake(['স্টক যাচাই করে রিস্টক করার পরামর্শ রইল।']);
+        $this->actingAs($agentUser)->postJson(route('owner-ai.ask'), ['question' => 'জামদানি কি বেশি রাখব?'])->assertOk();
+        \App\AI\Agents\OwnerBusinessAgent::assertPrompted(function ($prompt) {
+            return ! str_contains($prompt->prompt, 'Unit Margin:') && ! str_contains($prompt->prompt, 'Cost: BDT');
+        });
+
+        // 2. HIGH: Owner gets exact pending orders (2 orders, BDT 4,070.00), total (3), cancelled (1), & order lookup
+        $this->owner->syncRoles([\App\Enums\RoleEnum::ADMIN->value]);
+
+        $pendingRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), ['question' => 'pending অর্ডার কয়টা?']);
+        $pendingRes->assertOk();
+        $this->assertStringContainsString('2 টি', (string) $pendingRes->json('answer'));
+        $this->assertStringContainsString('4,070.00', (string) $pendingRes->json('answer'));
+
+        $roe8Res = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), ['question' => 'অর্ডার ORD-261203-ROE8 এর স্ট্যাটাস কী?']);
+        $roe8Res->assertOk();
+        $this->assertStringContainsString('cancelled', (string) $roe8Res->json('answer'));
+        $this->assertStringContainsString('Karim', (string) $roe8Res->json('answer'));
+        $this->assertStringContainsString('2,200.00', (string) $roe8Res->json('answer'));
+
+        $missOrdRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), ['question' => 'ORD-999999-XXXX এর অবস্থা কী?']);
+        $missOrdRes->assertOk();
+        $this->assertStringContainsString('পাওয়া যায়নি', (string) $missOrdRes->json('answer'));
+
+        $latestRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), ['question' => 'সর্বশেষ অর্ডার কোনটা?']);
+        $latestRes->assertOk();
+        $this->assertStringContainsString('ORD-261203-QERA', (string) $latestRes->json('answer'));
+        $this->assertStringContainsString('QA TEST', (string) $latestRes->json('answer'));
+
+        // 3. MED: Wallet, AI Usage & Spending phrases all work
+        $walletService = app(\App\Services\Billing\WorkspaceWalletService::class);
+        $wallet = $walletService->getOrCreateWallet($this->workspace);
+        $wallet->update(['balance' => 26.80]);
+
+        foreach (['ওয়ালেট ব্যালেন্স কত?', 'আমার AI usage কত?', 'কত টাকা খরচ হয়েছে?', 'balance koto ache?'] as $wq) {
+            $wRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), ['question' => $wq]);
+            $wRes->assertOk();
+            $this->assertStringContainsString('26.80 BDT', (string) $wRes->json('answer'), "Wallet balance missing for: {$wq}");
+        }
+
+        // 4. MED: Specific Bangla dates & explicit ranges
+        $nov25Res = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), ['question' => '২৫ নভেম্বরের সেল কত?']);
+        $nov25Res->assertOk();
+        $this->assertStringContainsString('4,500.00', (string) $nov25Res->json('answer'));
+        $this->assertStringContainsString('-11-25', (string) $nov25Res->json('answer'));
+
+        $nov26Res = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), ['question' => '২৬ নভেম্বরের সেল কত?']);
+        $nov26Res->assertOk();
+        $this->assertStringContainsString('BDT 0.00', (string) $nov26Res->json('answer'));
+        $this->assertStringContainsString('-11-26', (string) $nov26Res->json('answer'));
+
+        // 5. MED: Comparison, Margin Ranking, Discount What-If, Anaphora Margin & Typos/Stopwords
+        $compRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), ['question' => 'লিনেন না জামদানি কোনটা বেশি লাভজনক?']);
+        $compRes->assertOk();
+        $this->assertStringContainsString('850.00', (string) $compRes->json('answer'));
+        $this->assertStringContainsString('1,700.00', (string) $compRes->json('answer'));
+
+        $discRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), ['question' => '১০% ডিসকাউন্ট দিলে লিনেনে লাভ কত থাকবে?']);
+        $discRes->assertOk();
+        $this->assertStringContainsString('1,980.00', (string) $discRes->json('answer'));
+        $this->assertStringContainsString('630.00', (string) $discRes->json('answer'));
+
+        $anaMarginRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+            'question' => 'আর এটার মার্জিন?',
+            'history'  => [
+                ['role' => 'user', 'text' => 'লিনেন?'],
+                ['role' => 'assistant', 'text' => '📦 **লিনেন থ্রি-পিস (Linen 3-Piece) (SKU: LIN-3PC-03)**'],
+            ],
+        ]);
+        $anaMarginRes->assertOk();
+        $this->assertStringContainsString('LIN-3PC-03', (string) $anaMarginRes->json('answer'));
+        $this->assertStringContainsString('38.6%', (string) $anaMarginRes->json('answer'));
+
+        foreach (['limen er dam koto?', 'লিনেন থ্রী পিস এর দাম', 'linen er cost price koto', 'জামদানির ক্রয়মূল্য কত?', 'amader shob product er dam koto?'] as $pq) {
+            $pRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), ['question' => $pq]);
+            $pRes->assertOk();
+            $this->assertStringNotContainsString('পাওয়া যায়নি', (string) $pRes->json('answer'), "Failed query: {$pq}");
+        }
+
+        // 6. LOW: Scope guard, zero-sales, price thresholds
+        $oosWeather = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), ['question' => 'আজকের আবহাওয়া কেমন?']);
+        $oosWeather->assertOk();
+        $this->assertSame('scope_guard', $oosWeather->json('mode'));
+
+        $zeroSales = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), ['question' => 'কোন পণ্য বিক্রি হচ্ছে না?']);
+        $zeroSales->assertOk();
+        $this->assertStringContainsString('LIN-3PC-03', (string) $zeroSales->json('answer'));
+        $this->assertStringNotContainsString('JAM-SILK-01', (string) $zeroSales->json('answer'));
+
+        $over5k = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), ['question' => 'কোন পণ্যের দাম ৫০০০ এর বেশি?']);
+        $over5k->assertOk();
+        $this->assertStringContainsString('কোনো পণ্য পাওয়া যায়নি', (string) $over5k->json('answer'));
+
+        $anaProfitJamdani = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+            'question' => 'এটার লাভ কত?',
+            'history'  => [
+                ['role' => 'user', 'text' => 'জামদানির দাম কত?'],
+                ['role' => 'assistant', 'text' => '📦 **জামদানি শাড়ি (Jamdani Silk) (SKU: JAM-SILK-01)**'],
+            ],
+        ]);
+        $anaProfitJamdani->assertOk();
+        $this->assertStringContainsString('JAM-SILK-01', (string) $anaProfitJamdani->json('answer'));
+        $this->assertStringContainsString('1,700.00', (string) $anaProfitJamdani->json('answer'));
+
+        $needsHumanRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), ['question' => 'কয়টা কনভার্সেশন needs_human?']);
+        $needsHumanRes->assertOk();
+        $this->assertStringContainsString('Needs Human', (string) $needsHumanRes->json('answer'));
+    }
 }

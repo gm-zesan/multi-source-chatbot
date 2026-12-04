@@ -110,9 +110,14 @@ class RoleSeeder extends Seeder
             UnansweredQuestionPermission::VIEW->value,
             UnansweredQuestionPermission::UPDATE->value,
             UnansweredQuestionPermission::DELETE->value,
+
+            \App\Enums\Permissions\AnalyticsPermission::VIEW_BASIC->value,
+            \App\Enums\Permissions\AnalyticsPermission::VIEW_FINANCIAL->value,
+            \App\Enums\Permissions\AnalyticsPermission::VIEW_MARGINS->value,
+            \App\Enums\Permissions\AnalyticsPermission::VIEW_PAYROLL->value,
         ]);
 
-        // Workspace Manager: Operational chats, orders & knowledge base (no channel delete, no billing, no staff management)
+        // Workspace Manager: Operational chats, orders & knowledge base (no channel delete, no billing, no margin/profit/cost access)
         $workspaceManager->syncPermissions([
             ConversationPermission::VIEW->value,
             ConversationPermission::CREATE->value,
@@ -129,6 +134,8 @@ class RoleSeeder extends Seeder
             KnowledgeSearchLogPermission::VIEW->value,
             UnansweredQuestionPermission::VIEW->value,
             UnansweredQuestionPermission::UPDATE->value,
+
+            \App\Enums\Permissions\AnalyticsPermission::VIEW_BASIC->value,
         ]);
 
         // Workspace Agent: Live chat only

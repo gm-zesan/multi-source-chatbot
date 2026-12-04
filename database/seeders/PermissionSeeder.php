@@ -36,6 +36,7 @@ class PermissionSeeder extends Seeder
         \App\Enums\Permissions\KnowledgeDocumentPermission::class,
         KnowledgeSearchLogPermission::class,
         UnansweredQuestionPermission::class,
+        \App\Enums\Permissions\AnalyticsPermission::class,
     ];
 
     /**

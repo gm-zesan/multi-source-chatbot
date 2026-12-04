@@ -187,7 +187,8 @@
                     </div>
                 `;
             } else if (msg.sender === 'bot') {
-                const formatted = formatSimpleMarkdown(msg.text);
+                const cleanedText = String(msg.text || '').replace(/\n*🏢\s*\*?(?:ওয়ার্কস্পেস|ওয়ার্কস্পেস)\s*:[^\n]*\*?\s*$/gimu, '').trim();
+                const formatted = formatSimpleMarkdown(cleanedText);
                 const wsBadge = msg.workspaceName ? `<span class="text-3xs text-brand-500/80 font-medium">🏢 ${escapeHtml(msg.workspaceName)}</span>` : '';
                 const timeBadge = msg.execTime ? `<span class="text-3xs text-slate-400 font-mono">⚡ ${msg.execTime}</span>` : '';
                 html += `
@@ -390,19 +391,99 @@
 
     function formatSimpleMarkdown(text) {
         if (!text) return '';
-        let s = escapeHtml(text);
-        // Bold: **text**
+
+        const codeBlocks = [];
+        let normalized = String(text).replace(/```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g, function (_, lang, code) {
+            const idx = codeBlocks.length;
+            codeBlocks.push('<pre class="my-2 p-2.5 rounded-lg bg-slate-900 text-slate-100 text-[11px] font-mono overflow-x-auto"><code>' + escapeHtml(code.trimEnd()) + '</code></pre>');
+            return '@@CODEBLOCK_' + idx + '@@';
+        });
+
+        const lines = normalized.split(/\r?\n/);
+        const out = [];
+        let i = 0;
+
+        while (i < lines.length) {
+            const line = lines[i];
+            const trimmed = line.trim();
+
+            if (/^@@CODEBLOCK_(\d+)@@$/.test(trimmed)) {
+                out.push(trimmed);
+                i++;
+                continue;
+            }
+
+            // Markdown table detection: header row + separator row (|---|---|)
+            if (trimmed.includes('|') && i + 1 < lines.length && /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?\s*$/.test(lines[i + 1])) {
+                const splitCells = (row) => row.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => formatInlineMarkdown(c.trim()));
+                const headers = splitCells(trimmed);
+                i += 2;
+                let tableHtml = '<div class="my-2 overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-700"><table class="min-w-full text-[11px] border-collapse"><thead class="bg-slate-100 dark:bg-slate-700/60"><tr>';
+                for (const h of headers) {
+                    tableHtml += '<th class="px-2 py-1 text-left font-semibold text-slate-800 dark:text-slate-100 border-b border-slate-200 dark:border-slate-700 whitespace-nowrap">' + h + '</th>';
+                }
+                tableHtml += '</tr></thead><tbody class="divide-y divide-slate-200 dark:divide-slate-700/60">';
+                while (i < lines.length && lines[i].trim().includes('|') && lines[i].trim() !== '') {
+                    const cells = splitCells(lines[i].trim());
+                    tableHtml += '<tr class="bg-white/60 dark:bg-slate-800/40">';
+                    for (let c = 0; c < headers.length; c++) {
+                        tableHtml += '<td class="px-2 py-1 text-slate-700 dark:text-slate-200">' + (cells[c] !== undefined ? cells[c] : '') + '</td>';
+                    }
+                    tableHtml += '</tr>';
+                    i++;
+                }
+                tableHtml += '</tbody></table></div>';
+                out.push(tableHtml);
+                continue;
+            }
+
+            if (/^---+$/.test(trimmed)) {
+                out.push('<hr class="my-2 border-slate-200 dark:border-slate-700">');
+                i++;
+                continue;
+            }
+
+            const hMatch = trimmed.match(/^(#{1,4})\s+(.*)$/);
+            if (hMatch) {
+                const level = hMatch[1].length;
+                const cls = level <= 2 ? 'text-xs font-bold text-slate-900 dark:text-white mt-2 mb-1' : 'text-[11px] font-semibold text-slate-800 dark:text-slate-100 mt-1.5 mb-0.5';
+                out.push('<div class="' + cls + '">' + formatInlineMarkdown(hMatch[2]) + '</div>');
+                i++;
+                continue;
+            }
+
+            const bulletMatch = trimmed.match(/^[-•]\s+(.*)$/);
+            if (bulletMatch) {
+                out.push('<div class="pl-3 relative before:content-[\'•\'] before:absolute before:left-0 before:text-indigo-500">' + formatInlineMarkdown(bulletMatch[1]) + '</div>');
+                i++;
+                continue;
+            }
+
+            const numMatch = trimmed.match(/^(\d+)\.\s+(.*)$/);
+            if (numMatch) {
+                out.push('<div class="pl-1"><span class="font-semibold text-slate-800 dark:text-slate-100">' + numMatch[1] + '.</span> ' + formatInlineMarkdown(numMatch[2]) + '</div>');
+                i++;
+                continue;
+            }
+
+            if (trimmed === '') {
+                out.push('<div class="h-1.5"></div>');
+            } else {
+                out.push('<div>' + formatInlineMarkdown(line) + '</div>');
+            }
+            i++;
+        }
+
+        return out.join('').replace(/@@CODEBLOCK_(\d+)@@/g, function (_, idx) {
+            return codeBlocks[Number(idx)] || '';
+        });
+    }
+
+    function formatInlineMarkdown(raw) {
+        let s = escapeHtml(raw);
+        s = s.replace(/`([^`]+)`/g, '<code class="px-1 py-0.5 rounded bg-slate-200/80 dark:bg-slate-700 text-[11px] font-mono">$1</code>');
         s = s.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
-        // Bullet lines
-        s = s.replace(/^- (.*$)/gim, '<li class="ml-3 list-disc">$1</li>');
-        s = s.replace(/^• (.*$)/gim, '<li class="ml-5 list-circle">$1</li>');
-        // Numbered lines
-        s = s.replace(/^(\d+)\. (.*$)/gim, '<li class="ml-3 list-decimal">$2</li>');
-        // Italic: *text*
         s = s.replace(/\*(.*?)\*/g, '<em>$1</em>');
-        // Newlines
-        s = s.replace(/\n\n/g, '<br><br>');
-        s = s.replace(/\n/g, '<br>');
         return s;
     }
 

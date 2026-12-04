@@ -111,6 +111,34 @@ class BusinessOverviewTool extends AbstractGovernedTool
         $totalDiscount = round((float) $ordersQuery->sum('discount'), 2);
         $orderCount = (int) $ordersQuery->count();
 
+        // 3.5 Order Status Pipeline Summary (Pending / Cancelled / All Captured Orders)
+        $pendingOrdersCount = 0;
+        $pendingOrdersValue = 0.0;
+        $cancelledOrdersCount = 0;
+        $allStatusOrdersCount = $orderCount;
+
+        if (\App\Models\WorkspaceOrder::where('workspace_id', $workspaceId)->exists()) {
+            $capturedBase = \App\Models\WorkspaceOrder::where('workspace_id', $workspaceId);
+            $allStatusOrdersCount = (int) (clone $capturedBase)->count();
+            $cancelledOrdersCount = (int) (clone $capturedBase)->whereIn('status', ['cancelled', 'refunded'])->count();
+            $pendingQuery = (clone $capturedBase)->whereNotIn('status', ['completed', 'delivered', 'cancelled', 'refunded']);
+            if ($startDateTime !== null && $endDateTime !== null) {
+                $pendingQuery->whereBetween('created_at', [$startDateTime, $endDateTime]);
+            }
+            $pendingOrdersCount = (int) (clone $pendingQuery)->count();
+            $pendingOrdersValue = round((float) (clone $pendingQuery)->sum(DB::raw('COALESCE(order_amount, 0) + COALESCE(delivery_fee, 0)')), 2);
+        } else {
+            $allStatusOrdersCount = (int) AnalyticsOrder::where('workspace_id', $workspaceId)->count();
+            $cancelledOrdersCount = (int) AnalyticsOrder::where('workspace_id', $workspaceId)->where('status', 'cancelled')->count();
+            $pendingQuery = AnalyticsOrder::where('workspace_id', $workspaceId)
+                ->whereNotIn('status', ['completed', 'delivered', 'cancelled', 'refunded']);
+            if ($startDateTime !== null && $endDateTime !== null) {
+                $pendingQuery->whereBetween('order_date', [$startDateTime, $endDateTime]);
+            }
+            $pendingOrdersCount = (int) (clone $pendingQuery)->count();
+            $pendingOrdersValue = round((float) (clone $pendingQuery)->sum('total_amount'), 2);
+        }
+
         // 4. Query Payments (Cash Collections)
         $paymentsQuery = AnalyticsPayment::where('workspace_id', $workspaceId);
 
@@ -155,7 +183,8 @@ class BusinessOverviewTool extends AbstractGovernedTool
         $lines = [
             "📊 ব্যবসায়িক ওভারভিউ রিপোর্ট ({$periodLabel}):",
             "- মোট গ্রস সেলস: ৳" . number_format($grossSales, 2),
-            "- মোট অর্ডার: {$orderCount} টি",
+            "- মোট সম্পন্ন অর্ডার: {$orderCount} টি (সব স্ট্যাটাস মিলিয়ে মোট অর্ডার: {$allStatusOrdersCount} টি)",
+            "- চলমান/পেন্ডিং অর্ডার: {$pendingOrdersCount} টি (মোট মূল্য: ৳" . number_format($pendingOrdersValue, 2) . ") | বাতিল অর্ডার: {$cancelledOrdersCount} টি",
             "- ক্যাশ কালেকশন: ৳" . number_format($cashCollected, 2),
             "- বকেয়া/আউটস্ট্যান্ডিং: ৳" . number_format($outstandingDues, 2),
             "- সক্রিয় গ্রাহক: {$activeCustomers} জন",
@@ -163,16 +192,20 @@ class BusinessOverviewTool extends AbstractGovernedTool
         $reportStr = implode("\n", $lines);
 
         return ToolResult::success([
-            'period'             => $periodLabel,
-            'start_date'         => $startDate?->toDateString(),
-            'end_date'           => $endDate?->toDateString(),
-            'gross_sales'        => $grossSales,
-            'total_order_amount' => $totalOrderAmount,
-            'total_discount'     => $totalDiscount,
-            'order_count'        => $orderCount,
-            'cash_collected'     => $cashCollected,
-            'outstanding_dues'   => $outstandingDues,
-            'active_customers'   => $activeCustomers,
+            'period'                 => $periodLabel,
+            'start_date'             => $startDate?->toDateString(),
+            'end_date'               => $endDate?->toDateString(),
+            'gross_sales'            => $grossSales,
+            'total_order_amount'     => $totalOrderAmount,
+            'total_discount'         => $totalDiscount,
+            'order_count'            => $orderCount,
+            'all_orders_count'       => $allStatusOrdersCount,
+            'pending_orders_count'   => $pendingOrdersCount,
+            'pending_orders_value'   => $pendingOrdersValue,
+            'cancelled_orders_count' => $cancelledOrdersCount,
+            'cash_collected'         => $cashCollected,
+            'outstanding_dues'       => $outstandingDues,
+            'active_customers'       => $activeCustomers,
             // Sensitive financial metrics (subject to automatic field-level projection by policy)
             'cogs'               => $cogs,
             'gross_margin'       => $grossMargin,
