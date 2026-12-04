@@ -117,33 +117,44 @@ class BusinessOverviewTool extends AbstractGovernedTool
         $cancelledOrdersCount = 0;
         $allStatusOrdersCount = $orderCount;
 
-        if (\App\Models\WorkspaceOrder::where('workspace_id', $workspaceId)->exists()) {
-            $capturedBase = \App\Models\WorkspaceOrder::where('workspace_id', $workspaceId);
-            $capturedOrderNums = (clone $capturedBase)->pluck('order_number')->filter()->all();
-            $extraAnalyticsCount = (int) AnalyticsOrder::where('workspace_id', $workspaceId)
-                ->when(! empty($capturedOrderNums), fn ($q) => $q->whereNotIn('order_number', $capturedOrderNums))
-                ->count();
-            $extraAnalyticsCancelled = (int) AnalyticsOrder::where('workspace_id', $workspaceId)
-                ->whereIn('status', ['cancelled', 'refunded'])
-                ->when(! empty($capturedOrderNums), fn ($q) => $q->whereNotIn('order_number', $capturedOrderNums))
-                ->count();
-
-            $allStatusOrdersCount = (int) (clone $capturedBase)->count() + $extraAnalyticsCount;
-            $cancelledOrdersCount = (int) (clone $capturedBase)->whereIn('status', ['cancelled', 'refunded'])->count() + $extraAnalyticsCancelled;
-            $pendingQuery = (clone $capturedBase)->whereNotIn('status', ['completed', 'delivered', 'cancelled', 'refunded']);
+        $applyDateScope = static function ($query, string $column) use ($startDateTime, $endDateTime): void {
             if ($startDateTime !== null && $endDateTime !== null) {
-                $pendingQuery->whereBetween('created_at', [$startDateTime, $endDateTime]);
+                $query->whereBetween($column, [$startDateTime, $endDateTime]);
+            } elseif ($startDateTime !== null) {
+                $query->where($column, '>=', $startDateTime);
+            } elseif ($endDateTime !== null) {
+                $query->where($column, '<=', $endDateTime);
             }
+        };
+
+        if (\App\Models\WorkspaceOrder::where('workspace_id', $workspaceId)->exists()) {
+            $capturedOrderNums = \App\Models\WorkspaceOrder::where('workspace_id', $workspaceId)
+                ->pluck('order_number')
+                ->filter()
+                ->all();
+
+            $capturedBase = \App\Models\WorkspaceOrder::where('workspace_id', $workspaceId);
+            $applyDateScope($capturedBase, 'created_at');
+
+            $extraCompletedQuery = AnalyticsOrder::where('workspace_id', $workspaceId)
+                ->whereIn('status', ['completed', 'delivered'])
+                ->when(! empty($capturedOrderNums), fn ($q) => $q->whereNotIn('order_number', $capturedOrderNums));
+            $applyDateScope($extraCompletedQuery, 'order_date');
+            $extraCompletedAnalyticsCount = (int) $extraCompletedQuery->count();
+
+            $allStatusOrdersCount = (int) (clone $capturedBase)->count() + $extraCompletedAnalyticsCount;
+            $cancelledOrdersCount = (int) (clone $capturedBase)->whereIn('status', ['cancelled', 'refunded'])->count();
+            $pendingQuery = (clone $capturedBase)->whereNotIn('status', ['completed', 'delivered', 'cancelled', 'refunded']);
             $pendingOrdersCount = (int) (clone $pendingQuery)->count();
             $pendingOrdersValue = round((float) (clone $pendingQuery)->sum(DB::raw('COALESCE(order_amount, 0) + COALESCE(delivery_fee, 0)')), 2);
         } else {
-            $allStatusOrdersCount = (int) AnalyticsOrder::where('workspace_id', $workspaceId)->count();
-            $cancelledOrdersCount = (int) AnalyticsOrder::where('workspace_id', $workspaceId)->where('status', 'cancelled')->count();
-            $pendingQuery = AnalyticsOrder::where('workspace_id', $workspaceId)
+            $analyticsPipelineBase = AnalyticsOrder::where('workspace_id', $workspaceId);
+            $applyDateScope($analyticsPipelineBase, 'order_date');
+
+            $allStatusOrdersCount = (int) (clone $analyticsPipelineBase)->count();
+            $cancelledOrdersCount = (int) (clone $analyticsPipelineBase)->whereIn('status', ['cancelled', 'refunded'])->count();
+            $pendingQuery = (clone $analyticsPipelineBase)
                 ->whereNotIn('status', ['completed', 'delivered', 'cancelled', 'refunded']);
-            if ($startDateTime !== null && $endDateTime !== null) {
-                $pendingQuery->whereBetween('order_date', [$startDateTime, $endDateTime]);
-            }
             $pendingOrdersCount = (int) (clone $pendingQuery)->count();
             $pendingOrdersValue = round((float) (clone $pendingQuery)->sum('total_amount'), 2);
         }

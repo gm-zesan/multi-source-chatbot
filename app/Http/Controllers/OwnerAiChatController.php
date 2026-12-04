@@ -174,16 +174,18 @@ class OwnerAiChatController extends Controller
         $isPricingAdviceQuery = $this->isAdvisoryQuestion($qLower);
         $hasWhatIfDiscount = (bool) preg_match('/(?:\d+(?:\.\d+)?\s*%.*(?:ডিসকাউন্ট|ছাড়|কমালে|কমিয়ে|কমাইলে|বাদ\s*দিলে|discount|off|less|reduce)|(?:ডিসকাউন্ট|ছাড়|discount).*?\d+(?:\.\d+)?\s*%|\d+(?:\.\d+)?\s*(?:টাকা|taka|tk)\s*(?:কমালে|কমিয়ে|কমাইলে|বাদ\s*দিলে|ছাড়|ডিসকাউন্ট|discount|off|less))/iu', $qAsciiDigits);
         $isComparisonOrExtremum = ! $hasWhatIfDiscount && (bool) preg_match('/(?:তুলনা|compare|\bvs\b|বেশি\s*লাভজনক|কোথায়\s*বেশি|কোনটায়\s*বেশি|কোনটা\s*বেশি|সবচেয়ে\s*বেশি\s*(?:মার্জিন|লাভ|বিক্রি)|সবচেয়ে\s*কম\s*(?:মার্জিন|লাভ)|কোন\s*পণ্য\s*বিক্রি\s*হচ্ছে\s*না|বিক্রি\s*হচ্ছে\s*না|টাকার?\s*(?:বেশি|উপরে|নিচে|কম(?![ািোে]))|আগামী\s*মাসে|forecast|পূর্বাভাস)/iu', $qAsciiDigits);
-        $isOrderLookupOrStats = (bool) preg_match('/(?:\bORD-[A-Z0-9\-]+\b|অর্ডার\s*#\s*\d+|#\s*\d+\s*অর্ডার|pending|পেন্ডিং|অপেক্ষমাণ|cancelled|বাতিল|(?:ডেলিভারি|ডেলিভারড|delivered|সম্পন্ন).*অর্ডার|অর্ডার.*(?:ডেলিভারি|ডেলিভারড|delivered|সম্পন্ন)|ডেলিভারি\s*হয়|সর্বশেষ\s*অর্ডার|latest\s*order|last\s*order|মোট\s*অর্ডার|all\s*orders|অর্ডারের\s*(?:স্ট্যাটাস|অবস্থা|গড়\s*মূল্য)|\baov\b)/iu', $qLower);
-        $isWalletOrUsageTarget = ! preg_match('/(?:ব্যালেন্স\s*শিট|balance\s*sheet|ব্যাংক\s*ব্যালেন্স|bank\s*balance)/iu', $qLower)
+        $isOrderLookupOrStats = (bool) preg_match('/(?:\bORD-[A-Z0-9\-]+\b|অর্ডার\s*#\s*\d+|#\s*\d+\s*অর্ডার|pending|পেন্ডিং|অপেক্ষমাণ|cancelled|বাতিল|(?:ডেলিভারি|ডেলিভারড|delivered|সম্পন্ন).*অর্ডার|অর্ডার.*(?:ডেলিভারি|ডেলিভারড|delivered|সম্পন্ন)|ডেলিভারি\s*হয়|সর্বশেষ\s*অর্ডার|latest\s*order|last\s*order|মোট\s*অর্ডার|all\s*orders|(?:কয়টা|কয়টি|কতগুলো)\s*অর্ডার|অর্ডার\s*(?:এসেছে|আসছে|হয়েছে|হইছে)|how\s*many\s*orders|(?:অর্ডার|order)(?:ের)?\s*(?:এর|er)?\s*(?:স্ট্যাটাস|অবস্থা|status|গড়\s*মূল্য)|\baov\b)/iu', $qLower);
+        $isWalletOrUsageTarget = ! preg_match('/(?:ব্যালেন্স\s*শিট|balance\s*sheet|ব্যাংক\s*ব্যালেন্স|bank\s*balance|(?:না|vs|or)\s*(?:whatsapp|telegram)|(?:whatsapp|telegram)\s*(?:না|vs|or))/iu', $qLower)
             && (bool) preg_match('/(?:মেসেজ|message|কোটা|quota|ওয়ালেট|wallet|অয়ালেট|ব্যালেন্স|\bbalance\b|ai\s*usage|খরচ\s*হয়|মোট\s*খরচ|\bspend\b|\bspent\b|এসএমএস|sms|মেটা|meta)/iu', $qLower);
         $mentionedProduct = $this->findMentionedProduct($this->extractProductQueryTokens($question), $question, $workspaceId);
+        $isCourierReportTarget = (bool) preg_match('/(?:pathao|steadfast|redx|ecourier|paperfly|কুরিয়ার\s*(?:রিপোর্ট|স্ট্যাটস|হিসাব)|courier\s*(?:report|stats|partner)|delivery\s*partner)/iu', $qLower);
         $isDeterministicTarget = $hasWhatIfDiscount
             || $isComparisonOrExtremum
             || $isOrderLookupOrStats
             || $isWalletOrUsageTarget
+            || $isCourierReportTarget
             || (! $isPricingAdviceQuery && (
-                (bool) preg_match('/(?:আজকের|yesterday|গতকাল|গত\s*৭|গত\s*\d+|(?<![\p{L}\p{M}])সেল(?:স|টা|টি|গুলো|সের|ের)?(?![\p{L}\p{M}])|sales|\bsale\b|বিক্রি|রেভিনিউ|revenue|প্রফিট|লাভ|মার্জিন|profit|margin|cogs|ক্রয়মূল্য|কস্ট|cost|লাভ-ক্ষতি|স্টক|stock|ইনভেন্টরি|inventory|ডেড\s*স্টক|dead\s*stock|টপ|সেরা|বেশি\s*বিক্রি|best\s*seller|top\s*seller|চলছে|বাকি|due|ডিউ|কাস্টমার|দাম|মূল্য|price|\bdam\b|তালিকা|লিস্ট|price\s*list|product\s*list|catalog|ক্যাটালগ|ক্যাটাগরি|ক্যাটাগরির|ক্যাটাগরিগুলোর|\bcategory\b|\bcategories\b|sob|shob|produkter|এটার|এটির|এর|ঐ|\ber\s+(?:stock|dam|price|margin|profit|cost)|needs[\s_]*human|human[\s_]*handoff|হিউম্যান\s*হ্যান্ডঅফ|ai\s*paused|বেতন|স্যালারি|salary|salaries|payroll|পেরোল)/iu', $qLower)
+                (bool) preg_match('/(?:আজকের|yesterday|গতকাল|গত\s*৭|গত\s*\d+|(?<![\p{L}\p{M}])সেল(?:স|টা|টি|গুলো|সের|ের)?(?![\p{L}\p{M}])|sales|\bsale\b|বিক্রি|রেভিনিউ|revenue|প্রফিট|লাভ|মার্জিন|profit|margin|cogs|ক্রয়মূল্য|কস্ট|cost|লাভ-ক্ষতি|স্টক|stock|ইনভেন্টরি|inventory|ডেড\s*স্টক|dead\s*stock|টপ|সেরা|বেশি\s*বিক্রি|best\s*seller|top\s*seller|চলছে|বাকি|due|ডিউ|কাস্টমার|দাম|মূল্য|price|\bdam\b|\bsku\b|এসকেইউ|প্রোডাক্ট\s*কোড|তালিকা|লিস্ট|price\s*list|product\s*list|catalog|ক্যাটালগ|ক্যাটাগরি|ক্যাটাগরির|ক্যাটাগরিগুলোর|\bcategory\b|\bcategories\b|sob|shob|produkter|এটার|এটির|এর|ঐ|\ber\s+(?:stock|dam|price|margin|profit|cost|sku)|needs[\s_]*human|human[\s_]*handoff|হিউম্যান\s*হ্যান্ডঅফ|ai\s*paused|বেতন|স্যালারি|salary|salaries|payroll|পেরোল)/iu', $qLower)
                 || $mentionedProduct !== null
             ));
 
@@ -231,23 +233,17 @@ class OwnerAiChatController extends Controller
         }
 
         try {
-            // Second attempt: Run Governed LLM Agent via AgentRuntimeEngine with generous multi-step timeout budget
+            // Second attempt: Run Governed LLM Agent via AgentRuntimeEngine with tight timeout budget (< 15s SLA)
             $llmContext = new AgentContext(
                 serverControlledContext: $scc,
-                maxIterations: 3,
-                timeoutSeconds: 15.0,
+                maxIterations: 2,
+                timeoutSeconds: 10.5,
                 user: $user,
             );
             $response = $this->runtimeEngine->run($this->agent, $contextualPrompt, $llmContext);
 
             if ($response->isSuccess() && ! empty($response->content)) {
-                $cleanContent = trim((string) preg_replace(
-                    '/[ \t]{2,}/u',
-                    ' ',
-                    (string) preg_replace('/[\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}\p{Arabic}\p{Cyrillic}\x{0900}-\x{0963}\x{0966}-\x{097F}\p{Thai}\x{3000}-\x{303F}]+/u', '', $response->content)
-                ));
-                // Strip any duplicate workspace footer the LLM itself emitted
-                $cleanContent = trim((string) preg_replace('/\n*🏢\s*\*?(?:ওয়ার্কস্পেস|ওয়ার্কস্পেস)\s*:[^\n]*\*?\s*$/iu', '', $cleanContent));
+                $cleanContent = $this->sanitizeLlmResponseContent($response->content);
 
                 if ($cleanContent !== '') {
                     if ($mentionedProduct !== null && ! str_contains($cleanContent, (string) $mentionedProduct->sku)) {
@@ -268,6 +264,22 @@ class OwnerAiChatController extends Controller
         } catch (\Throwable $e) {
             Log::info('[OwnerAiChatController] LLM execution bypassed or threw error, falling back to deterministic tool engine', [
                 'error' => $e->getMessage(),
+            ]);
+        }
+
+        // ── Final Fallback: Route campaign/marketing/channel/bundle planning questions cleanly without dumping bare 1-line sales ──
+        if ($isPricingAdviceQuery && preg_match('/(?:ঈদ|eid|ক্যাম্পেইন|campaign|প্ল্যান|plan|bundle|বান্ডেল|বান্ডল|কম্বো|offer|অফার|idea|আইডিয়া|telegram|টেলিগ্রাম|whatsapp|হোয়াটসঅ্যাপ|facebook\s*ad|ফেসবুক\s*অ্যাড|marketing|মার্কেটিং)/iu', $qLower)) {
+            $advisoryFallback = $this->buildGroundedAdvisoryFallback($question, $qLower, $context, $mentionedProduct, $canViewMargins);
+            $elapsedMs = (int) round((microtime(true) - $startTime) * 1000);
+
+            return response()->json([
+                'status'         => 'success',
+                'workspace_id'   => $workspaceId,
+                'workspace_name' => $workspaceName,
+                'answer'         => $advisoryFallback['answer'] . "\n\n🏢 *ওয়ার্কস্পেস: {$workspaceName}*",
+                'tools_executed' => $advisoryFallback['tools'],
+                'execution_time' => "{$elapsedMs}ms",
+                'mode'           => 'grounded_analytics_tools',
             ]);
         }
 
@@ -365,8 +377,11 @@ class OwnerAiChatController extends Controller
         }
 
         // Detect if query is a follow-up referring to an entity from previous turn (including Banglish "er stock?" / "er dam?")
+        // Exclude calendar expressions ("this month", "this week", "that year") so they don't trigger product anaphora.
         $explicitTokens = $this->extractProductQueryTokens($question);
+        $isCalendarDemonstrative = (bool) preg_match('/\b(?:this|that)\s+(?:month|week|year|quarter|day|today)\b/iu', $q);
         $hasAnaphora = empty($explicitTokens)
+            && ! $isCalendarDemonstrative
             && ! preg_match('/(?:সব|সকল|সবগুলো|তালিকা|লিস্ট|\blist\b|catalog|ক্যাটালগ|\ball\b|\bevery\b|\bsob\b|\bshob\b|\bproduct\b|\bproducts\b|\bprodukter\b|পণ্য|প্রোডাক্ট)/iu', $q)
             && (bool) preg_match('/(?:এটার|এটির|এগুলোর|ওটার|ওটির|এটি|ওটি|তার|\bit\b|\bthis\b|\bthat\b|\bits\b|\betar\b|\betir\b|\botar\b|\botir\b|\ber\s+(?:stock|dam|price|margin|profit|lav|laab|cost)\b|\ber\b)/iu', $q);
 
@@ -544,9 +559,107 @@ class OwnerAiChatController extends Controller
             return ['answer' => $answer, 'tools' => ['workspace_quota_tracker']];
         }
 
+        // 0.45 Courier Partner Delivery Report Unavailability (Pathao / Steadfast / RedX)
+        if (preg_match('/(?:pathao|steadfast|redx|ecourier|paperfly|কুরিয়ার\s*(?:রিপোর্ট|স্ট্যাটস|হিসাব)|courier\s*(?:report|stats|partner)|delivery\s*partner)/iu', $q)) {
+            $hasCaptured = \App\Models\WorkspaceOrder::where('workspace_id', $workspaceId)->exists();
+            $totalPipeline = $hasCaptured
+                ? \App\Models\WorkspaceOrder::where('workspace_id', $workspaceId)->count()
+                : \App\Models\AnalyticsOrder::where('workspace_id', $workspaceId)->count();
+            $pendingPipeline = $hasCaptured
+                ? \App\Models\WorkspaceOrder::where('workspace_id', $workspaceId)->whereNotIn('status', ['completed', 'delivered', 'cancelled', 'refunded'])->count()
+                : \App\Models\AnalyticsOrder::where('workspace_id', $workspaceId)->whereNotIn('status', ['completed', 'delivered', 'cancelled', 'refunded'])->count();
+            $deliveredPipeline = $hasCaptured
+                ? \App\Models\WorkspaceOrder::where('workspace_id', $workspaceId)->whereIn('status', ['completed', 'delivered'])->count()
+                : \App\Models\AnalyticsOrder::where('workspace_id', $workspaceId)->whereIn('status', ['completed', 'delivered'])->count();
+
+            $answer = "🚚 **কুরিয়ার পার্টনার (Pathao / Steadfast) ডেলিভারি রিপোর্ট:**\n\n"
+                . "এই মুহূর্তে পাঠাও (Pathao), স্টেডফাস্ট (Steadfast) বা অন্য কোনো বাহ্যিক কুরিয়ার পার্টনারের পার্সেল-ভিত্তিক ট্র্যাকিং বা ডেলিভারি রিপোর্ট ডেটাবেসে সংযুক্ত নেই।\n\n"
+                . "**বর্তমান স্টোর অর্ডার ও ডেলিভারি তথ্য:**\n"
+                . "- **মোট রেকর্ডকৃত অর্ডার (সব স্ট্যাটাস মিলিয়ে):** {$totalPipeline} টি (পেন্ডিং: {$pendingPipeline} টি, সম্পন্ন/ডেলিভারড: {$deliveredPipeline} টি)\n"
+                . "- **স্ট্যান্ডার্ড ডেলিভারি চার্জ পলিসি:** ঢাকা সিটির ভেতরে BDT 70.00 | ঢাকার বাইরে BDT 130.00";
+
+            return ['answer' => $answer, 'tools' => ['order_pipeline_analytics']];
+        }
+
         // 0.5 Specific Order Lookup, Pending/Cancelled/Total Order Pipeline & AOV
         $orderHandled = $this->resolveDeterministicOrderInquiry($question, $q, $workspaceId, $history);
         if ($orderHandled !== null) {
+            // Handle compound questions asking orders + sales + top products/stock together
+            $alsoAsksSales = (bool) preg_match('/(?:(?<![\p{L}\p{M}])সেল(?:স|টা|টি|ের)?(?![\p{L}\p{M}])|sales|\bsale\b|বিক্রি|রেভিনিউ|revenue)/iu', $q)
+                && ! preg_match('/(?:ORD-[A-Z0-9\-]+|#\s*\d+|সর্বশেষ\s*অর্ডার|latest\s*order|last\s*order)/iu', $q);
+            $alsoAsksTop = (bool) preg_match('/(?:টপ\s*সেলিং|বেশি\s*বিক্রি|কোন\s*পণ্য|কোন\s*প্রোডাক্ট|top\s*selling|best\s*seller)/iu', $q);
+            $alsoAsksInventory = (bool) preg_match('/(?:স্টক|stock|ইনভেন্টরি|inventory)/iu', $q)
+                && ! preg_match('/(?:ORD-[A-Z0-9\-]+|#\s*\d+|সর্বশেষ\s*অর্ডার|latest\s*order|last\s*order)/iu', $q);
+
+            if ($alsoAsksSales || $alsoAsksTop || $alsoAsksInventory) {
+                $sections = [$orderHandled['answer']];
+                $tools = $orderHandled['tools'];
+
+                if ($alsoAsksSales) {
+                    $salesRes = $this->runtimeEngine->executeTool(
+                        tool: $this->salesTool,
+                        arguments: ['query' => $question],
+                        context: $context,
+                        agent: $this->agent
+                    );
+                    $sd = $salesRes->data;
+                    $sOrders = $sd['total_orders'] ?? 0;
+                    $sRevVal = (float) ($sd['total_revenue'] ?? $sd['total_sales'] ?? $sd['gmv'] ?? 0);
+                    $sGmv = number_format($sRevVal, 2);
+                    $sNet = number_format((float) ($sd['net_revenue'] ?? $sd['net_sales'] ?? $sRevVal), 2);
+                    $sStart = $sd['start_date'] ?? $today;
+                    $sEnd = $sd['end_date'] ?? $today;
+                    $sHeading = ($sStart === $today && $sEnd === $today)
+                        ? 'আজকের বিক্রয় ও রেভিনিউ সারাংশ'
+                        : "বিক্রয় ও রেভিনিউ সারাংশ ({$sStart}" . ($sStart === $sEnd ? '' : " থেকে {$sEnd}") . ')';
+                    $sections[] = "📊 **{$sHeading}:**\n"
+                        . "- **সম্পন্ন বিক্রয় অর্ডার:** {$sOrders} টি\n"
+                        . "- **মোট বিক্রয় (GMV):** BDT {$sGmv}\n"
+                        . "- **নিট রেভিনিউ:** BDT {$sNet}";
+                    $tools[] = 'sales_analytics';
+                }
+
+                if ($alsoAsksTop) {
+                    $prodRes = $this->runtimeEngine->executeTool(
+                        tool: $this->productTool,
+                        arguments: ['limit' => 3],
+                        context: $context,
+                        agent: $this->agent
+                    );
+                    $prods = $prodRes->data['top_products'] ?? $prodRes->data['products'] ?? [];
+                    $topBlock = "🔥 **শীর্ষ বিক্রিত পণ্য:**\n";
+                    if (! empty($prods)) {
+                        foreach (array_slice($prods, 0, 3) as $idx => $tp) {
+                            $topBlock .= ($idx + 1) . ". **{$tp['name']}** — " . ($tp['units_sold'] ?? 0) . " টি বিক্রি (মোট: BDT " . number_format((float) ($tp['revenue'] ?? 0), 2) . ")\n";
+                        }
+                    } else {
+                        $topBlock .= "এখনো কোনো সম্পন্ন বিক্রির রেকর্ড নেই।";
+                    }
+                    $sections[] = trim($topBlock);
+                    $tools[] = 'product_performance';
+                }
+
+                if ($alsoAsksInventory) {
+                    $invTokens = $this->extractProductQueryTokens($question);
+                    $invProd = ! empty($invTokens) ? $this->findMentionedProduct($invTokens, $question, $workspaceId) : null;
+                    if ($invProd !== null) {
+                        $statusBadge = $invProd->stock_quantity <= 0 ? '❌ স্টক আউট' : ($invProd->stock_quantity <= 5 ? '⚠️ লো-স্টক' : '✅ পর্যাপ্ত স্টক');
+                        $sections[] = "📦 **{$invProd->name} (SKU: {$invProd->sku}) এর স্টক তথ্য:**\n\n"
+                            . "- **মজুদ পরিমাণ (Stock):** {$invProd->stock_quantity} টি\n"
+                            . "- **স্ট্যাটাস:** {$statusBadge}\n"
+                            . "- **মূল্য:** BDT " . number_format((float) $invProd->unit_price, 2);
+                    } else {
+                        $sections[] = $this->buildInventoryReportSection($question, $context);
+                    }
+                    $tools[] = 'inventory_analytics';
+                }
+
+                return [
+                    'answer' => implode("\n\n---\n\n", $sections),
+                    'tools'  => array_values(array_unique($tools)),
+                ];
+            }
+
             return $orderHandled;
         }
 
@@ -557,8 +670,9 @@ class OwnerAiChatController extends Controller
         }
 
         // 1. Combined / Individual Sales, Financial (Profit/Margin/P&L), Inventory & Specific Product Inquiries
-        $isTopProductQuery = (bool) preg_match('/(?:টপ\s*সেলিং|বেশি\s*বিক্রি|কোন\s*প্রোডাক্ট|top\s*selling|best\s*selling|best\s*seller|top\s*seller|কোন\s*পণ্য)/iu', $q);
-        $wantsSales = ! $isTopProductQuery && (bool) preg_match('/(?:আজকের|গতকাল|today|yesterday|(?<![\p{L}\p{M}])সেল(?:স|টা|টি|গুলো|সের|ের)?(?![\p{L}\p{M}])|sales|\bsale\b|বিক্রি|রেভিনিউ|revenue|অর্ডার\s*সংখ্যা)/iu', $q);
+        $isTopProductQuery = (bool) preg_match('/(?:টপ\s*সেলিং|বেশি\s*বিক্রি|সর্বাধিক\s*বিক্রি|top\s*selling|best\s*selling|best\s*seller|top\s*seller)/iu', $q);
+        $hasExplicitSalesMetric = (bool) preg_match('/(?:আজকের|গতকাল|today|yesterday|(?<![\p{L}\p{M}])সেল(?:স|টা|টি|গুলো|সের|ের)?(?![\p{L}\p{M}])|sales|\bsale\b|মোট\s*বিক্রি|মোট\s*বিক্রয়|রেভিনিউ|revenue|অর্ডার\s*সংখ্যা)/iu', $q);
+        $wantsSales = $hasExplicitSalesMetric || (! $isTopProductQuery && (bool) preg_match('/বিক্রি/iu', $q));
         $wantsFinancial = (bool) preg_match('/(?:প্রফিট|লাভ|মার্জিন|profit|margin|cogs|ক্রয়মূল্য|কস্ট|\bcost\b|লাভ-ক্ষতি|পিঅ্যান্ডএল|p&l|খরচ-লাভ)/iu', $q);
         $isCategoryQuery = (bool) preg_match('/(?:ক্যাটাগরি|ক্যাটাগরির|ক্যাটাগরিগুলোর|\bcategory\b|\bcategories\b)/iu', $q);
         $isPricingAdviceQuery = $this->isAdvisoryQuestion($q);
@@ -609,6 +723,26 @@ class OwnerAiChatController extends Controller
             }
         }
 
+        // 1a.5 Explicit SKU Lookup ("লিনেন থ্রি পিসের SKU কী?")
+        $wantsProductSku = ! $wantsSales && ! $wantsFinancial && ! $isPricingAdviceQuery && ! $isPriceListQuery && ! $isCategoryQuery
+            && (bool) preg_match('/(?:\bsku\b|এসকেইউ|প্রোডাক্ট\s*কোড)/iu', $q);
+
+        if ($wantsProductSku && ! empty($explicitTokens)) {
+            $matchedSkuProduct = $this->findMentionedProduct($explicitTokens, $question, $workspaceId);
+            if ($matchedSkuProduct !== null) {
+                $cardInfo = $this->formatProductFactsCard($matchedSkuProduct, $canViewMargins);
+                $answer = "🏷️ **{$matchedSkuProduct->name}-এর SKU:** `{$matchedSkuProduct->sku}`\n\n"
+                    . trim($cardInfo['card']);
+
+                return ['answer' => $answer, 'tools' => ['inventory_analytics']];
+            }
+
+            return [
+                'answer' => $this->buildProductNotFoundMessage($explicitTokens, $workspaceId),
+                'tools'  => ['inventory_analytics'],
+            ];
+        }
+
         $wantsSpecificProductPrice = ! $wantsSales && ! $wantsFinancial && ! $wantsInventory && ! $isTopProductQuery
             && ! $isPricingAdviceQuery && ! $isPriceListQuery && ! $isCategoryQuery
             && ! empty($explicitTokens)
@@ -631,6 +765,13 @@ class OwnerAiChatController extends Controller
                 'answer' => $this->buildProductNotFoundMessage($explicitTokens, $workspaceId),
                 'tools'  => ['inventory_analytics'],
             ];
+        }
+
+        // 1b. Category-wise Sales Breakdown & Ranking ("ক্যাটাগরি অনুযায়ী বিক্রি দেখাও", "কোন ক্যাটাগরি বেশি বিক্রি হয়?")
+        if ($isCategoryQuery && ! $wantsInventory && empty($explicitTokens)
+            && ($wantsSales || $wantsFinancial || $isTopProductQuery || preg_match('/(?:অনুযায়ী|ভিত্তিক|wise|কোন\s*ক্যাটাগরি|বেশি\s*বিক্রি|সর্বোচ্চ\s*বিক্রি)/iu', $q))
+        ) {
+            return $this->buildAllCategoriesSalesBreakdown($question, $context, $wantsFinancial && $canViewMargins);
         }
 
         if ($wantsSales || $wantsFinancial || $wantsInventory) {
@@ -726,9 +867,33 @@ class OwnerAiChatController extends Controller
                 $toolsExecuted[] = 'inventory_analytics';
             }
 
+            if ($isTopProductQuery && ! $isCategoryQuery) {
+                $prodRes = $this->runtimeEngine->executeTool(
+                    tool: $this->productTool,
+                    arguments: ['limit' => 5],
+                    context: $context,
+                    agent: $this->agent
+                );
+                $topProducts = $prodRes->data['top_products'] ?? $prodRes->data['products'] ?? [];
+                $topSection = "🔥 **শীর্ষ বিক্রিত ও জনপ্রিয় পণ্যসমূহ:**\n\n";
+                if (! empty($topProducts)) {
+                    foreach (array_slice($topProducts, 0, 5) as $idx => $p) {
+                        $num = $idx + 1;
+                        $name = $p['name'] ?? $p['product_name'] ?? 'Unknown';
+                        $sold = $p['units_sold'] ?? $p['total_sold'] ?? 0;
+                        $rev = number_format((float) ($p['revenue'] ?? 0), 2);
+                        $topSection .= "{$num}. **{$name}** — {$sold} টি বিক্রি (মোট: BDT {$rev})\n";
+                    }
+                } else {
+                    $topSection .= "এখনো কোনো সম্পন্ন বিক্রির রেকর্ড নেই।";
+                }
+                $sections[] = trim($topSection);
+                $toolsExecuted[] = 'product_performance';
+            }
+
             return [
                 'answer' => implode("\n\n---\n\n", $sections),
-                'tools'  => $toolsExecuted,
+                'tools'  => array_values(array_unique($toolsExecuted)),
             ];
         }
 
@@ -775,15 +940,35 @@ class OwnerAiChatController extends Controller
             $data = $res->data;
             $totalCust = $data['total_registered_customers'] ?? $data['total_customers'] ?? 0;
             $activeCust = $data['active_customers'] ?? 0;
+            $orderingCust = $data['ordering_customers_count'] ?? 0;
             $repeatRate = isset($data['repeat_buyer_ratio']) ? round(((float) $data['repeat_buyer_ratio']) * 100, 1) . '%' : ($data['repeat_customer_rate'] ?? '0%');
             $avgSpend = number_format((float) ($data['average_spend_per_customer'] ?? 0), 2);
+            $topCohorts = $data['top_cohorts'] ?? [];
+            $vipCount = $data['tier_distribution']['vip']['count'] ?? 0;
+            $asksTopCustomer = (bool) preg_match('/(?:কোন\s*কাস্টমার|কোন\s*গ্রাহক|সবচেয়ে\s*বেশি|সর্বোচ্চ|top\s*customer|highest\s*spend)/iu', $q);
 
             $answer = "👥 **কাস্টমার অ্যানালিটিক্স ও রিটেনশন সারাংশ:**\n\n"
-                    . "- **মোট রেজিস্টার্ড কাস্টমার:** {$totalCust} জন\n"
-                    . "- **সক্রিয় বা নিয়মিত কাস্টমার:** {$activeCust} জন\n"
+                    . "- **মোট রেজিস্টার্ড কাস্টমার:** {$totalCust} জন | **সম্পন্ন অর্ডারকারী কাস্টমার:** {$orderingCust} জন\n"
+                    . "- **সক্রিয় বা নিয়মিত কাস্টমার:** {$activeCust} জন | **VIP ক্রেতা:** {$vipCount} জন\n"
                     . "- **রিপিট পারচেজ রেট (পুনরাবৃত্তি ক্রয়):** {$repeatRate}\n"
-                    . "- **গড় কাস্টমার স্পেন্ডিং ভ্যালু (Avg Spend):** BDT {$avgSpend}\n\n"
-                    . "💡 *পরামর্শ: লয়্যাল ও রিপিট ক্রেতাদের জন্য বিশেষ ডিসকাউন্ট বা রেফারাল অফার প্রদান করলে তাদের লাইফটাইম ভ্যালু আরও বৃদ্ধি পাবে।*";
+                    . "- **গড় কাস্টমার স্পেন্ডিং ভ্যালু (Avg Spend):** BDT {$avgSpend}";
+
+            if ($asksTopCustomer) {
+                $answer .= "\n\n🔒 **গোপনীয়তা নীতি (DLP):** ব্যক্তিগত ডেটা সুরক্ষা নীতির কারণে নির্দিষ্ট কোনো কাস্টমারের নাম, ফোন বা ইমেইল প্রদর্শন করা হয় না; কেবল অ্যানোনিমাইজড কোহর্ট র‍্যাংকিং দেওয়া হলো:\n";
+                if (! empty($topCohorts)) {
+                    foreach (array_slice($topCohorts, 0, 3) as $cohort) {
+                        $rank = $cohort['cohort_rank'] ?? 1;
+                        $ordCnt = $cohort['order_count'] ?? 0;
+                        $spendFmt = number_format((float) ($cohort['total_spend'] ?? 0), 2);
+                        $aovFmt = number_format((float) ($cohort['average_order_value'] ?? 0), 2);
+                        $answer .= "- **শীর্ষ কোহর্ট #{$rank}:** {$ordCnt} টি সম্পন্ন অর্ডার | মোট স্পেন্ড: BDT {$spendFmt} | গড় অর্ডার (AOV): BDT {$aovFmt}\n";
+                    }
+                } else {
+                    $answer .= "- এখনো কোনো সম্পন্ন অর্ডার কোহর্ট ডেটা তৈরি হয়নি।\n";
+                }
+            }
+
+            $answer .= "\n\n💡 *পরামর্শ: লয়্যাল ও রিপিট ক্রেতাদের জন্য বিশেষ ডিসকাউন্ট বা রেফারাল অফার প্রদান করলে তাদের লাইফটাইম ভ্যালু আরও বৃদ্ধি পাবে।*";
 
             return ['answer' => $answer, 'tools' => ['customer_insights']];
         }
@@ -852,7 +1037,7 @@ class OwnerAiChatController extends Controller
         }
 
         // 7. Customer Support, CSAT & Feedback Inquiries
-        if (preg_match('/(?:রিভিউ|কমপ্লেইন|ফিডব্যাক|সিএসএটি|csat|support|সাপোর্ট|রেটিং|অভিযোগ|needs[\s_]*human|human[\s_]*handoff|হিউম্যান\s*হ্যান্ডঅফ|হ্যান্ডঅফ|ai\s*paused)/iu', $q)) {
+        if (! $isPricingAdviceQuery && preg_match('/(?:রিভিউ|কমপ্লেইন|ফিডব্যাক|সিএসএটি|csat|support|সাপোর্ট|রেটিং|অভিযোগ|needs[\s_]*human|human[\s_]*handoff|হিউম্যান\s*হ্যান্ডঅফ|হ্যান্ডঅফ|ai\s*paused)/iu', $q)) {
             $res = $this->runtimeEngine->executeTool(
                 tool: $this->supportTool,
                 arguments: [],
@@ -965,7 +1150,7 @@ class OwnerAiChatController extends Controller
         if (! empty($explicitTokens)) {
             $mentionedInAdvice = $this->findMentionedProduct($explicitTokens, $question, $workspaceId);
             if ($mentionedInAdvice !== null) {
-                $formattedProduct = $this->formatProductFactsCard($mentionedInAdvice);
+                $formattedProduct = $this->formatProductFactsCard($mentionedInAdvice, $canViewMargins);
                 $productContextSection = $formattedProduct['card'];
                 $adviceRecommendation = $formattedProduct['advice'];
             }
@@ -1194,14 +1379,15 @@ class OwnerAiChatController extends Controller
             'সেল', 'সেলস', 'সেলের', 'সেলসের', 'বিক্রি', 'বিক্রির', 'লাভ', 'লাভের', 'প্রফিট', 'প্রফিটের', 'মার্জিন', 'মার্জিনের', 'রেভিনিউ', 'নিট', 'গ্রস', 'আর্থিক',
             'ক্রয়মূল্য', 'ক্রয়মূল্যের', 'কস্ট', 'কস্টের', 'প্রাইস', 'প্রাইসের', 'ছাড়', 'ডিসকাউন্ট', 'দিলে', 'দিতে', 'কমালে', 'কমিয়ে', 'কমাইলে', 'বাড়ালে', 'বাদ',
             'কতগুলো', 'কেমন', 'অবস্থা', 'স্ট্যাটাস', 'দেখাও', 'দেখান', 'বলো', 'বলুন', 'জানাও', 'জানান', 'দাম', 'দামটা', 'দামের', 'মূল্য', 'মূল্যের', 'টাকা', 'টাকার',
-            'সব', 'সকল', 'সবগুলো', 'সবগুলোর', 'তালিকা', 'লিস্ট', 'দাও', 'দিন', 'দেন', 'রাখব', 'রাখা', 'থাকা', 'থাকে', 'থাকলে', 'থাকবে', 'উচিত', 'বাড়ানো', 'কমানো', 'হবে', 'কিনা',
+            'সব', 'সকল', 'সবগুলো', 'সবগুলোর', 'তালিকা', 'লিস্ট', 'দাও', 'দিন', 'দেন', 'রাখব', 'রাখা', 'থাকা', 'থাকে', 'থাকলে', 'থাকবে', 'উচিত', 'বাড়ানো', 'কমানো', 'হয়', 'হয়েছে', 'হলো', 'হইছে', 'হবে', 'হচ্ছে', 'হচ্ছিল', 'আসছে', 'এসেছে', 'চলছে', 'কিনা',
             'বেশি', 'কম', 'অধিক', 'দরকার', 'প্রয়োজন', 'ভালো', 'ভাল', 'অনুযায়ী', 'ভিত্তিক', 'হিসেবে', 'জানতে', 'চাইছি', 'চাই', 'যে', 'আমার', 'আমি', 'আমরা', 'আপনি', 'আপনার', 'তোমার', 'আর', 'এবং',
             'বিজনেস', 'বিজনেসের', 'ব্যবসা', 'ব্যবসার', 'দোকান', 'দোকানের', 'স্টোর', 'স্টোরের', 'মাস', 'মাসের', 'দিন', 'দিনের', 'সপ্তাহ', 'সপ্তাহের', 'বছর', 'বছরের', 'সাল', 'সালের', 'গত', 'চলতি', 'আজ', 'আজকে', 'আজকের', 'গতকাল', 'গতকালের',
             'থেকে', 'নিয়ে', 'জন্য', 'ব্যাপারে', 'বিষয়ে', 'করে', 'করুন', 'করো', 'করি', 'আচ্ছা', 'তো', 'যদি', 'তবে', 'তাহলে', 'কীভাবে', 'কিভাবে', 'কেন', 'একটা', 'একটি', 'শুধু', 'মাত্র', 'বা', 'ও',
             'হ্যালো', 'হাই', 'সালাম', 'আসসালামু', 'আলাইকুম', 'নমস্কার', 'ধন্যবাদ', 'থ্যাংকস', 'ওকে',
             'ভাই', 'ভাইয়া', 'আপু', 'দাদা', 'স্যার', 'দয়া', 'আমাকে', 'একটু', 'কিছু', 'কোনো', 'বাকি',
             'এটার', 'এটির', 'এগুলোর', 'ওটার', 'ওটির', 'এটি', 'ওটি', 'তার', 'এই', 'ঐ', 'এটা', 'ওটা',
-            'stock', 'inventory', 'available', 'how', 'many', 'much', 'is', 'are', 'the', 'of', 'in', 'to', 'for', 'from', 'with', 'about', 'and', 'or', 'er', 'ar', 'ebong',
+            'stock', 'inventory', 'available', 'sku', 'এসকেইউ', 'কোড', 'code', 'how', 'many', 'much', 'is', 'are', 'the', 'of', 'in', 'to', 'for', 'from', 'with', 'about', 'and', 'or', 'er', 'ar', 'ebong',
+            'ঈদ', 'ঈদে', 'ঈদের', 'eid', 'করলে', 'রাখলে', 'বান্ডেল', 'বান্ডল', 'কম্বো', 'অফার', 'আইডিয়া', 'bundle', 'offer', 'idea', 'rakhle', 'korle', 'kore', 'bhalo', 'valo', 'komabo', 'barabo', 'hocche', 'hoise', 'cholche', 'eseche', 'asche',
             'product', 'products', 'produkter', 'item', 'items', 'category', 'categories', 'wise', 'all', 'every', 'total', 'summary', 'status', 'check', 'show', 'me',
             'sale', 'sales', 'revenue', 'profit', 'margin', 'net', 'gross', 'financial', 'business', 'store', 'shop', 'company', 'cost', 'value', 'valuation', 'unit', 'units', 'average', 'aov', 'discount', 'off', 'less', 'reduce', 'after', 'remain', 'remains', 'remaining',
             'today', 'yesterday', 'day', 'days', 'week', 'weekly', 'month', 'monthly', 'year', 'yearly', 'last', 'this', 'current',
@@ -1568,12 +1754,195 @@ class OwnerAiChatController extends Controller
     }
 
     /**
-     * Detect Bengali, English, or Banglish advisory/decision/planning questions.
+     * Build category-wise completed sales and revenue ranking across all active workspace categories.
+     *
+     * @return array{answer: string, tools: array<string>}
+     */
+    private function buildAllCategoriesSalesBreakdown(string $question, AgentContext $context, bool $includeMargins): array
+    {
+        $workspaceId = $context->getWorkspaceId();
+        [$startDateObj, $endDateObj, $periodLabel] = \App\AI\Support\AnalyticsDatePeriodResolver::resolve(
+            arguments: ['query' => $question],
+            fallbackQuery: $question
+        );
+        $startDate = $startDateObj ?? Carbon::today()->subDays(29)->startOfDay();
+        $endDate = $endDateObj ?? Carbon::today()->endOfDay();
+
+        $allCategories = \App\Models\AnalyticsProduct::where('workspace_id', $workspaceId)
+            ->where('is_active', true)
+            ->pluck('category')
+            ->map(fn ($c) => $c ?: 'General')
+            ->unique()
+            ->values()
+            ->all();
+
+        $rows = \Illuminate\Support\Facades\DB::table('analytics_order_items')
+            ->join('analytics_orders', 'analytics_orders.id', '=', 'analytics_order_items.order_id')
+            ->join('analytics_products', 'analytics_products.id', '=', 'analytics_order_items.product_id')
+            ->selectRaw("COALESCE(NULLIF(analytics_products.category, ''), 'General') as category_name")
+            ->selectRaw('COUNT(DISTINCT analytics_orders.id) as order_count')
+            ->selectRaw('COALESCE(SUM(analytics_order_items.quantity), 0) as units_sold')
+            ->selectRaw('COALESCE(SUM(analytics_order_items.subtotal), 0) as revenue')
+            ->selectRaw('COALESCE(SUM(analytics_order_items.quantity * COALESCE(analytics_products.cost_price, 0)), 0) as cogs')
+            ->where('analytics_orders.workspace_id', $workspaceId)
+            ->where('analytics_orders.status', 'completed')
+            ->whereBetween('analytics_orders.order_date', [$startDate->copy()->startOfDay()->toDateTimeString(), $endDate->copy()->endOfDay()->toDateTimeString()])
+            ->groupBy('category_name')
+            ->get()
+            ->keyBy('category_name');
+
+        $ranked = collect($allCategories)->map(function (string $cat) use ($rows) {
+            $r = $rows->get($cat);
+            return [
+                'category'    => $cat,
+                'order_count' => (int) ($r->order_count ?? 0),
+                'units_sold'  => (int) ($r->units_sold ?? 0),
+                'revenue'     => (float) ($r->revenue ?? 0),
+                'cogs'        => (float) ($r->cogs ?? 0),
+            ];
+        })->sortByDesc('revenue')->values();
+
+        if ($ranked->isEmpty()) {
+            return [
+                'answer' => "🏷️ **ক্যাটাগরি অনুযায়ী বিক্রয় ({$periodLabel}):** এই ওয়ার্কস্পেসে এখনো কোনো সক্রিয় ক্যাটাগরি বা বিক্রয়ের তথ্য নেই।",
+                'tools'  => ['sales_analytics'],
+            ];
+        }
+
+        $lines = ["🏷️ **ক্যাটাগরি অনুযায়ী বিক্রয় সারাংশ ({$periodLabel}):**\n"];
+        foreach ($ranked as $idx => $item) {
+            $num = $idx + 1;
+            $revFmt = number_format($item['revenue'], 2);
+            $marginSuffix = '';
+            if ($includeMargins && $item['revenue'] > 0) {
+                $gp = $item['revenue'] - $item['cogs'];
+                $pct = round(($gp / $item['revenue']) * 100, 1);
+                $marginSuffix = " | গ্রস প্রফিট: BDT " . number_format($gp, 2) . " ({$pct}%)";
+            }
+            $lines[] = "{$num}. **{$item['category']}** — {$item['order_count']} টি অর্ডার, {$item['units_sold']} টি ইউনিট, বিক্রয়: **BDT {$revFmt}**{$marginSuffix}";
+        }
+
+        $top = $ranked->first();
+        if ($top !== null && $top['revenue'] > 0) {
+            $lines[] = "\n🏆 **শীর্ষ বিক্রিত ক্যাটাগরি:** **{$top['category']}** (মোট বিক্রয় BDT " . number_format($top['revenue'], 2) . ")।";
+        }
+
+        return [
+            'answer' => implode("\n", $lines),
+            'tools'  => [$includeMargins ? 'financial_analytics' : 'sales_analytics'],
+        ];
+    }
+
+    /**
+     * Sanitize LLM output against foreign scripts (CJK, Armenian, Arabic, Devanagari, etc.),
+     * known DeepSeek mixed-script typos ("Ergebnis", "gobiernoকৃত", "কোটhort"), and missing spaces.
+     */
+    private function sanitizeLlmResponseContent(string $raw): string
+    {
+        $clean = (string) preg_replace(
+            '/[\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}\p{Arabic}\p{Cyrillic}\p{Armenian}\p{Georgian}\p{Hebrew}\p{Ethiopic}\x{0900}-\x{0963}\x{0966}-\x{097F}\p{Thai}\x{3000}-\x{303F}]+/u',
+            '',
+            $raw
+        );
+        $clean = (string) preg_replace(['/\bErgebnis\b/iu', '/gobierno(?:কৃত)?/iu', '/কোট\s*hort/iu', '/(?<=^|\s)stক(?=$|\s|[.,।?!:-])/iu', '/(?<=^|\s)gত(?=$|\s|[.,।?!:-])/iu', '/(?<=^|\s)ায়েন্ট(?=$|\s|[.,।?!:-])/iu'], ['ফলাফল', 'নিয়ন্ত্রিত', 'কোহর্ট', 'স্টক', 'গত', 'ক্লায়েন্ট'], $clean);
+        // Separate glued Bengali+ASCII tokens like "সম্ভাব্যlost" cleanly without touching markdown/SKUs
+        $clean = (string) preg_replace('/([\x{0980}-\x{09FF}])([a-zA-Z]{2,})/u', '$1 $2', $clean);
+        $clean = (string) preg_replace('/[ \t]{2,}/u', ' ', $clean);
+        $clean = (string) preg_replace('/\n*🏢\s*\*?(?:ওয়ার্কস্পেস|ওয়ার্কস্পেস)\s*:[^\n]*\*?\s*$/iu', '', $clean);
+
+        return trim($clean);
+    }
+
+    /**
+     * Grounded strategic fallback when LLM provider exceeds SLA on planning/marketing/channel/pricing questions.
+     * Strictly honors analytics.view_margins RBAC so staff callers never receive cost or margin figures.
+     *
+     * @return array{answer: string, tools: array<string>}
+     */
+    private function buildGroundedAdvisoryFallback(
+        string $question,
+        string $qLower,
+        AgentContext $context,
+        ?\App\Models\AnalyticsProduct $mentionedProduct,
+        bool $canViewMargins
+    ): array {
+        $workspaceId = $context->getWorkspaceId();
+        $products = \App\Models\AnalyticsProduct::where('workspace_id', $workspaceId)
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get(['name', 'sku', 'unit_price', 'cost_price', 'stock_quantity']);
+
+        $inStock = $products->filter(fn ($p) => (int) $p->stock_quantity > 0)->values();
+        $outStock = $products->filter(fn ($p) => (int) $p->stock_quantity <= 0)->values();
+        $outList = $outStock->pluck('name')->implode(', ') ?: 'নেই';
+        $inList = $inStock->map(fn ($p) => "{$p->name} ({$p->stock_quantity} টি)")->implode(', ') ?: 'কোনোটিই নয়';
+
+        $cardPrefix = $mentionedProduct !== null
+            ? $this->formatProductFactsCard($mentionedProduct, $canViewMargins)['card']
+            : '';
+
+        if (preg_match('/(?:bundle|বান্ডেল|বান্ডল|কম্বো|offer|অফার)/iu', $qLower)) {
+            $marginTip = ($canViewMargins && $products->isNotEmpty())
+                ? "- **মার্জিন সুরক্ষা কৌশল:** একসাথে কম্বো অফারে সরাসরি ১০-১৫% দাম না কমিয়ে নির্দিষ্ট মিনিমাম অর্ডার (যেমন BDT ৩,০০০+) এ ঢাকায় ফ্রি ডেলিভারি (৳৭০ সেভ) দিলে প্রতি পণ্যের মার্জিন বজায় থাকবে।\n"
+                : '';
+
+            return [
+                'answer' => $cardPrefix
+                    . "🎁 **লাইভ স্টক-ভিত্তিক বান্ডেল ও অফার আইডিয়া:**\n\n"
+                    . "1. **হাতে থাকা স্টক কেন্দ্রিক বান্ডেল:** বর্তমানে ক্যাটালগে ইন-স্টক পণ্য হিসেবে **{$inList}** রয়েছে; এগুলোকে মূল আকর্ষণ করে আনুষঙ্গিক আইটেমের সাথে কম্বো/মাল্টি-প্যাক অফার সাজান।\n"
+                    . "2. **প্রি-অর্ডার / রিস্টক কম্বো সতর্কতা:** বর্তমানে **{$outList}** স্টক-আউট থাকায় এগুলো দিয়ে তাৎক্ষণিক ডেলিভারি বান্ডেল তৈরি করবেন না — আগে রিস্টক নিশ্চিত করুন।\n"
+                    . $marginTip
+                    . "3. **হোয়াটসঅ্যাপ ও পেজ প্রমোশন:** আপনার বর্তমান পেন্ডিং ক্রেতাদের কাছে শর্ট-টাইম বান্ডেল অফার মেসেজ পাঠালে গড় অর্ডার মূল্য (AOV) বাড়বে।",
+                'tools'  => ['inventory_analytics'],
+            ];
+        }
+
+        if (preg_match('/(?:ঈদ|eid|ক্যাম্পেইন|campaign|প্ল্যান|plan)/iu', $qLower)) {
+            $marginTip = ($canViewMargins && $products->isNotEmpty())
+                ? "- **মার্জিন-ভিত্তিক অফার:** উচ্চ মার্জিন পণ্যে সরাসরি বড় ছাড় না দিয়ে কম্বো/শর্তসাপেক্ষ ফ্রি ডেলিভারি (ঢাকায় ৳৭০, বাইরে ৳১৩০) দিলে মুনাফা অক্ষুণ্ণ থাকবে।\n"
+                : '';
+            return [
+                'answer' => $cardPrefix
+                    . "🎯 **ঈদ সেলস ও ক্যাম্পেইন অ্যাকশন প্ল্যান:**\n\n"
+                    . "1. **স্টক প্রস্তুতি (আগে রিস্টক):** বর্তমানে **{$outList}** স্টক-আউট অবস্থায় আছে; প্রচার চালানোর আগে দ্রুত রিস্টক নিশ্চিত করুন। হাতে আছে: {$inList}।\n"
+                    . "2. **হাতে থাকা স্টকে বান্ডল ও ক্লিয়ারেন্স:** ইন-স্টক পণ্যকে প্রাধান্য দিয়ে সীমিত সময়ের অফার/কম্বো চালু করুন।\n"
+                    . $marginTip
+                    . "3. **পেন্ডিং ও পুরনো কাস্টমার কনভার্শন:** চলমান পেন্ডিং অর্ডারগুলো দ্রুত ডেলিভারি ও কনফার্ম করুন এবং পুরনো ক্রেতাদের কাছে ফলো-আপ মেসেজ পাঠান।",
+                'tools'  => ['inventory_analytics', 'sales_analytics'],
+            ];
+        }
+
+        if (preg_match('/(?:telegram|টেলিগ্রাম|whatsapp|হোয়াটসঅ্যাপ|ফেইসবুক|facebook\s*ad|marketing|মার্কেটিং|অ্যাড)/iu', $qLower)) {
+            return [
+                'answer' => $cardPrefix
+                    . "📣 **চ্যানেল ও মার্কেটিং পরামর্শ (লাইভ স্টোর অবস্থা অনুযায়ী):**\n\n"
+                    . "- **স্টক সতর্কতা:** বর্তমানে ক্যাটালগে **{$inList}** বিক্রয়যোগ্য আছে এবং **{$outList}** স্টক-আউট। স্টক-আউট পণ্যগুলো রিস্টক না করে বড় আকারে পেইড অ্যাড চালালে অর্ডার ফুলফিলমেন্টে চাপ পড়তে পারে।\n"
+                    . "- **অর্ডার কনভার্শন:** ফেসবুক মেসেঞ্জার ও ওয়েব উইজেটে তাৎক্ষণিক অটো-রিপ্লাই চালু রাখুন এবং ইন-স্টক আইটেমে অ্যাড ও রিমার্কেটিং ফোকাস করুন।\n"
+                    . "- **চ্যানেল তুলনা:** বাংলাদেশে গ্রাহকের সাড়া পাওয়ার জন্য WhatsApp ও Facebook Messenger-এ অর্ডার কনভার্শন সাধারণত বেশি; আর Telegram দ্রুত অভ্যন্তরীণ টিম অ্যালার্ট বা নির্দিষ্ট নিশ অডিয়েন্সের জন্য কার্যকর।",
+                'tools'  => ['inventory_analytics'],
+            ];
+        }
+
+        $overviewAdvice = $mentionedProduct !== null
+            ? $this->formatProductFactsCard($mentionedProduct, $canViewMargins)['advice']
+            : "বর্তমানে হাতে থাকা স্টক ({$inList}) বিক্রি ত্বরান্বিত করুন এবং স্টক-আউট আইটেম ({$outList}) দ্রুত রিস্টক করুন।";
+
+        return [
+            'answer' => $cardPrefix
+                . "💡 **কৌশলগত ব্যবসায়িক পরামর্শ:**\n\n"
+                . "- {$overviewAdvice}\n"
+                . "- অপ্রয়োজনীয় ডিসকাউন্ট এড়িয়ে পেন্ডিং অর্ডার দ্রুত নিষ্পত্তি ও রিপিট কাস্টমার বাড়ানোয় গুরুত্ব দিন।",
+            'tools'  => ['business_overview'],
+        ];
+    }
+
+    /**
+     * Detect Bengali, English, or Banglish advisory/decision/planning/marketing questions.
      */
     private function isAdvisoryQuestion(string $qLower): bool
     {
         return (bool) preg_match(
-            '/(?:রাখব|রাখা\s*উচিত|উচিত|বাড়ান|বাড়াব|কমান|কমাব|কত\s*হলে|প্ল্যান|\bplan\b|ক্যাম্পেইন|campaign|কৌশল|roadmap|আইডিয়া|idea|should|strategy|পরামর্শ|ধারণা|কেমন\s*হওয়া|\b(?:uchit|komano|komabo|komate|barano|barabo|barate|rakhbo|rakha\s*uchit|kora\s*uchit)\b)/iu',
+            '/(?:রাখব|রাখা\s*উচিত|উচিত|বাড়ান|বাড়াব|বাড়বে|কমান|কমাব|কমাবে|কমবে|কমানোর\s*উপায়|কমাতে|দিলে\s*কি|(?:করলে|রাখলে|হলে)\s*(?:ভালো|ভাল)|ভালো\s*হবে|কোনটা\s*ভালো|কত\s*হলে|বান্ডেল|বান্ডল|\bbundle\b|কম্বো|অফার\s*(?:আইডিয়া|দিলে|করলে|চালু|idea|plan)|প্ল্যান|\bplan\b|ক্যাম্পেইন|campaign|কৌশল|roadmap|আইডিয়া|idea|should|strategy|পরামর্শ|ধারণা|কেমন\s*হওয়া|ফেসবুক\s*অ্যাড|facebook\s*ad|marketing|মার্কেটিং|telegram|টেলিগ্রাম|(?:whatsapp|telegram)\s*(?:না|vs|or)|\b(?:uchit|komano|komabo|komate|barano|barabo|barate|rakhbo|rakha\s*uchit|kora\s*uchit|(?:rakhle|korle|hole)\s*(?:bhalo|valo))\b)/iu',
             $qLower
         );
     }
@@ -1583,7 +1952,7 @@ class OwnerAiChatController extends Controller
      *
      * @return array{card: string, advice: string}
      */
-    private function formatProductFactsCard(\App\Models\AnalyticsProduct $product, bool $canViewMargins = true): array
+    private function formatProductFactsCard(\App\Models\AnalyticsProduct $product, bool $canViewMargins = false): array
     {
         $unitPrice = (float) $product->unit_price;
         $costPrice = (float) ($product->cost_price ?? 0);
@@ -1611,9 +1980,9 @@ class OwnerAiChatController extends Controller
     }
 
     /**
-     * Provide the LLM with exact live catalog facts so it never reports missing data or 0 SKUs.
+     * Provide the LLM with exact live catalog & compact authorized business snapshot so advisory turns answer fast without redundant tool round-trips.
      */
-    private function buildLlmGroundedCatalogContext(int $workspaceId, ?\App\Models\AnalyticsProduct $matchedProduct, bool $canViewMargins = true): string
+    private function buildLlmGroundedCatalogContext(int $workspaceId, ?\App\Models\AnalyticsProduct $matchedProduct, bool $canViewMargins = false): string
     {
         $products = \App\Models\AnalyticsProduct::where('workspace_id', $workspaceId)
             ->orderBy('name')
@@ -1640,6 +2009,19 @@ class OwnerAiChatController extends Controller
             }
             $lines[] = "- {$prod->name} (SKU: {$prod->sku}, Category: " . ($prod->category ?: 'General') . ") — Price: BDT {$price}{$marginNote}, Stock: {$prod->stock_quantity} units";
         }
+
+        // Compact workspace snapshot so strategy/campaign/marketing prompts avoid extra tool calls (strictly honoring RBAC)
+        $thirtyDaysAgo = Carbon::now()->subDays(29)->startOfDay()->toDateTimeString();
+        $completed30d = \App\Models\AnalyticsOrder::where('workspace_id', $workspaceId)
+            ->where('status', 'completed')
+            ->where('order_date', '>=', $thirtyDaysAgo);
+        $sales30d = (float) (clone $completed30d)->sum('net_amount');
+        $completedCnt = (int) (clone $completed30d)->count();
+        $pendingCnt = (int) \App\Models\WorkspaceOrder::where('workspace_id', $workspaceId)
+            ->whereNotIn('status', ['completed', 'delivered', 'cancelled', 'refunded'])
+            ->count();
+        $custCnt = (int) \App\Models\AnalyticsCustomer::where('workspace_id', $workspaceId)->where('is_active', true)->count();
+        $lines[] = "\n### Verified 30-Day Snapshot: Completed Orders: {$completedCnt} (GMV BDT " . number_format($sales30d, 2) . "), Pending Pipeline Orders: {$pendingCnt}, Active Customers: {$custCnt}. Delivery fee policy: BDT 70 inside Dhaka, BDT 130 outside Dhaka.";
 
         return implode("\n", $lines);
     }
@@ -1784,15 +2166,18 @@ class OwnerAiChatController extends Controller
             ];
         }
 
-        // 3.5 Customer-named order inquiry guard (DLP: do not present store totals for a named customer like "Rahim এর মোট অর্ডার কত?")
+        // 3.5 Customer-named order inquiry guard (DLP: do not present store totals or personal orders for a named customer)
         if (preg_match('/^\s*([^\s,?!।]+)\s+(?:এর|er)\s+(?:মোট\s+|সব\s+)?(?:অর্ডার|order)/iu', $q, $custOrdM)) {
             $subj = mb_strtolower(trim($custOrdM[1]));
             $nonCustomerSubjects = [
                 'আজ', 'আজকের', 'গতকাল', 'গতকালের', 'মোট', 'সর্বমোট', 'সব', 'পেন্ডিং', 'pending', 'cancelled', 'বাতিল',
                 'ডেলিভারি', 'ডেলিভারড', 'delivered', 'সম্পন্ন', 'দোকানের', 'স্টোরের', 'আমাদের', 'আমার', 'ওয়ার্কস্পেসের',
-                'ক্যাটাগরির', 'মাসের', 'সপ্তাহের', 'বছরের', 'কাস্টমারের', 'গ্রাহকের', 'সেলের', 'সেলসের', 'hasan', 'karim', 'হাসান', 'করিম',
+                'ক্যাটাগরির', 'মাসের', 'সপ্তাহের', 'বছরের', 'কাস্টমারের', 'গ্রাহকের', 'সেলের', 'সেলসের',
             ];
-            if (! in_array($subj, $nonCustomerSubjects, true)) {
+            $isSalesperson = \App\Models\AnalyticsSalesperson::where('workspace_id', $workspaceId)
+                ->whereRaw('LOWER(name) = ?', [$subj])
+                ->exists();
+            if (! $isSalesperson && ! in_array($subj, $nonCustomerSubjects, true)) {
                 return [
                     'answer' => "🔒 **ব্যক্তিগত তথ্য সীমিত (DLP):** নিরাপত্তানীতি অনুযায়ী নির্দিষ্ট কোনো গ্রাহকের নাম ('{$custOrdM[1]}') ধরে ব্যক্তিগত অর্ডার সংখ্যা বা ইতিহাস দেখানো হয় না। নির্দিষ্ট অর্ডার ট্র্যাক করতে অর্ডার নম্বর (`ORD-...`) ব্যবহার করুন অথবা দোকানের সামগ্রিক অর্ডার পরিসংখ্যান জানতে চান।",
                     'tools'  => ['order_pipeline_analytics'],
@@ -1801,7 +2186,7 @@ class OwnerAiChatController extends Controller
         }
 
         // 4. Pending / Cancelled / Delivered / Total All-Status Order Counts & Date-Filtered Order Pipeline
-        $isOrderCountOrStatusQuery = (bool) preg_match('/(?:pending|পেন্ডিং|অপেক্ষমাণ|cancelled|বাতিল|(?:ডেলিভারি|ডেলিভারড|delivered|সম্পন্ন).*অর্ডার|অর্ডার.*(?:ডেলিভারি|ডেলিভারড|delivered|সম্পন্ন)|মোট\s*অর্ডার|all\s*orders|কয়টা\s*অর্ডার)/iu', $q)
+        $isOrderCountOrStatusQuery = (bool) preg_match('/(?:pending|পেন্ডিং|অপেক্ষমাণ|cancelled|বাতিল|(?:ডেলিভারি|ডেলিভারড|delivered|সম্পন্ন).*অর্ডার|অর্ডার.*(?:ডেলিভারি|ডেলিভারড|delivered|সম্পন্ন)|মোট\s*অর্ডার|all\s*orders|(?:কয়টা|কয়টি|কতগুলো)\s*অর্ডার|অর্ডার\s*(?:এসেছে|আসছে|হয়েছে|হইছে)|how\s*many\s*orders)/iu', $q)
             && ! preg_match('/(?:আজকে\s*কত\s*সেল|সেল\s*কত|বিক্রি\s*কত|লাভ|মার্জিন|রিটার্ন\s*পলিসি|পলিসি)/iu', $q);
 
         if ($isOrderCountOrStatusQuery) {
@@ -1815,20 +2200,21 @@ class OwnerAiChatController extends Controller
                 if ($applyDate) {
                     $base->whereBetween('created_at', [$startObj->copy()->startOfDay()->toDateTimeString(), $endObj->copy()->endOfDay()->toDateTimeString()]);
                 }
-                $extraAnalytics = \App\Models\AnalyticsOrder::where('workspace_id', $workspaceId)
+                // Operational pending & cancelled orders live in WorkspaceOrder; only pull completed historical AnalyticsOrder rows not already in WorkspaceOrder.
+                $extraCompletedAnalytics = \App\Models\AnalyticsOrder::where('workspace_id', $workspaceId)
+                    ->whereIn('status', ['completed', 'delivered'])
                     ->when(! empty($wsOrderNums), fn ($aq) => $aq->whereNotIn('order_number', $wsOrderNums));
                 if ($applyDate) {
-                    $extraAnalytics->whereBetween('order_date', [$startObj->copy()->startOfDay()->toDateTimeString(), $endObj->copy()->endOfDay()->toDateTimeString()]);
+                    $extraCompletedAnalytics->whereBetween('order_date', [$startObj->copy()->startOfDay()->toDateTimeString(), $endObj->copy()->endOfDay()->toDateTimeString()]);
                 }
+                $extraCompletedCount = (int) $extraCompletedAnalytics->count();
 
-                $totalOrders = (int) (clone $base)->count() + (int) (clone $extraAnalytics)->count();
+                $totalOrders = (int) (clone $base)->count() + $extraCompletedCount;
                 $pendingQ = (clone $base)->whereNotIn('status', ['completed', 'delivered', 'cancelled', 'refunded']);
                 $pendingCount = (int) (clone $pendingQ)->count();
                 $pendingValue = round((float) (clone $pendingQ)->sum(\Illuminate\Support\Facades\DB::raw('COALESCE(order_amount, 0) + COALESCE(delivery_fee, 0)')), 2);
-                $cancelledCount = (int) (clone $base)->whereIn('status', ['cancelled', 'refunded'])->count()
-                    + (int) (clone $extraAnalytics)->whereIn('status', ['cancelled', 'refunded'])->count();
-                $completedCount = (int) (clone $base)->whereIn('status', ['completed', 'delivered'])->count()
-                    + (int) (clone $extraAnalytics)->whereIn('status', ['completed', 'delivered'])->count();
+                $cancelledCount = (int) (clone $base)->whereIn('status', ['cancelled', 'refunded'])->count();
+                $completedCount = (int) (clone $base)->whereIn('status', ['completed', 'delivered'])->count() + $extraCompletedCount;
             } else {
                 $base = \App\Models\AnalyticsOrder::where('workspace_id', $workspaceId);
                 if ($applyDate) {
@@ -2085,8 +2471,13 @@ class OwnerAiChatController extends Controller
             }
 
             if (preg_match('/(?:স্টক\s*বেশি|stock)/iu', $q)) {
-                $bestStock = $targetSet->sortByDesc('stock_quantity')->first();
-                if ($bestStock !== null) {
+                $maxStock = (int) $targetSet->max('stock_quantity');
+                $minStock = (int) $targetSet->min('stock_quantity');
+                if ($maxStock === $minStock) {
+                    $statusNote = $maxStock <= 0 ? ' — সবকটিই স্টক-আউট' : '';
+                    $lines[] = "\n✅ **সংক্ষিপ্ত সিদ্ধান্ত:** সবকটি পণ্যেরই স্টক সমান (**{$maxStock} টি**{$statusNote})।";
+                } else {
+                    $bestStock = $targetSet->sortByDesc('stock_quantity')->first();
                     $lines[] = "\n✅ **সংক্ষিপ্ত সিদ্ধান্ত:** স্টকের দিক থেকে **{$bestStock->name}** এগিয়ে ({$bestStock->stock_quantity} টি মজুদ)।";
                 }
             } elseif ($wantMarginsCompare && $canViewMargins) {
@@ -2100,6 +2491,14 @@ class OwnerAiChatController extends Controller
                     } else {
                         $lines[] = "\n✅ **সংক্ষিপ্ত সিদ্ধান্ত:** প্রতি পিসে টাকার অঙ্কে **{$bestAbs->name}** বেশি লাভজনক (**BDT {$absAmt}**), আর শতাংশ মার্জিনে **{$bestPct->name}** এগিয়ে (**{$pctVal}%**)।";
                     }
+                }
+            } elseif (preg_match('/(?:দাম|মূল্য|price|\bdam\b|সস্তা|দামি)/iu', $q) && $targetSet->count() >= 2) {
+                $cheapest = $targetSet->sortBy('unit_price')->first();
+                $costliest = $targetSet->sortByDesc('unit_price')->first();
+                if ($cheapest !== null && $costliest !== null && (float) $cheapest->unit_price < (float) $costliest->unit_price) {
+                    $lines[] = "\n✅ **সংক্ষিপ্ত সিদ্ধান্ত:** দামের দিক থেকে **{$cheapest->name}** তুলনামূলক সস্তা (**BDT "
+                        . number_format((float) $cheapest->unit_price, 2) . "**) এবং **{$costliest->name}** বেশি দামের (**BDT "
+                        . number_format((float) $costliest->unit_price, 2) . "**)।";
                 }
             }
 
