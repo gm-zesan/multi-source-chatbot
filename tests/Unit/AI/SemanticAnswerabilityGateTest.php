@@ -640,4 +640,41 @@ class SemanticAnswerabilityGateTest extends TestCase
         $this->assertTrue($this->gate->isBroadCatalogInquiry('আপনারা কী কী বিক্রি করেন?'));
         $this->assertTrue($this->gate->isBroadCatalogInquiry('আপনাদের কালেকশন দেখান'));
     }
+
+    public function test_round21_catalog_gate_allows_matched_products_while_blocking_off_catalog_items(): void
+    {
+        $catalogHit = $this->createFakeHit(
+            score: 0.52,
+            docType: 'faq',
+            question: 'আপনারা কী কী পণ্য বিক্রি করেন?',
+            answer: 'আমাদের কাছে কটন এমব্রয়ডারি কুর্তি, লিনেন থ্রি-পিস ও সিল্ক জামদানি শাড়ি রয়েছে।',
+            workspaceId: 1,
+        );
+        $catalogHit->matchType = 'hybrid';
+        $catalogHit->keywordScore = 0.25;
+        $catalogHit->semanticScore = 0.50;
+
+        $rivalHit = $this->createFakeHit(
+            score: 0.505,
+            docType: 'policy',
+            question: 'ডেলিভারি নীতি কী?',
+            answer: 'ঢাকার ভেতরে ৭০ টাকা এবং বাইরে ১৩০ টাকা ডেলিভারি চার্জ।',
+            workspaceId: 1,
+        );
+        $rivalHit->matchType = 'hybrid';
+        $rivalHit->keywordScore = 0.10;
+        $rivalHit->semanticScore = 0.48;
+
+        // Off-catalog specific item probes must fail closed even when polite scaffolding ("আপনারা কি ... বিক্রি করেন?") exists
+        foreach (['Do you sell laptops?', 'মোবাইল ফোন বিক্রি করেন?', 'আপনারা কি ল্যাপটপ বিক্রি করেন?'] as $offCatalogQ) {
+            $decision = $this->gate->evaluate($offCatalogQ, new Collection([$catalogHit, $rivalHit]), null, workspaceId: 1);
+            $this->assertTrue($decision->isUnanswerable(), "Expected {$offCatalogQ} to be unanswerable");
+        }
+
+        // In-catalog product availability probes matching FAQ tokens/bilingual equivalents must pass as CONFIDENT
+        foreach (['do you sell kurti?', 'do you sell jamdani?', 'do you sell linen?', 'do you sell sarees?', 'কুর্তি বিক্রি করেন?'] as $inCatalogQ) {
+            $decision = $this->gate->evaluate($inCatalogQ, new Collection([$catalogHit, $rivalHit]), null, workspaceId: 1);
+            $this->assertTrue($decision->isConfident(), "Expected {$inCatalogQ} to be confident");
+        }
+    }
 }

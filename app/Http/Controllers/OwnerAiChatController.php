@@ -112,20 +112,23 @@ class OwnerAiChatController extends Controller
         );
         $startTime = microtime(true);
 
-        // ── Fast-path: Pure greetings & short acknowledgements (strictly Bengali or English, zero CJK/IDs) ──
+        // ── Fast-path: Pure greetings, thanks & farewells (strictly Bengali or English, zero CJK/IDs) ──
         $normalizedGreeting = trim(preg_replace('/[.!?,।]+$/u', '', mb_strtolower($question)) ?? '');
         if (preg_match(
-            '/^(?:হ্যালো|হাই|সালাম|আসসালামু\s*আলাইকুম|নমস্কার|শুভ\s*(?:সকাল|দুপুর|বিকাল|সন্ধ্যা|রাত্রি)|কেমন\s*(?:আছো|আছেন)|ভালো\s*আছো|ধন্যবাদ|থ্যাংকস|ওকে|ঠিক\s*আছে|hello|hi|hey|assalamu\s*alaikum|good\s*(?:morning|afternoon|evening)|how\s*are\s*you|ok|okay|thanks|thank\s*you)$/iu',
+            '/^(?:হ্যালো|হাই|সালাম|আসসালামু\s*আলাইকুম|নমস্কার|শুভ\s*(?:সকাল|দুপুর|বিকাল|সন্ধ্যা|রাত্রি)|কেমন\s*(?:আছো|আছেন)|ভালো\s*আছো|ধন্যবাদ|থ্যাংকস|ওকে|ঠিক\s*আছে|বিদায়|টাটা|বাই|hello|hi|hey|assalamu\s*alaikum|good\s*(?:morning|afternoon|evening)|how\s*are\s*you|ok|okay|thanks|thank\s*you|bye|goodbye|good\s*night|see\s*you)$/iu',
             $normalizedGreeting
         )) {
             $isEnglishGreeting = (bool) preg_match('/^(?:hello|hi|hey|good\s*(?:morning|afternoon|evening)|how\s*are\s*you)$/i', $normalizedGreeting);
             $isThanks = (bool) preg_match('/^(?:ধন্যবাদ|থ্যাংকস|thanks|thank\s*you)$/iu', $normalizedGreeting);
             $isOkAck = (bool) preg_match('/^(?:ওকে|ঠিক\s*আছে|ok|okay)$/iu', $normalizedGreeting);
+            $isFarewell = (bool) preg_match('/^(?:বিদায়|টাটা|বাই|bye|goodbye|good\s*night|see\s*you)$/iu', $normalizedGreeting);
 
             if ($isThanks) {
                 $greetingAnswer = "🙏 আপনাকেও অসংখ্য ধন্যবাদ! **{$workspaceName}**-এর সেলস, স্টক বা ব্যবসায়িক যেকোনো তথ্যের জন্য আমাকে যেকোনো সময় জিজ্ঞাসা করতে পারেন।";
             } elseif ($isOkAck) {
                 $greetingAnswer = "👍 ঠিক আছে! **{$workspaceName}**-এর সেলস, প্রফিট ও মার্জিন, ইনভেন্টরি স্টক, প্রোডাক্ট লিস্ট বা মেসেজ/ওয়ালেট হিসাব সম্পর্কে যেকোনো প্রশ্ন করতে পারেন।";
+            } elseif ($isFarewell) {
+                $greetingAnswer = "👋 ধন্যবাদ! **{$workspaceName}**-এর সেলস, স্টক, অর্ডার বা ব্যবসার যেকোনো বিশ্লেষণের জন্য আবার যেকোনো সময় প্রশ্ন করতে পারেন। ভালো থাকবেন!";
             } elseif ($isEnglishGreeting) {
                 $greetingAnswer = "👋 Hello! I'm the Virtual CFO & Business Intelligence Assistant for **{$workspaceName}**.\n\nYou can ask me about today's sales, profit & margins, inventory stock, the product catalog list, customer insights, or messaging/wallet usage. How can I help?";
             } else {
@@ -180,7 +183,7 @@ class OwnerAiChatController extends Controller
         $isPricingAdviceQuery = $this->isAdvisoryQuestion($qLower);
         $hasWhatIfDiscount = (bool) preg_match('/(?:\d+(?:\.\d+)?\s*%.*(?:ডিসকাউন্ট|ছাড়|কমালে|কমিয়ে|কমাইলে|বাদ\s*দিলে|discount|off|less|reduce)|(?:ডিসকাউন্ট|ছাড়|discount).*?\d+(?:\.\d+)?\s*%|\d+(?:\.\d+)?\s*(?:টাকা|taka|tk)\s*(?:কমালে|কমিয়ে|কমাইলে|বাদ\s*দিলে|ছাড়|ডিসকাউন্ট|discount|off|less))/iu', $qAsciiDigits);
         $isComparisonOrExtremum = ! $hasWhatIfDiscount && (bool) preg_match('/(?:তুলনা|compare|\bvs\b|বেশি\s*লাভজনক|কোথায়\s*বেশি|কোনটায়\s*বেশি|কোনটা\s*বেশি|সবচেয়ে\s*বেশি\s*(?:মার্জিন|লাভ|বিক্রি)|সবচেয়ে\s*কম\s*(?:মার্জিন|লাভ)|কোন\s*পণ্য\s*বিক্রি\s*হচ্ছে\s*না|বিক্রি\s*হচ্ছে\s*না|টাকার?\s*(?:বেশি|উপরে|নিচে|কম(?![ািোে]))|আগামী\s*মাসে|forecast|পূর্বাভাস)/iu', $qAsciiDigits);
-        $isOrderLookupOrStats = (bool) preg_match('/(?:\bORD-[A-Z0-9\-]+\b|অর্ডার\s*#\s*\d+|#\s*\d+\s*অর্ডার|pending|পেন্ডিং|অপেক্ষমাণ|cancelled|বাতিল|(?:ডেলিভারি|ডেলিভারড|delivered|সম্পন্ন).*অর্ডার|অর্ডার.*(?:ডেলিভারি|ডেলিভারড|delivered|সম্পন্ন)|ডেলিভারি\s*হয়|সর্বশেষ\s*অর্ডার|latest\s*order|last\s*order|মোট\s*অর্ডার|all\s*orders|(?:কয়টা|কয়টি|কতগুলো)\s*অর্ডার|অর্ডার\s*(?:এসেছে|আসছে|হয়েছে|হইছে)|how\s*many\s*orders|(?:last\s*week|this\s*week|গত\s*সপ্তাহ(?:ের)?|এই\s*সপ্তাহ(?:ের)?)\s*(?:orders?|অর্ডার)|(?:orders?|অর্ডার)\s*(?:last\s*week|this\s*week)|(?:অর্ডার|order)(?:ের)?\s*(?:এর|er)?\s*(?:স্ট্যাটাস|অবস্থা|status|গড়\s*মূল্য)|\baov\b)/iu', $qLower)
+        $isOrderLookupOrStats = (bool) preg_match('/(?:\bORD-[A-Z0-9\-]+\b|অর্ডার\s*#\s*\d+|#\s*\d+\s*অর্ডার|pending|পেন্ডিং|অপেক্ষমাণ|cancelled|বাতিল|(?:ডেলিভারি|ডেলিভারড|delivered|সম্পন্ন).*অর্ডার|অর্ডার.*(?:ডেলিভারি|ডেলিভারড|delivered|সম্পন্ন)|ডেলিভারি\s*হয়|সর্বশেষ\s*অর্ডার|latest\s*order|last\s*order|মোট\s*অর্ডার|all\s*orders|(?:কয়টা|কয়টি|কতগুলো|koyta|koyti|kotogulo)\s*(?:orders?|অর্ডার)|অর্ডার\s*(?:এসেছে|আসছে|হয়েছে|হইছে)|how\s*many\s*orders|\borders?\s+(?:on|in|for|from|since|during|today|yesterday)\b|(?:last\s*week|this\s*week|গত\s*সপ্তাহ(?:ের)?|এই\s*সপ্তাহ(?:ের)?)\s*(?:orders?|অর্ডার)|(?:orders?|অর্ডার)\s*(?:last\s*week|this\s*week)|(?:অর্ডার|order)(?:ের)?\s*(?:এর|er)?\s*(?:স্ট্যাটাস|অবস্থা|status|গড়\s*মূল্য)|\baov\b)/iu', $qLower)
             || ((bool) preg_match('/(?:মোট\s*)?অর্ডার\s*সংখ্যা/iu', $qLower) && ! preg_match('/(?:সেল|বিক্রি|sales|revenue|রেভিনিউ)/iu', $qLower))
             || $this->isCustomerNamedPurchaseProbe($qLower);
         $isWalletOrUsageTarget = ! preg_match('/(?:ব্যালেন্স\s*শিট|balance\s*sheet|ব্যাংক\s*ব্যালেন্স|bank\s*balance|(?:না|vs|or)\s*(?:whatsapp|telegram)|(?:whatsapp|telegram)\s*(?:না|vs|or))/iu', $qLower)
@@ -296,7 +299,7 @@ class OwnerAiChatController extends Controller
         }
 
         // ── Final Fallback: Route campaign/marketing/channel/bundle/cost-cut/product-pricing advisory questions cleanly ──
-        if ($isPricingAdviceQuery && preg_match('/(?:ঈদ|eid|ক্যাম্পেইন|campaign|প্ল্যান|plan|bundle|বান্ডেল|বান্ডল|কম্বো|offer|অফার|idea|আইডিয়া|telegram|টেলিগ্রাম|whatsapp|হোয়াটসঅ্যাপ|facebook\s*ad|ফেসবুক\s*অ্যাড|marketing|মার্কেটিং|খরচ\s*কমানো|কস্ট\s*কমানো|অপচয়\s*কমানো|cost\s*cut|reduce\s*cost|save\s*money|reduce\s*expense|(?:দাম|মূল্য|price|\bdam\b)\s*(?:কমালে|বাড়ালে|কত|রাখ|komale|barale|rakhle|koto)|(?:কমালে|বাড়ালে|komale|barale)\s*(?:কেমন|kemon))/iu', $qLower)) {
+        if ($isPricingAdviceQuery && preg_match('/(?:ঈদ|eid|ক্যাম্পেইন|campaign|প্ল্যান|plan|bundle|বান্ডেল|বান্ডল|কম্বো|offer|অফার|idea|আইডিয়া|telegram|টেলিগ্রাম|whatsapp|হোয়াটসঅ্যাপ|facebook\s*ad|ফেসবুক\s*অ্যাড|marketing|মার্কেটিং|খরচ\s*কমানো|কস্ট\s*কমানো|অপচয়\s*কমানো|cost\s*cut|reduce\s*cost|save\s*money|reduce\s*expense|(?:দাম|মূল্য|price|\bdam\b)\s*(?:কমালে|বাড়ালে|কত|রাখ|komale|barale|rakhle|koto)|(?:কমালে|বাড়ালে|রাখলে|komale|barale|rakhle)\s*(?:কেমন|কী|কি|ভালো|ভাল|হবে|kemon|ki|hobe|hoy|bhalo|valo))/iu', $qLower)) {
             $advisoryFallback = $this->buildGroundedAdvisoryFallback($question, $qLower, $context, $mentionedProduct, $canViewMargins);
             $elapsedMs = (int) round((microtime(true) - $startTime) * 1000);
 
@@ -1758,11 +1761,20 @@ class OwnerAiChatController extends Controller
         }
 
         $subj = mb_strtolower(trim($m[1]));
+        if (mb_strlen($subj) < 2 || preg_match('/^\d+$/u', $subj)) {
+            return false;
+        }
+
         $nonCustomerSubjects = [
-            'আজ', 'আজকে', 'আজকের', 'গতকাল', 'গতকালের', 'মোট', 'সর্বমোট', 'সব', 'পেন্ডিং', 'pending', 'cancelled', 'বাতিল',
+            'আজ', 'আজকে', 'আজকের', 'গতকাল', 'গতকালের', 'মোট', 'সর্বমোট', 'সব', 'পেন্ডিং', 'pending', 'cancelled', 'cancel', 'বাতিল',
             'ডেলিভারি', 'ডেলিভারড', 'delivered', 'সম্পন্ন', 'দোকানের', 'স্টোরের', 'আমাদের', 'আমার', 'ওয়ার্কস্পেসের', 'এই', 'গত',
             'ক্যাটাগরির', 'মাসের', 'সপ্তাহের', 'বছরের', 'কাস্টমারের', 'গ্রাহকের', 'সেলের', 'সেলসের', 'কোন', 'কতজন', 'সবচেয়ে',
-            'this', 'last', 'today', 'yesterday', 'store', 'shop', 'our', 'all', 'total', 'completed', 'month', 'week', 'year',
+            'this', 'last', 'today', 'yesterday', 'store', 'shop', 'our', 'all', 'total', 'completed', 'refunded', 'month', 'week', 'year',
+            'aj', 'aaj', 'ajk', 'ajke', 'ajker', 'kal', 'kalke', 'kalker', 'gotokal', 'gotokaler', 'gotomash', 'gotomashe',
+            'gotoshoptaho', 'gotobosor', 'eibar', 'ei', 'eimashe', 'oi', 'sob', 'shob', 'sobai', 'shobai', 'mot', 'shorbomot',
+            'eto', 'koto', 'kotogulo', 'koyta', 'koyti', 'amar', 'amader', 'tomar', 'apnar', 'customer', 'customers',
+            'client', 'clients', 'grahok', 'notun', 'purono', 'next', 'past', 'recent', 'how', 'many', 'orders', 'order', 'status',
+            'kon', 'ke', 'ki', 'je',
         ];
 
         return ! in_array($subj, $nonCustomerSubjects, true);
@@ -2115,7 +2127,7 @@ class OwnerAiChatController extends Controller
             ];
         }
 
-        if ($mentionedProduct !== null && preg_match('/(?:দাম|মূল্য|price|\bdam\b|কমালে|বাড়ালে|রাখলে|রাখব|rakhle|korle|komano|barano)/iu', $qLower)) {
+        if ($mentionedProduct !== null && preg_match('/(?:দাম|মূল্য|price|\bdam\b|কমালে|বাড়ালে|রাখলে|রাখব|komale|barale|komabo|barabo|rakhle|korle|komano|barano)/iu', $qLower)) {
             $stockQty = (int) $mentionedProduct->stock_quantity;
             $price = (float) $mentionedProduct->unit_price;
             $cost = (float) ($mentionedProduct->cost_price ?? 0);
@@ -2198,7 +2210,7 @@ class OwnerAiChatController extends Controller
     private function isAdvisoryQuestion(string $qLower): bool
     {
         return (bool) preg_match(
-            '/(?:রাখব|রাখা\s*উচিত|উচিত|বাড়ান|বাড়াব|বাড়বে|কমান|কমাব|কমাবে|কমবে|কমানোর\s*উপায়|কমাতে|দিলে\s*কি|(?:করলে|রাখলে|হলে)\s*(?:ভালো|ভাল)|ভালো\s*হবে|কোনটা\s*ভালো|কত\s*হলে|কেমন\s*(?:হয়|হবে|হওয়া)|(?:দাম|মূল্য|price|\bdam\b)\s*(?:কমালে|বাড়ালে|komale|barale)|(?:কমালে|বাড়ালে|komale|barale)\s*(?:কেমন|kemon)|kemon\s*(?:hobe|hoy|howa)|খরচ\s*কমানো|কস্ট\s*কমানো|অপচয়\s*কমানো|cost\s*cut|reduce\s*cost|save\s*money|reduce\s*expense|বান্ডেল|বান্ডল|\bbundle\b|কম্বো|অফার\s*(?:আইডিয়া|দিলে|করলে|চালু|idea|plan)|প্ল্যান|\bplan\b|ক্যাম্পেইন|campaign|কৌশল|roadmap|আইডিয়া|idea|should|strategy|পরামর্শ|ধারণা|ফেসবুক\s*অ্যাড|facebook\s*ad|marketing|মার্কেটিং|telegram|টেলিগ্রাম|(?:whatsapp|telegram)\s*(?:না|vs|or)|\b(?:uchit|komano|komabo|komate|barano|barabo|barate|rakhbo|rakha\s*uchit|kora\s*uchit|(?:rakhle|korle|hole)\s*(?:bhalo|valo))\b)/iu',
+            '/(?:রাখব|রাখা\s*উচিত|উচিত|বাড়ান|বাড়াব|বাড়বে|কমান|কমাব|কমাবে|কমবে|কমানোর\s*উপায়|কমাতে|দিলে\s*কি|(?:করলে|রাখলে|হলে)\s*(?:ভালো|ভাল)|ভালো\s*হবে|কোনটা\s*ভালো|কত\s*হলে|কেমন\s*(?:হয়|হবে|হওয়া)|(?:দাম|মূল্য|price|\bdam\b)\s*(?:কমালে|বাড়ালে|komale|barale)|(?:কমালে|বাড়ালে|রাখলে|komale|barale|rakhle)\s*(?:কেমন|কী|কি|ভালো|ভাল|হবে|kemon|ki|hobe|hoy|bhalo|valo)|kemon\s*(?:hobe|hoy|howa)|খরচ\s*কমানো|কস্ট\s*কমানো|অপচয়\s*কমানো|cost\s*cut|reduce\s*cost|save\s*money|reduce\s*expense|বান্ডেল|বান্ডল|\bbundle\b|কম্বো|অফার\s*(?:আইডিয়া|দিলে|করলে|চালু|idea|plan)|প্ল্যান|\bplan\b|ক্যাম্পেইন|campaign|কৌশল|roadmap|আইডিয়া|idea|should|strategy|পরামর্শ|ধারণা|ফেসবুক\s*অ্যাড|facebook\s*ad|marketing|মার্কেটিং|telegram|টেলিগ্রাম|(?:whatsapp|telegram)\s*(?:না|vs|or)|\b(?:uchit|komano|komabo|komate|barano|barabo|barate|rakhbo|rakha\s*uchit|kora\s*uchit|(?:rakhle|korle|hole)\s*(?:bhalo|valo))\b)/iu',
             $qLower
         );
     }
@@ -2440,13 +2452,13 @@ class OwnerAiChatController extends Controller
 
         // 4. Pending / Cancelled / Delivered / Total All-Status Order Counts & Date-Filtered Order Pipeline
         $isOrderCountOrStatusQuery = (
-            (bool) preg_match('/(?:pending|পেন্ডিং|অপেক্ষমাণ|cancelled|বাতিল|(?:ডেলিভারি|ডেলিভারড|delivered|সম্পন্ন).*অর্ডার|অর্ডার.*(?:ডেলিভারি|ডেলিভারড|delivered|সম্পন্ন)|মোট\s*অর্ডার|all\s*orders|(?:কয়টা|কয়টি|কতগুলো)\s*অর্ডার|অর্ডার\s*(?:এসেছে|আসছে|হয়েছে|হইছে)|how\s*many\s*orders|(?:last\s*week|this\s*week|গত\s*সপ্তাহ(?:ের)?|এই\s*সপ্তাহ(?:ের)?)\s*(?:orders?|অর্ডার)|(?:orders?|অর্ডার)\s*(?:last\s*week|this\s*week))/iu', $q)
+            (bool) preg_match('/(?:pending|পেন্ডিং|অপেক্ষমাণ|cancelled|বাতিল|(?:ডেলিভারি|ডেলিভারড|delivered|সম্পন্ন).*অর্ডার|অর্ডার.*(?:ডেলিভারি|ডেলিভারড|delivered|সম্পন্ন)|মোট\s*অর্ডার|all\s*orders|(?:কয়টা|কয়টি|কতগুলো|koyta|koyti|kotogulo)\s*(?:orders?|অর্ডার)|অর্ডার\s*(?:এসেছে|আসছে|হয়েছে|হইছে)|how\s*many\s*orders|\borders?\s+(?:on|in|for|from|since|during|today|yesterday)\b|(?:last\s*week|this\s*week|গত\s*সপ্তাহ(?:ের)?|এই\s*সপ্তাহ(?:ের)?)\s*(?:orders?|অর্ডার)|(?:orders?|অর্ডার)\s*(?:last\s*week|this\s*week))/iu', $q)
             || ((bool) preg_match('/(?:মোট\s*)?অর্ডার\s*সংখ্যা/iu', $q) && ! preg_match('/(?:সেল|বিক্রি|sales|revenue|রেভিনিউ)/iu', $q))
         ) && ! preg_match('/(?:আজকে\s*কত\s*সেল|সেল\s*কত|বিক্রি\s*কত|লাভ|মার্জিন|রিটার্ন\s*পলিসি|পলিসি)/iu', $q);
 
         if ($isOrderCountOrStatusQuery) {
             [$startObj, $endObj, $periodLabel] = \App\AI\Support\AnalyticsDatePeriodResolver::resolve(['query' => $question], $question);
-            $applyDate = preg_match('/(?:আজ|আজকে|গতকাল|yesterday|today|এই\s*সপ্তাহ|চলতি\s*সপ্তাহ|গত\s*সপ্তাহ|this\s*week|last\s*week|এই\s*মাস|গত\s*মাস|গত\s*\d+|জানুয়ারি|ফেব্রুয়ারি|মার্চ|এপ্রিল|মে|জুন|জুলাই|আগস্ট|সেপ্টেম্বর|অক্টোবর|নভেম্বর|ডিসেম্বর|\b(?:january|february|march|april|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)\b|\bmay\s+\d{1,2}\b|\b\d{1,2}\s+may\b|সাল|\d{4}-\d{2}-\d{2}|\d{1,2}[\/\-]\d{1,2}[\/\-]\d{4})/iu', $q)
+            $applyDate = preg_match('/(?:আজ|আজকে|গতকাল|yesterday|today|\b(?:aj|aaj|ajk|ajke|ajker|gotokal|gotokaler|kalke|kalker|kal)\b|এই\s*সপ্তাহ|চলতি\s*সপ্তাহ|গত\s*সপ্তাহ|this\s*week|last\s*week|এই\s*মাস|গত\s*মাস|গত\s*\d+|জানুয়ারি|ফেব্রুয়ারি|মার্চ|এপ্রিল|মে|জুন|জুলাই|আগস্ট|সেপ্টেম্বর|অক্টোবর|নভেম্বর|ডিসেম্বর|\b(?:january|february|march|april|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)\b|\bmay\s+\d{1,2}\b|\b\d{1,2}\s+may\b|সাল|\d{4}-\d{2}-\d{2}|\d{1,2}[\/\-]\d{1,2}[\/\-]\d{4})/iu', $q)
                 && $startObj !== null && $endObj !== null;
 
             if ($hasCapturedOrders) {

@@ -58,6 +58,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->render(fn (\Spatie\Permission\Exceptions\UnauthorizedException $e, \Illuminate\Http\Request $request) => $renderStyledError(403, 'This action is unauthorized.', $request));
         $exceptions->render(fn (\Illuminate\Auth\Access\AuthorizationException $e, \Illuminate\Http\Request $request) => $renderStyledError(403, 'This action is unauthorized.', $request));
         $exceptions->render(fn (\Illuminate\Session\TokenMismatchException $e, \Illuminate\Http\Request $request) => $renderStyledError(419, 'Your session has expired. Please refresh and try again.', $request));
+        $exceptions->render(fn (\Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException $e, \Illuminate\Http\Request $request) => $renderStyledError(405, 'Method not allowed.', $request, $e->getHeaders()));
 
         $exceptions->render(function (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e, \Illuminate\Http\Request $request) use ($renderStyledError) {
             $status = $e->getStatusCode();

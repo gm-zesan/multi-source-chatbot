@@ -66,13 +66,13 @@ class AnalyticsDatePeriodResolver
         $now = Carbon::now($timezone);
 
         // A. TODAY
-        if ($periodArg === 'today' || preg_match('/(?:আজকে|আজকের|আজ\b|today|current\s*day)/ui', $lower)) {
+        if ($periodArg === 'today' || preg_match('/(?:আজকে|আজকের|আজ\b|\b(?:aj|aaj|ajk|ajke|ajker)\b|today|current\s*day)/ui', $lower)) {
             $today = $now->copy()->startOfDay();
             return [$today, $today->copy()->endOfDay(), 'আজকের (' . $today->toDateString() . ')'];
         }
 
         // B. YESTERDAY
-        if ($periodArg === 'yesterday' || preg_match('/(?:গতকাল|গতকালের|yesterday)/ui', $lower)) {
+        if ($periodArg === 'yesterday' || preg_match('/(?:গতকাল|গতকালের|\b(?:gotokal|gotokaler|kalke|kalker|kal)\b|yesterday)/ui', $lower)) {
             $yesterday = $now->copy()->subDay()->startOfDay();
             return [$yesterday, $yesterday->copy()->endOfDay(), 'গতকালের (' . $yesterday->toDateString() . ')'];
         }

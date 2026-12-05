@@ -2477,4 +2477,112 @@ class OwnerAiChatControllerTest extends TestCase
             \Carbon\Carbon::setTestNow();
         }
     }
+
+    public function test_round21_banglish_time_orders_english_date_orders_jamdani_komale_ki_bye_and_405(): void
+    {
+        \Carbon\Carbon::setTestNow(\Carbon\Carbon::parse('2026-12-05 14:00:00', 'Asia/Dhaka'));
+
+        $this->seed([\Database\Seeders\PermissionSeeder::class, \Database\Seeders\RoleSeeder::class]);
+        $this->owner->syncRoles([\App\Enums\RoleEnum::ADMIN->value]);
+
+        try {
+            \App\Models\AnalyticsProduct::create([
+                'workspace_id'   => $this->workspace->id,
+                'name'           => 'সিল্ক জামদানি শাড়ি (Silk Jamdani)',
+                'sku'            => 'JAM-SILK-01',
+                'category'       => 'General',
+                'unit_price'     => 4500,
+                'cost_price'     => 2800,
+                'stock_quantity' => 0,
+                'is_active'      => true,
+            ]);
+
+            $nov25Wo = \App\Models\WorkspaceOrder::create([
+                'workspace_id'  => $this->workspace->id,
+                'order_number'  => 'ORD-R21-NOV25',
+                'customer_name' => 'Buyer R21 Nov',
+                'status'        => 'pending',
+                'order_amount'  => 2200,
+                'delivery_fee'  => 70,
+                'source'        => 'website',
+            ]);
+            \Illuminate\Support\Facades\DB::table('workspace_orders')
+                ->where('id', $nov25Wo->id)
+                ->update(['created_at' => '2026-11-25 11:00:00', 'updated_at' => '2026-11-25 11:00:00']);
+
+            $todayWo = \App\Models\WorkspaceOrder::create([
+                'workspace_id'  => $this->workspace->id,
+                'order_number'  => 'ORD-R21-TODAY',
+                'customer_name' => 'Buyer R21 Today',
+                'status'        => 'pending',
+                'order_amount'  => 1800,
+                'delivery_fee'  => 70,
+                'source'        => 'website',
+            ]);
+            \Illuminate\Support\Facades\DB::table('workspace_orders')
+                ->where('id', $todayWo->id)
+                ->update(['created_at' => '2026-12-05 10:00:00', 'updated_at' => '2026-12-05 10:00:00']);
+
+            $agent = User::create([
+                'name'         => 'Agent R21',
+                'email'        => 'agent.r21@example.com',
+                'password'     => bcrypt('secret123'),
+                'workspace_id' => $this->workspace->id,
+            ]);
+            $agent->syncRoles([\App\Enums\RoleEnum::WORKSPACE_AGENT->value]);
+
+            // MED 1: Banglish time/quantifier order questions ("aj koyta order?", "sob koyta order?", "gotokal koyta order?") must NOT trigger customer DLP block
+            $ajRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), ['question' => 'aj koyta order?']);
+            $ajRes->assertOk()->assertJsonPath('mode', 'grounded_analytics_tools');
+            $ajAns = (string) $ajRes->json('answer');
+            $this->assertStringNotContainsString('ব্যক্তিগত তথ্য সীমিত (DLP)', $ajAns);
+            $this->assertStringContainsString('আজকের (2026-12-05)', $ajAns);
+            $this->assertStringContainsString('মোট অর্ডার (সব স্ট্যাটাস মিলিয়ে):** 1 টি', $ajAns);
+
+            $sobRes = $this->actingAs($agent)->postJson(route('owner-ai.ask'), ['question' => 'sob koyta order?']);
+            $sobRes->assertOk()->assertJsonPath('mode', 'grounded_analytics_tools');
+            $this->assertStringNotContainsString('ব্যক্তিগত তথ্য সীমিত (DLP)', (string) $sobRes->json('answer'));
+            $this->assertStringContainsString('মোট অর্ডার (সব স্ট্যাটাস মিলিয়ে):** 2 টি', (string) $sobRes->json('answer'));
+
+            // Genuine Banglish customer probe still blocked by DLP
+            $nadiaRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), ['question' => 'Nadia koyta order koreche?']);
+            $nadiaRes->assertOk()->assertJsonPath('mode', 'grounded_analytics_tools');
+            $this->assertStringContainsString('ব্যক্তিগত তথ্য সীমিত (DLP)', (string) $nadiaRes->json('answer'));
+
+            // LOW 2: "orders on 25 November" scopes to 2026-11-25 (1, not all-time 2)
+            $ordNov = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), ['question' => 'orders on 25 November']);
+            $ordNov->assertOk()->assertJsonPath('mode', 'grounded_analytics_tools');
+            $this->assertStringContainsString('2026-11-25', (string) $ordNov->json('answer'));
+            $this->assertStringContainsString('মোট অর্ডার (সব স্ট্যাটাস মিলিয়ে):** 1 টি', (string) $ordNov->json('answer'));
+
+            // LOW 1: "jamdani komale ki hobe?" routes to pricing advisory with RBAC isolation (owner sees floor/margin, agent does not)
+            \App\AI\Agents\OwnerBusinessAgent::fake(fn () => '');
+            $jamOwner = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), ['question' => 'jamdani komale ki hobe?']);
+            $jamOwner->assertOk();
+            $jamOwnerAns = (string) $jamOwner->json('answer');
+            $this->assertStringContainsString('মূল্য নির্ধারণ (Pricing) পরামর্শ — সিল্ক জামদানি শাড়ি', $jamOwnerAns);
+            $this->assertStringContainsString('2,800.00', $jamOwnerAns);
+
+            \App\AI\Agents\OwnerBusinessAgent::fake(fn () => '');
+            $jamAgent = $this->actingAs($agent)->postJson(route('owner-ai.ask'), ['question' => 'jamdani komale ki hobe?']);
+            $jamAgent->assertOk();
+            $jamAgentAns = (string) $jamAgent->json('answer');
+            $this->assertStringContainsString('মূল্য নির্ধারণ (Pricing) পরামর্শ — সিল্ক জামদানি শাড়ি', $jamAgentAns);
+            $this->assertStringNotContainsString('2,800', $jamAgentAns);
+
+            // LOW 4: "bye" hits deterministic farewell greeting cleanly with zero leading punctuation artifacts
+            $byeRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), ['question' => 'bye']);
+            $byeRes->assertOk()->assertJsonPath('mode', 'grounded_greeting');
+            $this->assertStringNotContainsString('！', (string) $byeRes->json('answer'));
+
+            // LOW 5: 405 Method Not Allowed renders styled dark HTML error card on web requests
+            $html405 = $this->actingAs($this->owner)->get(route('owner-ai.ask'));
+            $html405->assertStatus(405);
+            $this->assertStringContainsString('<html', (string) $html405->getContent());
+            $this->assertStringContainsString('405', (string) $html405->getContent());
+            $this->assertStringContainsString('Method not allowed', (string) $html405->getContent());
+        } finally {
+            \Carbon\Carbon::setTestNow();
+        }
+    }
 }

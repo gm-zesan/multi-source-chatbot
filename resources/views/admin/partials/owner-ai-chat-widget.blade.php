@@ -380,10 +380,10 @@
         if (indicator) indicator.classList.remove('hidden');
         scrollOwnerAiBottom();
 
-        // Prepare recent conversation history for multi-turn context (up to last 6 messages, safely capped below server limit)
-        const recentHistory = ownerAiChatMessages.slice(0, -1).slice(-6).map(m => ({
+        // Prepare recent conversation history for multi-turn context (up to last 6 non-empty non-error messages, safely capped below server limit)
+        const recentHistory = ownerAiChatMessages.slice(0, -1).filter(m => !m.isError && String(m.text || '').trim().length > 0).slice(-6).map(m => ({
             role: m.sender === 'user' ? 'user' : 'assistant',
-            text: String(m.text || '').slice(0, 1800)
+            text: String(m.text || '').trim().slice(0, 1800)
         }));
 
         try {
@@ -422,7 +422,8 @@
                     : (res.status === 419 ? 'সেশন শেষ হয়ে গেছে। অনুগ্রহ করে পেজটি একবার রিলোড করুন।' : 'সার্ভার থেকে উত্তর লোড করা সম্ভব হয়নি (HTTP ' + res.status + ')।');
                 ownerAiChatMessages.push({
                     sender: 'bot',
-                    text: '⚠️ ' + errMsg
+                    text: '⚠️ ' + errMsg,
+                    isError: true
                 });
                 saveOwnerAiChatHistory();
                 renderAllOwnerAiMessages();
@@ -431,7 +432,8 @@
             console.error('[VirtualCFO] Query execution error:', err);
             ownerAiChatMessages.push({
                 sender: 'bot',
-                text: 'সার্ভারে যোগাযোগ করা যায়নি। আপনার ইন্টারনেট কানেকশন বা সেশন চেক করুন।'
+                text: 'সার্ভারে যোগাযোগ করা যায়নি। আপনার ইন্টারনেট কানেকশন বা সেশন চেক করুন।',
+                isError: true
             });
             saveOwnerAiChatHistory();
             renderAllOwnerAiMessages();

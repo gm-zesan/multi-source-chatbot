@@ -216,13 +216,19 @@ class SemanticAnswerabilityGate
             );
         }
 
+        $hasLexicalAlignment = $this->hasLexicalAlignmentWithDocument($cleanQuery, $topHit->faq ?? null);
+        $isBroadCatalog = $this->isBroadCatalogInquiry($cleanQuery);
+        $isSpecificAvailabilityProbe = ! $isBroadCatalog && $this->isSpecificCatalogAvailabilityProbe($cleanQuery);
+        $isCatalogAlignedAvailability = $isSpecificAvailabilityProbe && $hasLexicalAlignment;
+        $isCatalogEligible = $isBroadCatalog || $isCatalogAlignedAvailability;
+
         // B. Active vs Archived: Archived document cannot override or create conflict against active policy
         if ($topIsActive && $secondIsArchived) {
             // Archived candidate does not trigger conflict block against authoritative active document
         } elseif ($isCorroborating) {
             // Corroborating bilingual/paraphrase twin:
             // Check if there is an unseparated competitor candidate tied with the entity
-            if ($hasCompetitor && $competitorMargin < 0.03 && $topScore < 0.65 && !$this->isBroadCatalogInquiry($cleanQuery)) {
+            if ($hasCompetitor && $competitorMargin < 0.03 && $topScore < 0.65 && !$isCatalogEligible) {
                 return new AnswerabilityDecision(
                     status: AnswerabilityStatus::UNANSWERABLE,
                     groundedHits: new Collection(),
@@ -237,7 +243,7 @@ class SemanticAnswerabilityGate
                     ],
                 );
             }
-        } elseif ($isNearlyTied && $topScore < 0.65 && !$this->isBroadCatalogInquiry($cleanQuery)) {
+        } elseif ($isNearlyTied && $topScore < 0.65 && !$isCatalogEligible) {
             // Genuine unseparated non-corroborating candidates (e.g. different products)
             return new AnswerabilityDecision(
                 status: AnswerabilityStatus::UNANSWERABLE,
@@ -257,7 +263,7 @@ class SemanticAnswerabilityGate
         // 6. Semantic Meaning Mismatch Guard (Criterion 6)
         // When dense embedding was computed, low semantic similarity reveals that the query meaning
         // diverges from the document despite incidental lexical overlap.
-        $semanticThreshold = ($topScore >= 0.50 || $this->isBroadCatalogInquiry($cleanQuery) || ($this->detectCommerceAlignment($cleanQuery) && $topScore >= 0.30)) ? 0.20 : 0.35;
+        $semanticThreshold = ($topScore >= 0.50 || $isCatalogEligible || ($this->detectCommerceAlignment($cleanQuery) && $topScore >= 0.30)) ? 0.20 : 0.35;
         if ($isDenseEvaluated && $semanticScore !== null && $semanticScore < $semanticThreshold) {
             return new AnswerabilityDecision(
                 status: AnswerabilityStatus::UNANSWERABLE,
@@ -274,7 +280,6 @@ class SemanticAnswerabilityGate
         }
 
         $hasCommerceIntent = $this->detectCommerceAlignment($cleanQuery);
-        $hasLexicalAlignment = $this->hasLexicalAlignmentWithDocument($cleanQuery, $topHit->faq ?? null);
         $hasAlignedEvidence = $hasCommerceIntent || $hasLexicalAlignment;
 
         // High-confidence dense semantic retrieval (>= 0.65) does not require commerce keywords or word overlap.
@@ -306,13 +311,30 @@ class SemanticAnswerabilityGate
         // - Moderate confidence (>= 0.45) is accepted with aligned evidence (lexical or domain) and separation from competitors.
         // - Corroborated evidence (>= 0.38) is accepted with aligned evidence and separation from competitors.
         // - Marginal scores (0.38 - 0.44) require validated margin separation (>= 0.05) against competing hits (never when only 1 hit was retrieved).
+
+        // Specific "do you sell <item>?" / "<item> বিক্রি করেন?" probes for unverified items absent from FAQ
+        // must fail closed unless high-confidence semantic similarity strictly meets >= 0.72.
+        if ($isSpecificAvailabilityProbe && ! $hasLexicalAlignment && $topScore < 0.72) {
+            return new AnswerabilityDecision(
+                status: AnswerabilityStatus::UNANSWERABLE,
+                groundedHits: new Collection(),
+                confidenceScore: round($topScore * 0.40, 4),
+                reasons: [
+                    'rule'          => 'off_catalog_item_unverified',
+                    'top_score'     => $topScore,
+                    'has_alignment' => $hasLexicalAlignment,
+                    'authorized'    => false,
+                ],
+            );
+        }
+
         $isLexicalHybridTop = (string) ($topHit->matchType ?? '') === 'hybrid'
             && (float) ($topHit->keywordScore ?? 0.0) >= 0.35
             && $hasLexicalAlignment;
-        $isModerateSeparated = ($topScore >= 0.45 && $hasAlignedEvidence && (!$hasCompetitor || $competitorMargin >= 0.03 || $topScore >= 0.65 || $this->isBroadCatalogInquiry($cleanQuery)));
+        $isModerateSeparated = ($topScore >= 0.45 && $hasAlignedEvidence && (!$hasCompetitor || $competitorMargin >= 0.03 || $topScore >= 0.65 || $isCatalogEligible));
         $isMarginalSeparated = ($topScore >= 0.38 && $hasSecondCandidate && ((!$hasCompetitor && ($topScore >= 0.42 || $isLexicalHybridTop)) || ($hasCompetitor && $competitorMargin >= 0.05)) && $hasAlignedEvidence);
-        $isCorroboratedSufficient = ($isCorroborating && $topScore >= 0.38 && $hasAlignedEvidence && (!$hasCompetitor || $competitorMargin >= 0.03 || $topScore >= 0.65 || $this->isBroadCatalogInquiry($cleanQuery)));
-        $isCatalogSufficient = ($this->isBroadCatalogInquiry($cleanQuery) && $topScore >= 0.28 && $hasAlignedEvidence);
+        $isCorroboratedSufficient = ($isCorroborating && $topScore >= 0.38 && $hasAlignedEvidence && (!$hasCompetitor || $competitorMargin >= 0.03 || $topScore >= 0.65 || $isCatalogEligible));
+        $isCatalogSufficient = ($isCatalogEligible && $topScore >= 0.28 && $hasAlignedEvidence);
 
         $isSufficient = $isHighConfidenceSemantic || $isModerateSeparated || $isMarginalSeparated || $isCorroboratedSufficient || $isCatalogSufficient;
 
@@ -464,10 +486,14 @@ class SemanticAnswerabilityGate
         $stopWords = [
             'the', 'and', 'for', 'are', 'what', 'how', 'you', 'can', 'with', 'from',
             'this', 'that', 'your', 'our', 'have', 'does', 'doing', 'where', 'when',
+            'sell', 'selling', 'sold', 'buy', 'buying', 'sale', 'available',
             'kora', 'korbo', 'korte', 'korben', 'jabe', 'jay', 'ache', 'ase', 'hoy',
             'hobe', 'hole', 'kivabe', 'kibhabe', 'theke', 'pari', 'parbo', 'apni',
-            'apnar', 'apnader', 'amader', 'ami', 'taka', 'bdt', 'extra',
-            'কি', 'কিভাবে', 'কোন', 'থেকে', 'হলে', 'করব', 'করতে', 'করা', 'পারি', 'হবে', 'যায়', 'যাবে', 'আছে', 'হয়',
+            'apnar', 'apnader', 'apnara', 'amader', 'ami', 'taka', 'bdt', 'extra',
+            'chai', 'kinbo', 'kena', 'bikri',
+            'কি', 'কিভাবে', 'কোন', 'থেকে', 'হলে', 'করব', 'করতে', 'করা', 'করেন', 'করে',
+            'পারি', 'হবে', 'যায়', 'যাবে', 'আছে', 'হয়', 'বিক্রি', 'পাওয়া', 'পাওয়া', 'পাবো',
+            'পাব', 'চাই', 'লাগবে', 'আপনারা', 'আপনি', 'আপনার', 'আমাদের',
         ];
 
         $meaningfulQ = array_filter($qTokens, fn ($t) => mb_strlen($t) >= 3 && !in_array($t, $stopWords, true));
@@ -479,7 +505,7 @@ class SemanticAnswerabilityGate
             return true;
         }
 
-        // Cross-script bilingual equivalence for common Banglish/English/Bengali commerce tokens
+        // Cross-script bilingual equivalence & singular/plural normalization for commerce tokens
         $bilingualEquivalents = [
             'return'   => ['রিটার্ন', 'ফেরত'],
             'refund'   => ['রিফান্ড', 'ফেরত'],
@@ -488,13 +514,26 @@ class SemanticAnswerabilityGate
             'charge'   => ['চার্জ', 'খরচ'],
             'price'    => ['দাম', 'মূল্য'],
             'stock'    => ['স্টক', 'মজুদ'],
+            'kurti'    => ['কুর্তি', 'kurtis'],
+            'kurtis'   => ['কুর্তি', 'kurti'],
+            'linen'    => ['লিনেন'],
             'jamdani'  => ['জামদানি', 'জামদানী'],
-            'saree'    => ['শাড়ি', 'শাড়ী'],
-            'sharee'   => ['শাড়ি', 'শাড়ী'],
+            'saree'    => ['শাড়ি', 'শাড়ী', 'শাড়ি', 'শাড়ী', 'sarees', 'sharee', 'sharees'],
+            'sarees'   => ['শাড়ি', 'শাড়ী', 'শাড়ি', 'শাড়ী', 'saree', 'sharee', 'sharees'],
+            'sharee'   => ['শাড়ি', 'শাড়ী', 'শাড়ি', 'শাড়ী', 'saree', 'sarees', 'sharees'],
+            'sharees'  => ['শাড়ি', 'শাড়ী', 'শাড়ি', 'শাড়ী', 'saree', 'sarees', 'sharee'],
+            'product'  => ['পণ্য', 'প্রোডাক্ট', 'products'],
+            'products' => ['পণ্য', 'প্রোডাক্ট', 'product'],
         ];
         foreach ($meaningfulQ as $qt) {
             if (isset($bilingualEquivalents[$qt]) && count(array_intersect($bilingualEquivalents[$qt], $meaningfulDoc)) >= 1) {
                 return true;
+            }
+            if (preg_match('/^[a-z]{4,}s$/i', $qt)) {
+                $singular = substr($qt, 0, -1);
+                if (in_array($singular, $meaningfulDoc, true)) {
+                    return true;
+                }
             }
         }
 
@@ -963,5 +1002,16 @@ class SemanticAnswerabilityGate
         $hasOpenInterrogative = (bool) preg_match('/(?:^|[^\p{L}\p{M}\p{N}])(what|which|all|every|list|show|anything|everything|কী|সব|সকল|কোন\s*কোন|কি\s*কি|ki\s*ki|kon\s*kon|shob|sob)(?:$|[^\p{L}\p{M}\p{N}])/ui', $qLower);
 
         return $hasCatalogVerb && $hasOpenInterrogative;
+    }
+
+    /**
+     * Detect yes/no product-availability probes (e.g. "Do you sell laptops?", "কুর্তি বিক্রি করেন?")
+     * so matched catalog products stay answerable while absent off-catalog items fail closed.
+     */
+    public function isSpecificCatalogAvailabilityProbe(string $query): bool
+    {
+        $qLower = mb_strtolower($query);
+
+        return (bool) preg_match('/(?:^|[^\p{L}\p{M}\p{N}])(sell|selling|sold|available|অ্যাভেইলেবল|stock|স্টক|বিক্রি|পাওয়া|পাওয়া)(?:$|[^\p{L}\p{M}\p{N}])/ui', $qLower);
     }
 }
