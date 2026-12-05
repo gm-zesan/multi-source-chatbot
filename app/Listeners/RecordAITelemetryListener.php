@@ -237,10 +237,11 @@ class RecordAITelemetryListener
 
             $cleanQuery = trim($event->query);
             $cleanLower = mb_strtolower($cleanQuery);
+            $replyTrimmed = ltrim((string) $event->reply);
             $commonGreetings = ['hi', 'hello', 'hey', 'হাই', 'হ্যালো', 'সালাম', 'আসসালামু আলাইকুম', 'assalamu alaikum'];
             if (in_array($cleanLower, $commonGreetings, true)
                 || mb_strlen($cleanQuery) < 3
-                || preg_match('/^(?:🔒|প্রোডাক্ট খুঁজে পাওয়া যায়নি|কোনো পণ্য পাওয়া যায়নি|বিষয়বস্তু সীমার বাইরে|ব্যক্তিগত তথ্য সীমিত)/iu', $cleanQuery)) {
+                || preg_match('/^(?:🔒|প্রোডাক্ট খুঁজে পাওয়া যায়নি|কোনো পণ্য পাওয়া যায়নি|বিষয়বস্তু সীমার বাইরে|ব্যক্তিগত তথ্য সীমিত)/iu', $replyTrimmed)) {
                 return;
             }
 

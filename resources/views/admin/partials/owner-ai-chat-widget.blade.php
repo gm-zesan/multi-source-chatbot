@@ -26,10 +26,11 @@
         border: 1px solid rgba(148, 163, 184, 0.35);
     }
     .cfo-md-table {
-        width: 100%;
+        width: max-content;
+        min-width: 100%;
         border-collapse: collapse;
-        font-size: 10.5px;
-        line-height: 1.3;
+        font-size: 11px;
+        line-height: 1.35;
         table-layout: auto;
     }
     .cfo-md-table thead th {
@@ -37,10 +38,10 @@
         color: #0f172a;
         font-weight: 700;
         text-align: left;
-        padding: 0.35rem 0.4rem;
+        padding: 0.4rem 0.6rem;
         border-bottom: 1px solid #cbd5e1;
-        white-space: normal;
-        word-break: break-word;
+        white-space: nowrap;
+        word-break: normal;
     }
     .dark .cfo-md-table thead th {
         background-color: #1e293b;
@@ -48,11 +49,11 @@
         border-bottom-color: #475569;
     }
     .cfo-md-table tbody td {
-        padding: 0.35rem 0.4rem;
+        padding: 0.4rem 0.6rem;
         color: #1e293b;
         border-top: 1px solid rgba(203, 213, 225, 0.55);
-        white-space: normal;
-        word-break: break-word;
+        white-space: nowrap;
+        word-break: normal;
     }
     .dark .cfo-md-table tbody td {
         color: #e2e8f0;
@@ -379,10 +380,10 @@
         if (indicator) indicator.classList.remove('hidden');
         scrollOwnerAiBottom();
 
-        // Prepare recent conversation history for multi-turn context (up to last 6 messages prior to current)
+        // Prepare recent conversation history for multi-turn context (up to last 6 messages, safely capped below server limit)
         const recentHistory = ownerAiChatMessages.slice(0, -1).slice(-6).map(m => ({
             role: m.sender === 'user' ? 'user' : 'assistant',
-            text: m.text
+            text: String(m.text || '').slice(0, 1800)
         }));
 
         try {

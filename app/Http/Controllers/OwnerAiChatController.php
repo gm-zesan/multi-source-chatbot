@@ -49,7 +49,7 @@ class OwnerAiChatController extends Controller
             'workspace_id'   => 'nullable|integer|exists:workspaces,id',
             'history'        => 'nullable|array|max:10',
             'history.*.role' => 'required|string|in:user,assistant',
-            'history.*.text' => 'required|string|max:2000',
+            'history.*.text' => 'required|string|max:10000',
         ]);
 
         $user = Auth::user();
@@ -103,7 +103,13 @@ class OwnerAiChatController extends Controller
 
         $context = AgentContext::fromServerControlledContext($scc, user: $user);
         $question = trim($validated['question']);
-        $history = $validated['history'] ?? [];
+        $history = array_map(
+            fn ($item) => [
+                'role' => $item['role'],
+                'text' => mb_substr((string) $item['text'], 0, 2000),
+            ],
+            $validated['history'] ?? []
+        );
         $startTime = microtime(true);
 
         // ── Fast-path: Pure greetings & short acknowledgements (strictly Bengali or English, zero CJK/IDs) ──
@@ -191,6 +197,27 @@ class OwnerAiChatController extends Controller
                 || $mentionedProduct !== null
             ));
 
+        $canViewMargins = $context->hasPermission('analytics.view_margins');
+        $isBundleAdvisoryTarget = ! $hasWhatIfDiscount
+            && ! $isComparisonOrExtremum
+            && ! $isOrderLookupOrStats
+            && (bool) preg_match('/(?:bundle|বান্ডেল|বান্ডল|combo\s*offer|কম্বো\s*অফার)/iu', $qLower);
+
+        if ($isBundleAdvisoryTarget) {
+            $bundleAdvisory = $this->buildGroundedAdvisoryFallback($question, $qLower, $context, $mentionedProduct, $canViewMargins);
+            $elapsedMs = (int) round((microtime(true) - $startTime) * 1000);
+
+            return response()->json([
+                'status'         => 'success',
+                'workspace_id'   => $workspaceId,
+                'workspace_name' => $workspaceName,
+                'answer'         => $bundleAdvisory['answer'] . "\n\n🏢 *ওয়ার্কস্পেস: {$workspaceName}*",
+                'tools_executed' => $bundleAdvisory['tools'],
+                'execution_time' => "{$elapsedMs}ms",
+                'mode'           => 'grounded_analytics_tools',
+            ]);
+        }
+
         // ── Fast-path: Grounded Analytics & CFO Engine for precise real-time database figures (Instant 0-latency) ──
         if ($isDeterministicTarget) {
             try {
@@ -214,7 +241,6 @@ class OwnerAiChatController extends Controller
         }
 
         // Build contextual prompt when multi-turn conversation history or live catalog grounding is available
-        $canViewMargins = $context->hasPermission('analytics.view_margins');
         $contextualPrompt = $question;
         $groundedContextBlock = $this->buildLlmGroundedCatalogContext($workspaceId, $mentionedProduct, $canViewMargins);
         if (! empty($history) || $groundedContextBlock !== '') {
@@ -601,7 +627,7 @@ class OwnerAiChatController extends Controller
             // Handle compound questions asking orders + sales + top products/stock together
             $alsoAsksSales = (bool) preg_match('/(?:(?<![\p{L}\p{M}])সেল(?:স|টা|টি|ের)?(?![\p{L}\p{M}])|sales|\bsale\b|বিক্রি|রেভিনিউ|revenue)/iu', $q)
                 && ! preg_match('/(?:ORD-[A-Z0-9\-]+|#\s*\d+|সর্বশেষ\s*অর্ডার|latest\s*order|last\s*order)/iu', $q);
-            $alsoAsksTop = (bool) preg_match('/(?:টপ\s*সেলিং|বেশি\s*বিক্রি|কোন\s*পণ্য|কোন\s*প্রোডাক্ট|top\s*selling|best\s*seller)/iu', $q);
+            $alsoAsksTop = (bool) preg_match('/(?:টপ\s*সেলিং|সর্বাধিক\s*বিক্রি|বেশি\s*বিক্রি|কোন\s*পণ্য|কোন\s*প্রোডাক্ট|top\s*selling|top\s*seller|top\s*product|best\s*selling|best\s*seller|most\s*sold)/iu', $q);
             $alsoAsksInventory = (bool) preg_match('/(?:স্টক|stock|ইনভেন্টরি|inventory)/iu', $q)
                 && ! preg_match('/(?:ORD-[A-Z0-9\-]+|#\s*\d+|সর্বশেষ\s*অর্ডার|latest\s*order|last\s*order)/iu', $q);
 
@@ -841,7 +867,7 @@ class OwnerAiChatController extends Controller
                     : "বিক্রয় ও রেভিনিউ সারাংশ ({$startLabel}" . ($startLabel === $endLabel ? '' : " থেকে {$endLabel}") . ')';
 
                 $pipelineSummaryLine = '';
-                $hasExplicitPeriod = (bool) preg_match('/(?:আজ|আজকে|গতকাল|yesterday|today|এই\s*মাস|গত\s*মাস|this\s*month|last\s*month|এই\s*সপ্তাহ|গত\s*সপ্তাহ|this\s*week|last\s*week|এই\s*বছর|গত\s*বছর|this\s*year|last\s*year|গত\s*\d+|last\s*\d+|জানুয়ারি|ফেব্রুয়ারি|মার্চ|এপ্রিল|মে|জুন|জুলাই|আগস্ট|সেপ্টেম্বর|অক্টোবর|নভেম্বর|ডিসেম্বর)/iu', $q);
+                $hasExplicitPeriod = (bool) preg_match('/(?:আজ|আজকে|গতকাল|yesterday|today|এই\s*মাস|গত\s*মাস|this\s*month|last\s*month|এই\s*সপ্তাহ|গত\s*সপ্তাহ|this\s*week|last\s*week|এই\s*বছর|গত\s*বছর|this\s*year|last\s*year|গত\s*\d+|last\s*\d+|জানুয়ারি|ফেব্রুয়ারি|মার্চ|এপ্রিল|মে|জুন|জুলাই|আগস্ট|সেপ্টেম্বর|অক্টোবর|নভেম্বর|ডিসেম্বর|\b(?:january|february|march|april|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)\b|\bmay\s+\d{1,2}\b|\b\d{1,2}\s+may\b|\d{4}-\d{2}-\d{2}|\d{1,2}[\/\-]\d{1,2}[\/\-]\d{4})/iu', $q);
                 if (\App\Models\WorkspaceOrder::where('workspace_id', $workspaceId)->exists()) {
                     $wsNums = \App\Models\WorkspaceOrder::where('workspace_id', $workspaceId)->pluck('order_number')->filter()->all();
                     $wsCountQuery = \App\Models\WorkspaceOrder::where('workspace_id', $workspaceId);
@@ -1727,7 +1753,7 @@ class OwnerAiChatController extends Controller
      */
     private function isCustomerNamedPurchaseProbe(string $q): bool
     {
-        if (! preg_match('/^\s*([^\s,?!।]+)\s+(?:(?:এর|er)\s+(?:মোট\s+|সব\s+)?(?:অর্ডার|order)|(?:কতবার|কয়বার|কয়টা|কয়টি)\s*(?:অর্ডার|কিনেছে|কিনে|order))/iu', $q, $m)) {
+        if (! preg_match('/^\s*([^\s,?!।]+)\s+(?:(?:এর|er)\s+(?:মোট\s+|সব\s+|total\s+|all\s+)?(?:অর্ডার|order|purchase)|(?:কতবার|কয়বার|কয়টা|কয়টি|kotobar|koybar|koyta|koyti|how\s*many\s*times?)\s*(?:অর্ডার|কিনেছে|কিনে|করেছে|order|koreche|kineche))/iu', $q, $m)) {
             return false;
         }
 
@@ -1736,6 +1762,7 @@ class OwnerAiChatController extends Controller
             'আজ', 'আজকে', 'আজকের', 'গতকাল', 'গতকালের', 'মোট', 'সর্বমোট', 'সব', 'পেন্ডিং', 'pending', 'cancelled', 'বাতিল',
             'ডেলিভারি', 'ডেলিভারড', 'delivered', 'সম্পন্ন', 'দোকানের', 'স্টোরের', 'আমাদের', 'আমার', 'ওয়ার্কস্পেসের', 'এই', 'গত',
             'ক্যাটাগরির', 'মাসের', 'সপ্তাহের', 'বছরের', 'কাস্টমারের', 'গ্রাহকের', 'সেলের', 'সেলসের', 'কোন', 'কতজন', 'সবচেয়ে',
+            'this', 'last', 'today', 'yesterday', 'store', 'shop', 'our', 'all', 'total', 'completed', 'month', 'week', 'year',
         ];
 
         return ! in_array($subj, $nonCustomerSubjects, true);
@@ -2419,7 +2446,7 @@ class OwnerAiChatController extends Controller
 
         if ($isOrderCountOrStatusQuery) {
             [$startObj, $endObj, $periodLabel] = \App\AI\Support\AnalyticsDatePeriodResolver::resolve(['query' => $question], $question);
-            $applyDate = preg_match('/(?:আজ|আজকে|গতকাল|yesterday|today|এই\s*সপ্তাহ|চলতি\s*সপ্তাহ|গত\s*সপ্তাহ|this\s*week|last\s*week|এই\s*মাস|গত\s*মাস|গত\s*\d+|জানুয়ারি|ফেব্রুয়ারি|মার্চ|এপ্রিল|মে|জুন|জুলাই|আগস্ট|সেপ্টেম্বর|অক্টোবর|নভেম্বর|ডিসেম্বর|সাল|\d{4}-\d{2}-\d{2}|\d{1,2}[\/\-]\d{1,2}[\/\-]\d{4})/iu', $q)
+            $applyDate = preg_match('/(?:আজ|আজকে|গতকাল|yesterday|today|এই\s*সপ্তাহ|চলতি\s*সপ্তাহ|গত\s*সপ্তাহ|this\s*week|last\s*week|এই\s*মাস|গত\s*মাস|গত\s*\d+|জানুয়ারি|ফেব্রুয়ারি|মার্চ|এপ্রিল|মে|জুন|জুলাই|আগস্ট|সেপ্টেম্বর|অক্টোবর|নভেম্বর|ডিসেম্বর|\b(?:january|february|march|april|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)\b|\bmay\s+\d{1,2}\b|\b\d{1,2}\s+may\b|সাল|\d{4}-\d{2}-\d{2}|\d{1,2}[\/\-]\d{1,2}[\/\-]\d{4})/iu', $q)
                 && $startObj !== null && $endObj !== null;
 
             if ($hasCapturedOrders) {

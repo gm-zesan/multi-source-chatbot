@@ -630,4 +630,14 @@ class SemanticAnswerabilityGateTest extends TestCase
         $this->assertNotEmpty($filtered);
         $this->assertSame('Delivery charge rate', $filtered->first()->faq->question);
     }
+
+    public function test_round20_broad_catalog_inquiry_excludes_specific_out_of_catalog_yes_no_probes(): void
+    {
+        $this->assertFalse($this->gate->isBroadCatalogInquiry('Do you sell laptops?'));
+        $this->assertFalse($this->gate->isBroadCatalogInquiry('মোবাইল ফোন বিক্রি করেন?'));
+
+        $this->assertTrue($this->gate->isBroadCatalogInquiry('What products do you sell?'));
+        $this->assertTrue($this->gate->isBroadCatalogInquiry('আপনারা কী কী বিক্রি করেন?'));
+        $this->assertTrue($this->gate->isBroadCatalogInquiry('আপনাদের কালেকশন দেখান'));
+    }
 }

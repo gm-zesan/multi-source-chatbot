@@ -2284,4 +2284,197 @@ class OwnerAiChatControllerTest extends TestCase
         $uq->refresh();
         $this->assertSame('resolved', $uq->status);
     }
+
+    public function test_round20_long_history_english_date_sales_banglish_dlp_compound_bundle_and_telemetry_reply_refusal(): void
+    {
+        \Carbon\Carbon::setTestNow(\Carbon\Carbon::parse('2026-12-05 14:00:00', 'Asia/Dhaka'));
+
+        $this->seed([\Database\Seeders\PermissionSeeder::class, \Database\Seeders\RoleSeeder::class]);
+        $this->owner->syncRoles([\App\Enums\RoleEnum::ADMIN->value]);
+
+        try {
+            $kurti = \App\Models\AnalyticsProduct::create([
+                'workspace_id'   => $this->workspace->id,
+                'name'           => 'কটন এমব্রয়ডারি কুর্তি',
+                'sku'            => 'COT-KURTI-02',
+                'category'       => 'কুর্তি',
+                'unit_price'     => 1800,
+                'cost_price'     => 950,
+                'stock_quantity' => 10,
+                'is_active'      => true,
+            ]);
+            \App\Models\AnalyticsProduct::create([
+                'workspace_id'   => $this->workspace->id,
+                'name'           => 'লিনেন থ্রি-পিস',
+                'sku'            => 'LIN-3PC-03',
+                'category'       => 'থ্রি-পিস',
+                'unit_price'     => 2200,
+                'cost_price'     => 1350,
+                'stock_quantity' => 0,
+                'is_active'      => true,
+            ]);
+
+            $customer = \App\Models\AnalyticsCustomer::create([
+                'workspace_id' => $this->workspace->id,
+                'name'         => 'Nadia',
+                'phone'        => '01811223377',
+            ]);
+            $salesperson = \App\Models\AnalyticsSalesperson::create([
+                'workspace_id'  => $this->workspace->id,
+                'name'          => 'Salesperson R20',
+                'employee_code' => 'EMP-R20',
+                'email'         => 'sp.r20@example.com',
+                'phone'         => '01711223377',
+                'is_active'     => true,
+            ]);
+
+            $nov25Ao = \App\Models\AnalyticsOrder::create([
+                'workspace_id'   => $this->workspace->id,
+                'customer_id'    => $customer->id,
+                'salesperson_id' => $salesperson->id,
+                'order_number'   => 'ORD-R20-NOV25',
+                'total_amount'   => 1800,
+                'discount'       => 0,
+                'net_amount'     => 1800,
+                'status'         => 'completed',
+                'order_date'     => '2026-11-25 11:00:00',
+            ]);
+            \Illuminate\Support\Facades\DB::table('analytics_order_items')->insert([
+                'order_id'   => $nov25Ao->id,
+                'product_id' => $kurti->id,
+                'quantity'   => 2,
+                'unit_price' => 1800,
+                'subtotal'   => 3600,
+                'created_at' => '2026-11-25 11:00:00',
+                'updated_at' => '2026-11-25 11:00:00',
+            ]);
+
+            $nov25Wo = \App\Models\WorkspaceOrder::create([
+                'workspace_id'  => $this->workspace->id,
+                'order_number'  => 'ORD-R20-NOV25',
+                'customer_name' => 'Nadia',
+                'status'        => 'delivered',
+                'order_amount'  => 1800,
+                'delivery_fee'  => 0,
+                'source'        => 'website',
+            ]);
+            \Illuminate\Support\Facades\DB::table('workspace_orders')
+                ->where('id', $nov25Wo->id)
+                ->update(['created_at' => '2026-11-25 11:00:00', 'updated_at' => '2026-11-25 11:00:00']);
+
+            $dec03Wo = \App\Models\WorkspaceOrder::create([
+                'workspace_id'  => $this->workspace->id,
+                'order_number'  => 'ORD-R20-DEC03',
+                'customer_name' => 'Another Buyer',
+                'status'        => 'pending',
+                'order_amount'  => 2200,
+                'delivery_fee'  => 70,
+                'source'        => 'website',
+            ]);
+            \Illuminate\Support\Facades\DB::table('workspace_orders')
+                ->where('id', $dec03Wo->id)
+                ->update(['created_at' => '2026-12-03 15:00:00', 'updated_at' => '2026-12-03 15:00:00']);
+
+            $agent = User::create([
+                'name'         => 'Agent R20',
+                'email'        => 'agent.r20@example.com',
+                'password'     => bcrypt('secret123'),
+                'workspace_id' => $this->workspace->id,
+            ]);
+            $agent->syncRoles([\App\Enums\RoleEnum::WORKSPACE_AGENT->value]);
+
+            // MED: history.*.text > 2000 chars (e.g. long Jamdani advice saved in localStorage) must not lock chat with 422
+            $longReply = str_repeat('জামদানি শাড়ির মূল্য বিশ্লেষণ ও কৌশলগত পরামর্শ। ', 70); // > 2500 chars
+            $this->assertGreaterThan(2000, mb_strlen($longReply));
+            $historyRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+                'question' => 'sales on 25 November',
+                'history'  => [
+                    ['role' => 'user', 'text' => 'jamdani er dam komale kemon hobe?'],
+                    ['role' => 'assistant', 'text' => $longReply],
+                ],
+            ]);
+            $historyRes->assertOk()->assertJsonPath('mode', 'grounded_analytics_tools');
+
+            // LOW 1: "sales on 25 November" scopes pipeline orders strictly to 2026-11-25 (1, not all-time 2)
+            $novSalesAns = (string) $historyRes->json('answer');
+            $this->assertStringContainsString('2026-11-25', $novSalesAns);
+            $this->assertStringContainsString('এই সময়ে মোট অর্ডার (সব স্ট্যাটাস মিলিয়ে):** 1 টি', $novSalesAns);
+
+            // LOW 2: Banglish customer-named purchase probe blocked by DLP across owner & agent
+            foreach ([$this->owner, $agent] as $actor) {
+                $dlpRes = $this->actingAs($actor)->postJson(route('owner-ai.ask'), [
+                    'question' => 'Nadia kotobar order koreche?',
+                ]);
+                $dlpRes->assertOk()->assertJsonPath('mode', 'grounded_analytics_tools');
+                $this->assertStringContainsString('ব্যক্তিগত তথ্য সীমিত (DLP)', (string) $dlpRes->json('answer'));
+                $this->assertStringNotContainsString('ORD-R20-NOV25', (string) $dlpRes->json('answer'));
+            }
+
+            // LOW 3: Compound "how many orders, total sales and best selling product?" includes orders + sales + top product
+            $compoundRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+                'question' => 'how many orders, total sales and best selling product?',
+            ]);
+            $compoundRes->assertOk()->assertJsonPath('mode', 'grounded_analytics_tools');
+            $compoundAns = (string) $compoundRes->json('answer');
+            $this->assertStringContainsString('অর্ডার পাইপলাইন সারাংশ', $compoundAns);
+            $this->assertStringContainsString('বিক্রয় ও রেভিনিউ সারাংশ', $compoundAns);
+            $this->assertStringContainsString('শীর্ষ বিক্রিত পণ্য', $compoundAns);
+            $this->assertStringContainsString('কটন এমব্রয়ডারি কুর্তি', $compoundAns);
+
+            // LOW 4: "bundle offer idea dao" routes deterministically via grounded_analytics_tools with stock & RBAC isolation
+            \App\AI\Agents\OwnerBusinessAgent::fake(fn () => 'LLM should not run for bundle');
+            $bundleOwner = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+                'question' => 'bundle offer idea dao',
+            ]);
+            $bundleOwner->assertOk()->assertJsonPath('mode', 'grounded_analytics_tools');
+            $this->assertStringContainsString('লাইভ স্টক-ভিত্তিক বান্ডেল ও অফার আইডিয়া', (string) $bundleOwner->json('answer'));
+            $this->assertStringContainsString('মার্জিন সুরক্ষা কৌশল', (string) $bundleOwner->json('answer'));
+
+            $bundleAgent = $this->actingAs($agent)->postJson(route('owner-ai.ask'), [
+                'question' => 'bundle offer idea dao',
+            ]);
+            $bundleAgent->assertOk()->assertJsonPath('mode', 'grounded_analytics_tools');
+            $bundleAgentAns = (string) $bundleAgent->json('answer');
+            $this->assertStringContainsString('লাইভ স্টক-ভিত্তিক বান্ডেল ও অফার আইডিয়া', $bundleAgentAns);
+            $this->assertStringNotContainsString('মার্জিন সুরক্ষা কৌশল', $bundleAgentAns);
+            $this->assertStringNotContainsString('950', $bundleAgentAns);
+
+            // INFO 2: RecordAITelemetryListener skips UnansweredQuestion when bot reply starts with refusal prefix
+            event(new \App\Events\AITelemetryRecorded(
+                conversation: null,
+                outboundMessage: null,
+                query: 'ল্যাপটপ পাওয়া যাবে?',
+                reply: '🔒 প্রোডাক্ট খুঁজে পাওয়া যায়নি বা বিষয়বস্তু সীমার বাইরে।',
+                telemetry: [
+                    'turn_id'                => 'turn-r20-refusal',
+                    'route'                  => 'unanswerable',
+                    'answered'               => false,
+                    'answerability_decision' => ['status' => 'unanswerable'],
+                ],
+                workspaceId: $this->workspace->id,
+            ));
+            $this->assertSame(0, \App\Models\UnansweredQuestion::where('workspace_id', $this->workspace->id)
+                ->where('original_question', 'ল্যাপটপ পাওয়া যাবে?')
+                ->count());
+
+            event(new \App\Events\AITelemetryRecorded(
+                conversation: null,
+                outboundMessage: null,
+                query: 'ল্যাপটপ পাওয়া যাবে কি?',
+                reply: 'দুঃখিত, এই বিষয়ে নিশ্চিত তথ্য জানা নেই।',
+                telemetry: [
+                    'turn_id'                => 'turn-r20-normal-unans',
+                    'route'                  => 'unanswerable',
+                    'answered'               => false,
+                    'answerability_decision' => ['status' => 'unanswerable'],
+                ],
+                workspaceId: $this->workspace->id,
+            ));
+            $this->assertSame(1, \App\Models\UnansweredQuestion::where('workspace_id', $this->workspace->id)
+                ->where('original_question', 'ল্যাপটপ পাওয়া যাবে কি?')
+                ->count());
+        } finally {
+            \Carbon\Carbon::setTestNow();
+        }
+    }
 }

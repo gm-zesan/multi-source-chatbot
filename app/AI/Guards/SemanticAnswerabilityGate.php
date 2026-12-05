@@ -952,6 +952,16 @@ class SemanticAnswerabilityGate
     {
         $qLower = mb_strtolower($query);
 
-        return (bool) preg_match('/(?:^|[^\p{L}\p{M}\p{N}])(collection|কালেকশন|available|অ্যাভেইলেবল|options?|অপশন|items?|পণ্য|আইটেম|products?|services?|সার্ভিস|তালিকা|catalog|catalogue|sale|sell|সেল|বিক্রি|kinte|buy|কেনা|stock|স্টক)(?:$|[^\p{L}\p{M}\p{N}])/ui', $qLower);
+        // Explicit catalog / multi-item nouns always indicate a broad catalog question.
+        if (preg_match('/(?:^|[^\p{L}\p{M}\p{N}])(collection|কালেকশন|catalog|catalogue|তালিকা|options?|অপশন|items?|পণ্য|আইটেম|products?|প্রোডাক্ট|services?|সার্ভিস)(?:$|[^\p{L}\p{M}\p{N}])/ui', $qLower)) {
+            return true;
+        }
+
+        // Generic commerce verbs (e.g. "sell", "বিক্রি", "available") only count as broad catalog queries
+        // when paired with an open interrogative/quantifier — not specific out-of-catalog probes like "Do you sell laptops?".
+        $hasCatalogVerb = (bool) preg_match('/(?:^|[^\p{L}\p{M}\p{N}])(available|অ্যাভেইলেবল|sale|sell|সেল|বিক্রি|kinte|buy|কেনা|stock|স্টক)(?:$|[^\p{L}\p{M}\p{N}])/ui', $qLower);
+        $hasOpenInterrogative = (bool) preg_match('/(?:^|[^\p{L}\p{M}\p{N}])(what|which|all|every|list|show|anything|everything|কী|সব|সকল|কোন\s*কোন|কি\s*কি|ki\s*ki|kon\s*kon|shob|sob)(?:$|[^\p{L}\p{M}\p{N}])/ui', $qLower);
+
+        return $hasCatalogVerb && $hasOpenInterrogative;
     }
 }
