@@ -27,19 +27,20 @@
     }
     .cfo-md-table {
         width: 100%;
-        min-width: max-content;
         border-collapse: collapse;
-        font-size: 11px;
-        line-height: 1.35;
+        font-size: 10.5px;
+        line-height: 1.3;
+        table-layout: auto;
     }
     .cfo-md-table thead th {
         background-color: #e2e8f0;
         color: #0f172a;
         font-weight: 700;
         text-align: left;
-        padding: 0.375rem 0.5rem;
+        padding: 0.35rem 0.4rem;
         border-bottom: 1px solid #cbd5e1;
-        white-space: nowrap;
+        white-space: normal;
+        word-break: break-word;
     }
     .dark .cfo-md-table thead th {
         background-color: #1e293b;
@@ -47,10 +48,11 @@
         border-bottom-color: #475569;
     }
     .cfo-md-table tbody td {
-        padding: 0.375rem 0.5rem;
+        padding: 0.35rem 0.4rem;
         color: #1e293b;
         border-top: 1px solid rgba(203, 213, 225, 0.55);
-        white-space: nowrap;
+        white-space: normal;
+        word-break: break-word;
     }
     .dark .cfo-md-table tbody td {
         color: #e2e8f0;

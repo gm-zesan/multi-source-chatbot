@@ -8,6 +8,8 @@ use Carbon\Carbon;
 
 class AnalyticsDatePeriodResolver
 {
+    public const WEEK_STARTS_AT = Carbon::SUNDAY;
+    public const WEEK_ENDS_AT = Carbon::SATURDAY;
     /**
      * Resolve start and end dates from structured arguments and/or natural language query.
      *
@@ -75,16 +77,16 @@ class AnalyticsDatePeriodResolver
             return [$yesterday, $yesterday->copy()->endOfDay(), 'গতকালের (' . $yesterday->toDateString() . ')'];
         }
 
-        // C. THIS WEEK (Start of week to Today)
+        // C. THIS WEEK (Canonical Bangladesh Sun-Sat business week)
         if ($periodArg === 'this_week' || preg_match('/(?:এই\s*সপ্তাহ|চলতি\s*সপ্তাহ|this\s*week)/ui', $lower)) {
-            $startWeek = $now->copy()->startOfWeek();
+            $startWeek = $now->copy()->startOfWeek(self::WEEK_STARTS_AT);
             return [$startWeek, $now->copy()->endOfDay(), 'এই সপ্তাহের (' . $startWeek->toDateString() . ' থেকে ' . $now->toDateString() . ')'];
         }
 
-        // C2. LAST WEEK (Full previous calendar week)
+        // C2. LAST WEEK (Full previous canonical Sun-Sat business week)
         if ($periodArg === 'last_week' || preg_match('/(?:গত\s*সপ্তাহ|last\s*week)/ui', $lower)) {
-            $lastWeekStart = $now->copy()->subWeek()->startOfWeek();
-            $lastWeekEnd = $now->copy()->subWeek()->endOfWeek();
+            $lastWeekStart = $now->copy()->startOfWeek(self::WEEK_STARTS_AT)->subWeek();
+            $lastWeekEnd = $lastWeekStart->copy()->endOfWeek(self::WEEK_ENDS_AT);
             return [$lastWeekStart, $lastWeekEnd, 'গত সপ্তাহের (' . $lastWeekStart->toDateString() . ' থেকে ' . $lastWeekEnd->toDateString() . ')'];
         }
 

@@ -635,6 +635,7 @@ class ChatSimulatorController extends Controller
                     query: $query,
                     reply: $supportResult['reply'],
                     telemetry: [
+                        'turn_id' => $supportResult['decision_metadata']['turn_id'] ?? null,
                         'route' => $supportResult['route'],
                         'confidence' => $supportResult['confidence'],
                         'answered' => $supportResult['answered'],

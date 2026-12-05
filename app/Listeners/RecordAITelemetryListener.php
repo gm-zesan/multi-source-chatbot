@@ -235,18 +235,31 @@ class RecordAITelemetryListener
                 }
             }
 
-            if (! $isUnanswered) {
-                return;
-            }
-
             $cleanQuery = trim($event->query);
             $cleanLower = mb_strtolower($cleanQuery);
             $commonGreetings = ['hi', 'hello', 'hey', 'হাই', 'হ্যালো', 'সালাম', 'আসসালামু আলাইকুম', 'assalamu alaikum'];
-            if (in_array($cleanLower, $commonGreetings, true) || mb_strlen($cleanQuery) < 3) {
+            if (in_array($cleanLower, $commonGreetings, true)
+                || mb_strlen($cleanQuery) < 3
+                || preg_match('/^(?:🔒|প্রোডাক্ট খুঁজে পাওয়া যায়নি|কোনো পণ্য পাওয়া যায়নি|বিষয়বস্তু সীমার বাইরে|ব্যক্তিগত তথ্য সীমিত)/iu', $cleanQuery)) {
                 return;
             }
 
             $normalized = mb_substr(mb_strtolower((string) preg_replace('/\s+/u', ' ', $cleanQuery)), 0, 500);
+
+            if (! $isUnanswered) {
+                if ($answered === true && ! in_array($route, ['unanswerable', 'uncertain', 'ood'], true) && ! in_array($gateStatus, ['unanswerable', 'ambiguous'], true)) {
+                    UnansweredQuestion::where('workspace_id', $event->workspaceId)
+                        ->where('status', 'pending')
+                        ->where('normalized_question', $normalized)
+                        ->update([
+                            'status'     => 'resolved',
+                            'notes'      => 'Auto-resolved after answered turn',
+                            'updated_at' => now(),
+                        ]);
+                }
+
+                return;
+            }
 
             $existing = UnansweredQuestion::where('workspace_id', $event->workspaceId)
                 ->where('status', 'pending')

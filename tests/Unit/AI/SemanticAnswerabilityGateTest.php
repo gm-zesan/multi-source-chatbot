@@ -575,4 +575,59 @@ class SemanticAnswerabilityGateTest extends TestCase
         $this->assertFalse($decision->isConfident());
         $this->assertSame('tenant_isolation_violation', $decision->reasons['rule']);
     }
+
+    public function test_round19_high_score_close_competitor_passes_and_filter_grounded_hits_has_no_undefined_clean_query(): void
+    {
+        // Item 2 (L345-353 gap): topScore >= 0.65 hybrid delivery FAQ with aligned evidence & close non-contradicting competitor (< 0.03 margin) stays CONFIDENT
+        $hit1 = $this->createFakeHit(
+            score: 0.67,
+            docType: 'faq',
+            question: 'ডেলিভারি চার্জ কত?',
+            answer: 'ঢাকার ভেতরে ডেলিভারি চার্জ ৭০ টাকা।',
+            workspaceId: 1,
+        );
+        $hit1->matchType = 'hybrid';
+        $hit1->keywordScore = 0.70;
+        $hit1->semanticScore = 0.62;
+
+        $hit2 = $this->createFakeHit(
+            score: 0.655,
+            docType: 'policy',
+            question: 'রিটার্ন পলিসি কী?',
+            answer: 'পণ্য ডেলিভারির ৩ দিনের মধ্যে রিটার্ন করা যাবে।',
+            workspaceId: 1,
+        );
+        $hit2->matchType = 'hybrid';
+        $hit2->keywordScore = 0.50;
+        $hit2->semanticScore = 0.60;
+
+        $decision = $this->gate->evaluate('ডেলিভারি চার্জ কত?', new Collection([$hit1, $hit2]), null, workspaceId: 1);
+        $this->assertTrue($decision->isConfident());
+        $this->assertGreaterThanOrEqual(1, $decision->groundedHits->count());
+
+        // Item 10 (HIGH): filterGroundedHits handles weak unaligned vector hit followed by aligned hybrid hit without Undefined variable $cleanQuery
+        $weakVector = $this->createFakeHit(
+            score: 0.50,
+            docType: 'faq',
+            question: 'Unrelated About Us',
+            answer: 'Established in 2020.',
+            workspaceId: 1,
+        );
+        $weakVector->matchType = 'vector';
+        $weakVector->keywordScore = 0.02;
+
+        $alignedHybrid = $this->createFakeHit(
+            score: 0.45,
+            docType: 'faq',
+            question: 'Delivery charge rate',
+            answer: 'Inside Dhaka delivery charge 70 BDT.',
+            workspaceId: 1,
+        );
+        $alignedHybrid->matchType = 'hybrid';
+        $alignedHybrid->keywordScore = 0.40;
+
+        $filtered = $this->gate->filterGroundedHits(new Collection([$weakVector, $alignedHybrid]), 1, 'delivery charge');
+        $this->assertNotEmpty($filtered);
+        $this->assertSame('Delivery charge rate', $filtered->first()->faq->question);
+    }
 }

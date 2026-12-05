@@ -1902,7 +1902,8 @@ class OwnerAiChatControllerTest extends TestCase
             'is_active'     => true,
         ]);
 
-        // Completed order in LAST week (8 days ago) + pending order in THIS week
+        // Completed order in LAST week + pending order in THIS week (using canonical WEEK_STARTS_AT = Sunday)
+        $weekStart = \App\AI\Support\AnalyticsDatePeriodResolver::WEEK_STARTS_AT;
         $lastWeekAo = \App\Models\AnalyticsOrder::create([
             'workspace_id'   => $this->workspace->id,
             'customer_id'    => $customer->id,
@@ -1912,7 +1913,7 @@ class OwnerAiChatControllerTest extends TestCase
             'discount'       => 0,
             'net_amount'     => 4500,
             'status'         => 'completed',
-            'order_date'     => now()->subWeek()->startOfWeek()->addDay()->toDateTimeString(),
+            'order_date'     => now('Asia/Dhaka')->startOfWeek($weekStart)->subWeek()->addDay()->toDateTimeString(),
         ]);
         \Illuminate\Support\Facades\DB::table('analytics_order_items')->insert([
             'order_id'   => $lastWeekAo->id,
@@ -1936,8 +1937,8 @@ class OwnerAiChatControllerTest extends TestCase
         \Illuminate\Support\Facades\DB::table('workspace_orders')
             ->where('id', $thisWeekWo->id)
             ->update([
-                'created_at' => now()->startOfWeek()->toDateTimeString(),
-                'updated_at' => now()->startOfWeek()->toDateTimeString(),
+                'created_at' => now('Asia/Dhaka')->startOfWeek($weekStart)->toDateTimeString(),
+                'updated_at' => now('Asia/Dhaka')->startOfWeek($weekStart)->toDateTimeString(),
             ]);
 
         $agent = User::create([
@@ -2076,6 +2077,211 @@ class OwnerAiChatControllerTest extends TestCase
         $tableAgentAns = (string) $tableAgent->json('answer');
         $this->assertStringContainsString('| # | পণ্য | SKU |', $tableAgentAns);
         $this->assertStringNotContainsString('1,350.00', $tableAgentAns);
-        $this->assertStringContainsString('অনুমতি সীমিত', $tableAgentAns);
+        $this->assertStringContainsString("\n\n🔒", $tableAgentAns);
+    }
+
+    public function test_round19_week_consistency_banglish_advisory_period_sales_table_styled_errors_and_unanswered(): void
+    {
+        $this->seed([\Database\Seeders\PermissionSeeder::class, \Database\Seeders\RoleSeeder::class]);
+        $this->owner->syncRoles([\App\Enums\RoleEnum::ADMIN->value]);
+
+        \App\Models\AnalyticsProduct::create([
+            'workspace_id'   => $this->workspace->id,
+            'name'           => 'কটন এম্ব্রয়ডারি কুর্তি (Cotton Kurti)',
+            'sku'            => 'COT-KURTI-02',
+            'category'       => 'General',
+            'unit_price'     => 1800,
+            'cost_price'     => 950,
+            'stock_quantity' => 0,
+            'is_active'      => true,
+        ]);
+        \App\Models\AnalyticsProduct::create([
+            'workspace_id'   => $this->workspace->id,
+            'name'           => 'লিনেন থ্রি-পিস (Linen 3-Piece)',
+            'sku'            => 'LIN-3PC-03',
+            'category'       => 'Clothing',
+            'unit_price'     => 2200,
+            'cost_price'     => 1350,
+            'stock_quantity' => 15,
+            'is_active'      => true,
+        ]);
+        $jamdani = \App\Models\AnalyticsProduct::create([
+            'workspace_id'   => $this->workspace->id,
+            'name'           => 'সিল্ক জামদানি শাড়ি (Silk Jamdani)',
+            'sku'            => 'JAM-SILK-01',
+            'category'       => 'General',
+            'unit_price'     => 4500,
+            'cost_price'     => 2800,
+            'stock_quantity' => 0,
+            'is_active'      => true,
+        ]);
+
+        $customer = \App\Models\AnalyticsCustomer::create([
+            'workspace_id' => $this->workspace->id,
+            'name'         => 'Customer R19',
+            'phone'        => '01811223366',
+        ]);
+        $salesperson = \App\Models\AnalyticsSalesperson::create([
+            'workspace_id'  => $this->workspace->id,
+            'name'          => 'Hasan',
+            'employee_code' => 'EMP-R19',
+            'email'         => 'hasan.r19@example.com',
+            'phone'         => '01711223366',
+            'is_active'     => true,
+        ]);
+
+        $weekStart = \App\AI\Support\AnalyticsDatePeriodResolver::WEEK_STARTS_AT;
+        $lastWeekAo = \App\Models\AnalyticsOrder::create([
+            'workspace_id'   => $this->workspace->id,
+            'customer_id'    => $customer->id,
+            'salesperson_id' => $salesperson->id,
+            'order_number'   => 'ORD-R19-LW',
+            'total_amount'   => 4500,
+            'discount'       => 0,
+            'net_amount'     => 4500,
+            'status'         => 'completed',
+            'order_date'     => now('Asia/Dhaka')->startOfWeek($weekStart)->subWeek()->addDay()->toDateTimeString(),
+        ]);
+        \Illuminate\Support\Facades\DB::table('analytics_order_items')->insert([
+            'order_id'   => $lastWeekAo->id,
+            'product_id' => $jamdani->id,
+            'quantity'   => 1,
+            'unit_price' => 4500,
+            'subtotal'   => 4500,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $thisWeekWo = \App\Models\WorkspaceOrder::create([
+            'workspace_id'  => $this->workspace->id,
+            'order_number'  => 'ORD-R19-TW',
+            'customer_name' => 'Buyer R19',
+            'status'        => 'pending',
+            'order_amount'  => 2200,
+            'delivery_fee'  => 70,
+            'source'        => 'website',
+        ]);
+        \Illuminate\Support\Facades\DB::table('workspace_orders')
+            ->where('id', $thisWeekWo->id)
+            ->update([
+                'created_at' => now('Asia/Dhaka')->startOfWeek($weekStart)->toDateTimeString(),
+                'updated_at' => now('Asia/Dhaka')->startOfWeek($weekStart)->toDateTimeString(),
+            ]);
+
+        $agent = User::create([
+            'name'         => 'Agent R19',
+            'email'        => 'agent.r19@example.com',
+            'password'     => bcrypt('secret123'),
+            'workspace_id' => $this->workspace->id,
+        ]);
+        $agent->syncRoles([\App\Enums\RoleEnum::WORKSPACE_AGENT->value]);
+
+        // 1. Both English "last week orders?" and Bengali "গত সপ্তাহের অর্ডার" route deterministically with consistent Sun-Sat bounds
+        foreach (['last week orders?', 'গত সপ্তাহের অর্ডার'] as $lwQ) {
+            $lwRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), ['question' => $lwQ]);
+            $lwRes->assertOk()->assertJsonPath('mode', 'grounded_analytics_tools');
+            $lwAns = (string) $lwRes->json('answer');
+            $this->assertStringContainsString('গত সপ্তাহের', $lwAns);
+            $this->assertStringContainsString('মোট অর্ডার (সব স্ট্যাটাস মিলিয়ে):** 1 টি', $lwAns);
+        }
+
+        // 3. "jamdani dam komale kemon hobe?" resolves Jamdani pricing strategy (never not-found)
+        \App\AI\Agents\OwnerBusinessAgent::fake(fn () => '');
+        $jamBanglish = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+            'question' => 'jamdani dam komale kemon hobe?',
+        ]);
+        $jamBanglish->assertOk();
+        $jamAns = (string) $jamBanglish->json('answer');
+        $this->assertStringNotContainsString('পাওয়া যায়নি', $jamAns);
+        $this->assertStringContainsString('মূল্য নির্ধারণ (Pricing) পরামর্শ — সিল্ক জামদানি শাড়ি', $jamAns);
+
+        // 4. Period sales cards scope total orders to period ("this week sales?", "last week sales?")
+        $twSales = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), ['question' => 'this week sales?']);
+        $twSales->assertOk();
+        $this->assertStringContainsString('এই সময়ে মোট অর্ডার (সব স্ট্যাটাস মিলিয়ে):** 1 টি', (string) $twSales->json('answer'));
+
+        // 5. "linen er dam koto rakhle bhalo hobe?" provides concrete price sensitivity bands & RBAC isolation
+        \App\AI\Agents\OwnerBusinessAgent::fake(fn () => '');
+        $linenOwnerAdv = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+            'question' => 'linen er dam koto rakhle bhalo hobe?',
+        ]);
+        $this->assertStringContainsString('BDT 1,980', (string) $linenOwnerAdv->json('answer'));
+        $this->assertStringContainsString('BDT 2,350', (string) $linenOwnerAdv->json('answer'));
+
+        \App\AI\Agents\OwnerBusinessAgent::fake(fn () => '');
+        $linenAgentAdv = $this->actingAs($agent)->postJson(route('owner-ai.ask'), [
+            'question' => 'linen er dam koto rakhle bhalo hobe?',
+        ]);
+        $linenAgentAns = (string) $linenAgentAdv->json('answer');
+        $this->assertStringContainsString('মূল্য পরিসীমা গাইডলাইন', $linenAgentAns);
+        $this->assertStringNotContainsString('1,350', $linenAgentAns);
+
+        // 6. "product table dekhao" renders Markdown catalog table (not top-seller card)
+        $prodTable = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+            'question' => 'product table dekhao',
+        ]);
+        $prodTable->assertOk()->assertJsonPath('mode', 'grounded_analytics_tools');
+        $this->assertStringContainsString('| # | পণ্য | SKU |', (string) $prodTable->json('answer'));
+        $this->assertStringNotContainsString('শীর্ষ বিক্রিত ও জনপ্রিয় পণ্যসমূহ', (string) $prodTable->json('answer'));
+
+        // 8. Styled HTML 403 & CSRF 419 error pages without plain-text dump or debug trace
+        $html403 = $this->actingAs($agent)->post(route('cache-clear'));
+        $html403->assertStatus(403);
+        $this->assertStringContainsString('<html', (string) $html403->getContent());
+        $this->assertStringContainsString('403', (string) $html403->getContent());
+        $this->assertStringNotContainsString('vendor/laravel', (string) $html403->getContent());
+
+        // 9. Refusal history turn ("🔒 অনুমতি সীমিত...") must not pollute follow-up anaphora as a product name
+        $afterRefusal = $this->actingAs($agent)->postJson(route('owner-ai.ask'), [
+            'question' => 'এটার দাম কত?',
+            'history'  => [
+                ['role' => 'user', 'text' => 'লিনেনের মার্জিন কত?'],
+                ['role' => 'assistant', 'text' => '🔒 **অনুমতি সীমিত (`staff`):** গোপনীয় আর্থিক তথ্য দেখার অনুমতি নেই।'],
+            ],
+        ]);
+        $afterRefusal->assertOk();
+        $this->assertStringContainsString('স্পষ্ট নয়', (string) $afterRefusal->json('answer'));
+
+        // 9b. UnansweredQuestion deduplicates matching turn_id, ignores refusal prefixes, and auto-resolves on confident answer
+        $turnId = 'turn-r19-check';
+        $evtUnans = new \App\Events\AITelemetryRecorded(
+            conversation: null,
+            outboundMessage: null,
+            query: 'নতুন পলিসি জানতে চাই',
+            reply: 'নিশ্চিত করা যাচ্ছে না।',
+            telemetry: [
+                'turn_id'                => $turnId,
+                'route'                  => 'unanswerable',
+                'answered'               => false,
+                'answerability_decision' => ['status' => 'unanswerable'],
+            ],
+            workspaceId: $this->workspace->id,
+        );
+        event($evtUnans);
+        event($evtUnans);
+        $uq = \App\Models\UnansweredQuestion::where('workspace_id', $this->workspace->id)
+            ->where('original_question', 'নতুন পলিসি জানতে চাই')
+            ->first();
+        $this->assertNotNull($uq);
+        $this->assertSame(1, $uq->occurrence_count);
+        $this->assertSame('pending', $uq->status);
+
+        event(new \App\Events\AITelemetryRecorded(
+            conversation: null,
+            outboundMessage: null,
+            query: 'নতুন পলিসি জানতে চাই',
+            reply: 'আমাদের শোরুম সকাল ১০টায় খোলে।',
+            telemetry: [
+                'turn_id'                => 'turn-r19-resolved',
+                'route'                  => 'knowledge',
+                'answered'               => true,
+                'confidence'             => 0.92,
+                'final_score'            => 0.92,
+                'answerability_decision' => ['status' => 'confident'],
+            ],
+            workspaceId: $this->workspace->id,
+        ));
+        $uq->refresh();
+        $this->assertSame('resolved', $uq->status);
     }
 }

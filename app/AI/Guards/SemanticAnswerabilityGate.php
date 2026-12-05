@@ -309,15 +309,15 @@ class SemanticAnswerabilityGate
         $isLexicalHybridTop = (string) ($topHit->matchType ?? '') === 'hybrid'
             && (float) ($topHit->keywordScore ?? 0.0) >= 0.35
             && $hasLexicalAlignment;
-        $isModerateSeparated = ($topScore >= 0.45 && $hasAlignedEvidence && (!$hasCompetitor || $competitorMargin >= 0.03 || $this->isBroadCatalogInquiry($cleanQuery)));
+        $isModerateSeparated = ($topScore >= 0.45 && $hasAlignedEvidence && (!$hasCompetitor || $competitorMargin >= 0.03 || $topScore >= 0.65 || $this->isBroadCatalogInquiry($cleanQuery)));
         $isMarginalSeparated = ($topScore >= 0.38 && $hasSecondCandidate && ((!$hasCompetitor && ($topScore >= 0.42 || $isLexicalHybridTop)) || ($hasCompetitor && $competitorMargin >= 0.05)) && $hasAlignedEvidence);
-        $isCorroboratedSufficient = ($isCorroborating && $topScore >= 0.38 && $hasAlignedEvidence && (!$hasCompetitor || $competitorMargin >= 0.03 || $this->isBroadCatalogInquiry($cleanQuery)));
+        $isCorroboratedSufficient = ($isCorroborating && $topScore >= 0.38 && $hasAlignedEvidence && (!$hasCompetitor || $competitorMargin >= 0.03 || $topScore >= 0.65 || $this->isBroadCatalogInquiry($cleanQuery)));
         $isCatalogSufficient = ($this->isBroadCatalogInquiry($cleanQuery) && $topScore >= 0.28 && $hasAlignedEvidence);
 
         $isSufficient = $isHighConfidenceSemantic || $isModerateSeparated || $isMarginalSeparated || $isCorroboratedSufficient || $isCatalogSufficient;
 
         if ($isSufficient) {
-            $groundedHits = $this->filterGroundedHits($retrievalHits, $workspaceId);
+            $groundedHits = $this->filterGroundedHits($retrievalHits, $workspaceId, $cleanQuery);
 
             $effectiveMargin = $isCorroborating ? $competitorMargin : $margin;
             $compositeConfidence = round(min(1.0, 0.50 + ($topScore * 0.40) + ($effectiveMargin * 0.10)), 4);
@@ -382,7 +382,7 @@ class SemanticAnswerabilityGate
     /**
      * Filter retrieval hits to include strictly validated evidence for the Knowledge Support Agent.
      */
-    public function filterGroundedHits(Collection $retrievalHits, ?int $workspaceId = null): Collection
+    public function filterGroundedHits(Collection $retrievalHits, ?int $workspaceId = null, string $cleanQuery = ''): Collection
     {
         // Promote a verified lexically-aligned hybrid hit above weak unaligned zero-keyword vector noise
         if ($retrievalHits->count() > 1) {
