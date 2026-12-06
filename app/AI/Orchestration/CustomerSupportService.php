@@ -225,7 +225,7 @@ class CustomerSupportService
         }
 
         $channelSlug = $conversation->channelAccount?->channel?->slug ?? 'web';
-        $result = app(UnifiedOrchestrator::class)->process(
+        $result = $this->processUnifiedTurn(
             query: $query,
             workspaceId: $accountWorkspaceId,
             user: Auth::user(),
@@ -238,6 +238,29 @@ class CustomerSupportService
         $this->saveOutboundReply($conversation, $reply, $result);
 
         return $reply;
+    }
+
+    /**
+     * Authoritative unified orchestration entry point shared across live channels and Simulator.
+     *
+     * @return array<string, mixed>
+     */
+    public function processUnifiedTurn(
+        string $query,
+        int $workspaceId,
+        ?\App\Models\User $user = null,
+        ?Conversation $conversation = null,
+        string $channelSlug = 'simulator',
+        ?bool $isCustomer = null,
+    ): array {
+        return app(UnifiedOrchestrator::class)->process(
+            query: $query,
+            workspaceId: $workspaceId,
+            user: $user,
+            conversation: $conversation,
+            channelSlug: $channelSlug,
+            isCustomer: $isCustomer,
+        );
     }
 
     public function saveOutboundReply(Conversation $conversation, string $replyText, array $deliveryResponse = []): Message
