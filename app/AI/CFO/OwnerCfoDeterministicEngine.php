@@ -118,7 +118,7 @@ class OwnerCfoDeterministicEngine
                 if ($product) {
                     if ($wantsFollowUpMargin) {
                         if (! $canViewMargins) {
-                            return ['answer' => $this->catalogService->buildFinancialPermissionDeniedMessage($context), 'tools' => ['financial_analytics']];
+                            return ['answer' => $this->catalogService->buildFinancialPermissionDeniedMessage($context), 'tools' => []];
                         }
 
                         return [
@@ -406,7 +406,7 @@ class OwnerCfoDeterministicEngine
                 $prevContext = $lastUserText . "\n" . $lastAssistantText;
                 if (preg_match('/(?:মার্জিন|লাভ|প্রফিট|profit|margin|laab|lav|ক্রয়মূল্য|কস্ট|cost|লাভ ও মার্জিন তথ্য)/iu', $prevContext)) {
                     if (! $canViewMargins) {
-                        return ['answer' => $this->catalogService->buildFinancialPermissionDeniedMessage($context), 'tools' => ['financial_analytics']];
+                        return ['answer' => $this->catalogService->buildFinancialPermissionDeniedMessage($context), 'tools' => []];
                     }
 
                     return [
@@ -1196,7 +1196,7 @@ class OwnerCfoDeterministicEngine
         // 2. Highest / Lowest Margin Product
         if (preg_match('/(?:সবচেয়ে\s*(?:বেশি|কম)\s*(?:মার্জিন|লাভ)|highest\s*margin|lowest\s*margin)/iu', $q)) {
             if (! $canViewMargins) {
-                return ['answer' => $this->catalogService->buildFinancialPermissionDeniedMessage($context), 'tools' => ['financial_analytics']];
+                return ['answer' => $this->catalogService->buildFinancialPermissionDeniedMessage($context), 'tools' => []];
             }
             $products = \App\Models\AnalyticsProduct::where('workspace_id', $workspaceId)->where('is_active', true)->get();
             if ($products->isEmpty()) {
@@ -1224,7 +1224,7 @@ class OwnerCfoDeterministicEngine
         if (preg_match('/(?:তুলনা|compare|\bvs\b|কোনটা\s*বেশি\s*লাভজনক|কোনটায়\s*বেশি\s*লাভ|কোনটার\s*স্টক\s*বেশি|বেশি\s*লাভজনক)/iu', $q)) {
             $wantMarginsCompare = (bool) preg_match('/(?:লাভ|লাভজনক|মার্জিন|margin|profit)/iu', $q);
             if ($wantMarginsCompare && ! $canViewMargins) {
-                return ['answer' => $this->catalogService->buildFinancialPermissionDeniedMessage($context), 'tools' => ['financial_analytics']];
+                return ['answer' => $this->catalogService->buildFinancialPermissionDeniedMessage($context), 'tools' => []];
             }
             $allProducts = \App\Models\AnalyticsProduct::where('workspace_id', $workspaceId)->where('is_active', true)->orderBy('name')->get();
             if ($allProducts->isEmpty()) {

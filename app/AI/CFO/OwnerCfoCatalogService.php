@@ -330,7 +330,7 @@ class OwnerCfoCatalogService
     public function isAdvisoryQuestion(string $qLower): bool
     {
         return (bool) preg_match(
-            '/(?:রাখব|রাখা\s*উচিত|উচিত|বাড়ান|বাড়াব|বাড়বে|বাড়ানো|বাড়াতে|কমান|কমাব|কমাবে|কমবে|কমানোর\s*উপায়|কমানো|কমাতে|দিলে\s*কি|(?:করলে|রাখলে|হলে)\s*(?:ভালো|ভাল)|ভালো\s*হবে|কোনটা\s*ভালো|কত\s*হলে|কেমন\s*(?:হয়|হবে|হওয়া)|(?:দাম|মূল্য|price|\bdam\b)\s*(?:কমালে|বাড়ালে|komale|barale)|(?:কমালে|বাড়ালে|রাখলে|komale|barale|rakhle)\s*(?:কেমন|কী|কি|ভালো|ভাল|হবে|kemon|ki|hobe|hoy|bhalo|valo)|kemon\s*(?:hobe|hoy|howa)|খরচ\s*কমানো|কস্ট\s*কমানো|অপচয়\s*কমানো|cost\s*cut|reduce\s*cost|save\s*money|reduce\s*expense|বান্ডেল|বান্ডল|\bbundle\b|কম্বো|অফার\s*(?:আইডিয়া|দিলে|করলে|চালু|idea|plan)|প্ল্যান|\bplan\b|ক্যাম্পেইন|campaign|কৌশল|roadmap|আইডিয়া|idea|should|strategy|পরামর্শ|ধারণা|ফেসবুক\s*অ্যাড|facebook\s*ad|marketing|মার্কেটিং|telegram|টেলিগ্রাম|(?:whatsapp|telegram)\s*(?:না|vs|or)|\b(?:uchit|komano|komanu|komabo|komate|barano|baranu|barabo|barate|rakhbo|rakha\s*uchit|kora\s*uchit|(?:rakhle|korle|hole)\s*(?:bhalo|valo))\b)/iu',
+            '/(?:রাখব|রাখা\s*উচিত|উচিত|বাড়ান|বাড়াব|বাড়বে|বাড়ানো|বাড়াতে|কমান|কমাব|কমাবে|কমবে|কমানোর\s*উপায়|কমানো|কমাতে|দিলে\s*কি|(?:করলে|রাখলে|হলে)\s*(?:ভালো|ভাল)|ভালো\s*হবে|কোনটা\s*ভালো|কত\s*হলে|ঠিক\s*হবে|কেমন\s*(?:হয়|হবে|হওয়া)|(?:দাম|মূল্য|price|\bdam\b)\s*(?:কমালে|বাড়ালে|komale|barale)|(?:কমালে|বাড়ালে|রাখলে|komale|barale|rakhle)\s*(?:কেমন|কী|কি|ভালো|ভাল|হবে|kemon|ki|hobe|hoy|bhalo|valo)|kemon\s*(?:hobe|hoy|howa)|thik\s*(?:hobe|ase|ache|kina)|খরচ\s*কমানো|কস্ট\s*কমানো|অপচয়\s*কমানো|cost\s*cut|reduce\s*cost|save\s*money|reduce\s*expense|বান্ডেল|বান্ডল|\bbundle\b|কম্বো|অফার\s*(?:আইডিয়া|দিলে|করলে|চালু|idea|plan)|প্ল্যান|\bplan\b|ক্যাম্পেইন|campaign|কৌশল|roadmap|আইডিয়া|idea|should|strategy|পরামর্শ|ধারণা|ফেসবুক\s*অ্যাড|facebook\s*ad|marketing|মার্কেটিং|telegram|টেলিগ্রাম|(?:whatsapp|telegram)\s*(?:না|vs|or)|\b(?:uchit|komano|komanu|komabo|komate|barano|baranu|barabo|barate|rakhbo|rakha\s*uchit|kora\s*uchit|(?:rakhle|korle|hole)\s*(?:bhalo|valo))\b)/iu',
             $qLower
         );
     }
@@ -338,7 +338,7 @@ class OwnerCfoCatalogService
     public function isProductPricingAdviceQuery(string $qLower): bool
     {
         return (bool) preg_match(
-            '/(?:(?:দাম|মূল্য|price|\bdam\b)\s*(?:(?:কি|কী|এখন|আরও|আরো|একটু)?\s*)?(?:কমালে|বাড়ালে|কমানো|বাড়ানো|কমাতে|বাড়াতে|কমাব|বাড়াব|কত|রাখ|উচিত|komale|barale|komano|komanu|barano|baranu|komabo|barabo|komate|barate|rakhle|koto|rakha)|(?:কমালে|বাড়ালে|কমানো|বাড়ানো|রাখলে|komale|barale|komano|komanu|barano|baranu|rakhle)\s*(?:কেমন|কী|কি|ভালো|ভাল|হবে|উচিত|kemon|ki|hobe|hoy|bhalo|valo))/iu',
+            '/(?:(?:দাম|মূল্য|price|\bdam\b)\s*(?:(?:কি|কী|এখন|আরও|আরো|একটু)?\s*)?(?:কমালে|বাড়ালে|কমানো|বাড়ানো|কমাতে|বাড়াতে|কমাব|বাড়াব|কত|রাখ|উচিত|komale|barale|komano|komanu|barano|baranu|komabo|barabo|komate|barate|rakhle|koto|rakha)|(?:কমালে|বাড়ালে|কমানো|বাড়ানো|রাখলে|komale|barale|komano|komanu|barano|baranu|rakhle)\s*(?:(?:কি|কী)?\s*)?(?:কেমন|কী|কি|ভালো|ভাল|ঠিক|হবে|উচিত|kemon|ki|thik|hobe|hoy|bhalo|valo))/iu',
             $qLower
         );
     }

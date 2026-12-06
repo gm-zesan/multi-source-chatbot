@@ -3106,4 +3106,192 @@ class OwnerAiChatControllerTest extends TestCase
             \Carbon\Carbon::setTestNow();
         }
     }
+
+    public function test_round26_named_month_reversed_dates_filler_prefix_thik_hobe_partial_phone_and_staff_tools(): void
+    {
+        \Carbon\Carbon::setTestNow(\Carbon\Carbon::parse('2026-12-06 14:00:00', 'Asia/Dhaka'));
+
+        $this->seed([\Database\Seeders\PermissionSeeder::class, \Database\Seeders\RoleSeeder::class]);
+        $this->owner->syncRoles([\App\Enums\RoleEnum::ADMIN->value]);
+
+        try {
+            \App\Models\AnalyticsProduct::create([
+                'workspace_id'   => $this->workspace->id,
+                'name'           => 'লিনেন থ্রি-পিস (Linen 3-Piece)',
+                'sku'            => 'LIN-3PC-03',
+                'category'       => 'Clothing',
+                'unit_price'     => 2200,
+                'cost_price'     => 1350,
+                'stock_quantity' => 15,
+                'is_active'      => true,
+            ]);
+            \App\Models\AnalyticsProduct::create([
+                'workspace_id'   => $this->workspace->id,
+                'name'           => 'সিল্ক জামদানি শাড়ি (Silk Jamdani)',
+                'sku'            => 'JAM-SILK-01',
+                'category'       => 'Saree',
+                'unit_price'     => 4500,
+                'cost_price'     => 2800,
+                'stock_quantity' => 0,
+                'is_active'      => true,
+            ]);
+
+            $cust = \App\Models\AnalyticsCustomer::create([
+                'workspace_id' => $this->workspace->id,
+                'name'         => 'Dhaka Buyer R26',
+                'phone'        => '01811223344',
+            ]);
+            $sp = \App\Models\AnalyticsSalesperson::create([
+                'workspace_id'  => $this->workspace->id,
+                'name'          => 'Staff R26',
+                'employee_code' => 'EMP-R26',
+            ]);
+            \App\Models\AnalyticsOrder::create([
+                'workspace_id'   => $this->workspace->id,
+                'customer_id'    => $cust->id,
+                'salesperson_id' => $sp->id,
+                'order_number'   => 'ORD-261201-R26',
+                'total_amount'   => 2200.0,
+                'net_amount'     => 2200.0,
+                'status'         => 'completed',
+                'order_date'     => '2026-12-01',
+            ]);
+
+            \App\AI\Agents\OwnerBusinessAgent::fake(['LLM_SHOULD_NOT_RUN']);
+
+            // Bug #1: Named-month reversed ranges with explicit years swap cleanly
+            foreach ([
+                '৫ ডিসেম্বর ২০২৬ থেকে ১ ডিসেম্বর ২০২৬ পর্যন্ত বিক্রি কত?',
+                '5 December 2026 to 1 December 2026 sales koto?',
+                'December 5, 2026 to December 1, 2026 sales',
+            ] as $revMonthQ) {
+                $res = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), ['question' => $revMonthQ]);
+                $res->assertOk()->assertJsonPath('mode', 'grounded_analytics_tools');
+                $ans = (string) $res->json('answer');
+                $this->assertStringContainsString('2026-12-01 থেকে 2026-12-05', $ans, "Failed named-month swap: {$revMonthQ}");
+                $this->assertStringContainsString('2,200.00', $ans);
+            }
+
+            // Bug #2: Leading conversational filler ("hmm জামদানি স্টক কত?") still resolves product
+            $hmmProdRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+                'question' => 'hmm জামদানি স্টক কত?',
+            ]);
+            $hmmProdRes->assertOk()->assertJsonPath('mode', 'grounded_analytics_tools');
+            $this->assertStringContainsString('JAM-SILK-01', (string) $hmmProdRes->json('answer'));
+            $this->assertStringNotContainsString('পাওয়া যায়নি', (string) $hmmProdRes->json('answer'));
+
+            // Bug #3: "linen er dam barano ki thik hobe?" resolves deterministically without LLM
+            $thikRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+                'question' => 'linen er dam barano ki thik hobe?',
+            ]);
+            $thikRes->assertOk()->assertJsonPath('mode', 'grounded_analytics_tools');
+            $this->assertStringContainsString('LIN-3PC-03', (string) $thikRes->json('answer'));
+            $this->assertStringContainsString('মূল্য নির্ধারণ (Pricing) পরামর্শ', (string) $thikRes->json('answer'));
+            $this->assertStringNotContainsString('LLM_SHOULD_NOT_RUN', (string) $thikRes->json('answer'));
+
+            // Bug #4: Partial BD phone number ("0181122") and 3-char repeat ("zzz") blocked deterministically (no LLM, "১০০" unaffected)
+            foreach (['0181122', '০১৮১১২২', 'zzz'] as $blockedShort) {
+                $res = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), ['question' => $blockedShort]);
+                $res->assertOk()->assertJsonPath('mode', 'scope_guard');
+                $this->assertStringNotContainsString('LLM_SHOULD_NOT_RUN', (string) $res->json('answer'));
+            }
+            $hundredRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), ['question' => '১০০']);
+            $hundredRes->assertOk();
+            $this->assertNotSame('scope_guard', $hundredRes->json('mode'));
+
+            // Bug #5: Staff denied financial query must NEVER expose internal 'financial_analytics' tool name in tools_executed
+            $staff = User::create([
+                'name'         => 'Agent R26',
+                'email'        => 'agent.r26@example.com',
+                'password'     => bcrypt('secret123'),
+                'workspace_id' => $this->workspace->id,
+            ]);
+            $staff->syncRoles([\App\Enums\RoleEnum::WORKSPACE_AGENT->value]);
+
+            $staffRes = $this->actingAs($staff)->postJson(route('owner-ai.ask'), [
+                'question' => 'কোন প্রোডাক্টে সবচেয়ে বেশি লাভ হচ্ছে, মার্জিন কত?',
+            ]);
+            $staffRes->assertOk()->assertJsonPath('mode', 'grounded_analytics_tools');
+            $this->assertStringContainsString('অনুমতি সীমিত', (string) $staffRes->json('answer'));
+            $this->assertNotContains('financial_analytics', (array) $staffRes->json('tools_executed'));
+
+            // Audit Bug #1: Shorthand single-month range ("১ থেকে ৫ ডিসেম্বর", "5 to 1 December") & "<date> থেকে আজকের বিক্রি"
+            foreach ([
+                '১ থেকে ৫ ডিসেম্বর বিক্রি কত?' => '2026-12-01 থেকে 2026-12-05',
+                '5 to 1 December 2026 sales koto?' => '2026-12-01 থেকে 2026-12-05',
+                '১ ডিসেম্বর থেকে আজকের বিক্রি কত?' => '2026-12-01 থেকে 2026-12-06',
+            ] as $rangeQ => $expectedLabel) {
+                $rRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), ['question' => $rangeQ]);
+                $rRes->assertOk()->assertJsonPath('mode', 'grounded_analytics_tools');
+                $this->assertStringContainsString($expectedLabel, (string) $rRes->json('answer'));
+                $this->assertStringContainsString('2,200.00', (string) $rRes->json('answer'));
+            }
+
+            // Audit Bug #2: Invalid second date in range ("১ ডিসেম্বর থেকে ৩২ ডিসেম্বর", "2026-12-01 থেকে 2026-12-35", "৩২ থেকে ৫ ডিসেম্বর")
+            foreach ([
+                '১ ডিসেম্বর থেকে ৩২ ডিসেম্বর বিক্রি কত?',
+                '2026-12-01 থেকে 2026-12-35 বিক্রি কত?',
+                '৩২ থেকে ৫ ডিসেম্বর বিক্রি কত?',
+            ] as $invRangeQ) {
+                $invRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), ['question' => $invRangeQ]);
+                $invRes->assertOk()->assertJsonPath('mode', 'date_validation');
+            }
+
+            // Audit Bug #3: Partial phone with order words ("অর্ডার 0181122 এর অবস্থা কী?") caught before LLM
+            $partialCtxRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+                'question' => 'অর্ডার 0181122 এর অবস্থা কী?',
+            ]);
+            $partialCtxRes->assertOk()->assertJsonPath('mode', 'scope_guard');
+            $this->assertStringNotContainsString('LLM_SHOULD_NOT_RUN', (string) $partialCtxRes->json('answer'));
+
+            // Audit Round 27: last_year, dynamic last N days, month-to-month range, and order pipeline this_year / last_N_days
+            \App\Models\AnalyticsOrder::create([
+                'workspace_id'   => $this->workspace->id,
+                'customer_id'    => $cust->id,
+                'salesperson_id' => $sp->id,
+                'order_number'   => 'ORD-2025-LY',
+                'total_amount'   => 1500.0,
+                'net_amount'     => 1500.0,
+                'status'         => 'completed',
+                'order_date'     => '2025-06-15',
+            ]);
+            \App\Models\AnalyticsOrder::create([
+                'workspace_id'   => $this->workspace->id,
+                'customer_id'    => $cust->id,
+                'salesperson_id' => $sp->id,
+                'order_number'   => 'ORD-2026-NOV',
+                'total_amount'   => 1000.0,
+                'net_amount'     => 1000.0,
+                'status'         => 'completed',
+                'order_date'     => '2026-11-28',
+            ]);
+
+            $lyRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), ['question' => 'গত বছরের বিক্রি কত?']);
+            $lyRes->assertOk()->assertJsonPath('mode', 'grounded_analytics_tools');
+            $this->assertStringContainsString('2025-01-01 থেকে 2025-12-31', (string) $lyRes->json('answer'));
+            $this->assertStringContainsString('1,500.00', (string) $lyRes->json('answer'));
+
+            $mmRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), ['question' => 'নভেম্বর থেকে ডিসেম্বর বিক্রি কত?']);
+            $mmRes->assertOk()->assertJsonPath('mode', 'grounded_analytics_tools');
+            $this->assertStringContainsString('2026-11-01 থেকে 2026-12-31', (string) $mmRes->json('answer'));
+            $this->assertStringContainsString('3,200.00', (string) $mmRes->json('answer'));
+
+            $tenDaysRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), ['question' => 'গত ১০ দিনের বিক্রি কত?']);
+            $tenDaysRes->assertOk()->assertJsonPath('mode', 'grounded_analytics_tools');
+            $this->assertStringContainsString('2026-11-27 থেকে 2026-12-06', (string) $tenDaysRes->json('answer'));
+            $this->assertStringContainsString('3,200.00', (string) $tenDaysRes->json('answer'));
+
+            $thisYearOrdRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), ['question' => 'এই বছরের অর্ডার কয়টা?']);
+            $thisYearOrdRes->assertOk()->assertJsonPath('mode', 'grounded_analytics_tools');
+            $this->assertStringContainsString('2026-01-01 থেকে 2026-12-06', (string) $thisYearOrdRes->json('answer'));
+            $this->assertStringContainsString('মোট অর্ডার (সব স্ট্যাটাস মিলিয়ে):** 2 টি', (string) $thisYearOrdRes->json('answer'));
+
+            $last7OrdRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), ['question' => 'how many orders in last 7 days?']);
+            $last7OrdRes->assertOk()->assertJsonPath('mode', 'grounded_analytics_tools');
+            $this->assertStringContainsString('2026-11-30 থেকে 2026-12-06', (string) $last7OrdRes->json('answer'));
+            $this->assertStringContainsString('মোট অর্ডার (সব স্ট্যাটাস মিলিয়ে):** 1 টি', (string) $last7OrdRes->json('answer'));
+        } finally {
+            \Carbon\Carbon::setTestNow();
+        }
+    }
 }

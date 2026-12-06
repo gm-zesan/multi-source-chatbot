@@ -312,4 +312,81 @@ class CustomerSupportLifecycleAndToolsTest extends TestCase
         $response->assertSee('High');
         $response->assertSee($this->agentA->name);
     }
+
+    public function test_customer_order_status_enforces_idor_on_unlinked_orders_and_normalizes_analytics_phone(): void
+    {
+        $conv = Conversation::create([
+            'channel_account_id' => $this->channelAccountA->id,
+            'external_user_id'   => 'cust-idor-check',
+            'customer_name'      => 'Visitor Check',
+            'status'             => 'open',
+            'last_direction'     => 'inbound',
+        ]);
+
+        // Unlinked admin-created WorkspaceOrder (conversation_id = null) MUST still require phone verification
+        \App\Models\WorkspaceOrder::create([
+            'workspace_id'     => $this->workspaceA->id,
+            'conversation_id'  => null,
+            'order_number'     => 'ORD-261206-UNLINKED',
+            'customer_name'    => 'Secret Buyer',
+            'customer_phone'   => '01811223344',
+            'delivery_address' => 'House 9, Dhanmondi, Dhaka',
+            'product_summary'  => 'Silk Jamdani',
+            'order_amount'     => 4500,
+            'delivery_fee'     => 70,
+            'status'           => 'pending',
+            'channel'          => 'widget',
+        ]);
+
+        $custScc = new ServerControlledContext(
+            workspaceId: $this->workspaceA->id,
+            userId: null,
+            userRole: 'customer',
+            channel: ServerControlledContext::CHANNEL_CUSTOMER_WEB,
+            purpose: ServerControlledContext::PURPOSE_CUSTOMER_SUPPORT,
+            grantedPermissions: [],
+        );
+        $ctxWithConv = AgentContext::fromServerControlledContext($custScc, conversation: $conv);
+
+        $tool = new CustomerOrderStatusTool();
+        $unverified = $tool->execute(['order_number' => 'ORD-261206-UNLINKED'], $ctxWithConv);
+        $this->assertFalse($unverified->isSuccess());
+        $this->assertStringContainsString('Security Verification Required', (string) $unverified->error);
+
+        // Verified phone succeeds on AnalyticsOrder even when phone is queried with +88 prefix or Bangla digits
+        $cust = AnalyticsCustomer::create([
+            'workspace_id' => $this->workspaceA->id,
+            'name'         => 'Analytics Buyer',
+            'phone'        => '01755667788',
+            'is_active'    => true,
+        ]);
+        $sp = AnalyticsSalesperson::create([
+            'workspace_id'  => $this->workspaceA->id,
+            'name'          => 'Salesperson A',
+            'employee_code' => 'SP-99',
+            'is_active'     => true,
+        ]);
+        AnalyticsOrder::create([
+            'workspace_id'   => $this->workspaceA->id,
+            'customer_id'    => $cust->id,
+            'salesperson_id' => $sp->id,
+            'order_number'   => 'ORD-ANALYTIC-88',
+            'total_amount'   => 3000.0,
+            'discount'       => 0.0,
+            'net_amount'     => 3000.0,
+            'status'         => 'delivered',
+            'order_date'     => Carbon::today()->toDateString(),
+        ]);
+
+        $anRes = $tool->execute(['phone' => '+৮৮০১৭৫৫৬৬৭৭৮৮'], $this->customerContextA);
+        $this->assertTrue($anRes->isSuccess());
+        $this->assertTrue($anRes->data['found']);
+        $this->assertSame('ORD-ANALYTIC-88', $anRes->data['order_number']);
+
+        // Verified +88 / 880 phone format must also match WorkspaceOrder stored as 01811223344
+        $wsRes = $tool->execute(['order_number' => 'ORD-261206-UNLINKED', 'phone' => '+8801811223344'], $ctxWithConv);
+        $this->assertTrue($wsRes->isSuccess());
+        $this->assertTrue($wsRes->data['found']);
+        $this->assertSame('ORD-261206-UNLINKED', $wsRes->data['order_number']);
+    }
 }

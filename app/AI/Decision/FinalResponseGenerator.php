@@ -184,8 +184,7 @@ class FinalResponseGenerator
                         if ($evidenceTexts === '' && !empty($result->data['evidence_items']) && is_array($result->data['evidence_items'])) {
                             $evidenceTexts = implode("\n", array_filter(array_map(fn ($e) => trim((string) ($e['content'] ?? '')), $result->data['evidence_items'])));
                         }
-                        $mergedEvidence = trim(implode("\n", array_filter([(string) ($request->compactContext ?? ''), $evidenceTexts])));
-                        $policyContext = $mergedEvidence !== '' ? $mergedEvidence : $request->compactContext;
+                        $policyContext = $evidenceTexts !== '' ? $evidenceTexts : null;
                         $businessService = app(\App\Services\Business\BusinessSourceOfTruthService::class);
                         $bContext = $businessService->buildBusinessContext($request->query, $request->conversation, $request->workspaceId);
 
@@ -216,7 +215,7 @@ class FinalResponseGenerator
                                         $bContext
                                     );
 
-                                    $reports[] = $this->formatAgentReply($cleanReply, $request->query, $policyContext);
+                                    $reports[] = $this->formatAgentReply($cleanReply, $request->query, $request->compactContext, $policyContext);
                                 } catch (Throwable $e) {
                                     if (str_contains($bContext, 'UNAVAILABLE / NOT FOUND')) {
                                         $availCat = null;
@@ -290,7 +289,7 @@ class FinalResponseGenerator
                                     $bContext
                                 );
 
-                                $reports[] = $this->formatAgentReply($cleanReply, $request->query, $policyContext);
+                                $reports[] = $this->formatAgentReply($cleanReply, $request->query, $request->compactContext, $policyContext);
 
                                 // GAP-GEN-02: Collect in-line citations from agent JSON output
                                 $decodedAgent = json_decode($cleanReply, true);
@@ -356,7 +355,7 @@ class FinalResponseGenerator
                                                 if (($topHit?->faq?->document_type ?? '') === 'knowledge_document' || str_contains($topAnswer, "\n")) {
                                                     $topAnswer = $this->extractRelevantDocumentSection($topAnswer, $request->query);
                                                 }
-                                                $reports[] = $this->applyPolicySpecializations($topAnswer, $request->query, $policyContext);
+                                                $reports[] = $this->applyPolicySpecializations($topAnswer, $request->query, $request->compactContext, $policyContext);
                                             } else {
                                                 $reports[] = $this->getUnanswerableMessage($request->workspaceId);
                                             }
@@ -381,7 +380,7 @@ class FinalResponseGenerator
                                             if (($topHit?->faq?->document_type ?? '') === 'knowledge_document' || str_contains($topAnswer, "\n")) {
                                                 $topAnswer = $this->extractRelevantDocumentSection($topAnswer, $request->query);
                                             }
-                                            $reports[] = $this->applyPolicySpecializations($topAnswer, $request->query, $policyContext);
+                                            $reports[] = $this->applyPolicySpecializations($topAnswer, $request->query, $request->compactContext, $policyContext);
                                         } else {
                                             $reports[] = $this->getUnanswerableMessage($request->workspaceId);
                                         }
@@ -718,7 +717,7 @@ class FinalResponseGenerator
      * Unpack and format raw agent reply (which may be JSON or Markdown JSON)
      * into clean, human-friendly text with optional polite follow-up.
      */
-    protected function formatAgentReply(string $reply, ?string $query = null, ?string $compactContext = null): string
+    protected function formatAgentReply(string $reply, ?string $query = null, ?string $compactContext = null, ?string $retrievedEvidence = null): string
     {
         try {
             $parsed = \App\AI\LLM\AgentOutputParser::parse($reply);
@@ -729,11 +728,11 @@ class FinalResponseGenerator
             $cleanText = $cleanText !== '' ? $cleanText : $reply;
             $cleanText = $this->stripInternalCitations($cleanText);
             if ($query !== null) {
-                $cleanText = $this->applyPolicySpecializations($cleanText, $query, $compactContext);
+                $cleanText = $this->applyPolicySpecializations($cleanText, $query, $compactContext, $retrievedEvidence);
             }
             return $this->stripInternalCitations($cleanText);
         } catch (\Throwable) {
-            $fallback = $query !== null ? $this->applyPolicySpecializations($reply, $query, $compactContext) : $reply;
+            $fallback = $query !== null ? $this->applyPolicySpecializations($reply, $query, $compactContext, $retrievedEvidence) : $reply;
             return $this->stripInternalCitations($fallback);
         }
     }
@@ -751,7 +750,7 @@ class FinalResponseGenerator
     /**
      * Deterministically specialize store policies based on user intent and parameters.
      */
-    protected function applyPolicySpecializations(string $finalAnswer, string $query, ?string $compactContext = null): string
+    protected function applyPolicySpecializations(string $finalAnswer, string $query, ?string $compactContext = null, ?string $retrievedEvidence = null): string
     {
         if (str_contains($finalAnswer, 'রিফান্ডযোগ্য নয়') && !str_contains($finalAnswer, 'যায় না')) {
             $finalAnswer = str_replace('রিফান্ডযোগ্য নয়', 'রিফান্ডযোগ্য নয় (ক্যাশ ফেরত পাওয়া যায় না)', $finalAnswer);
@@ -784,7 +783,7 @@ class FinalResponseGenerator
         }
 
         // Only apply policy specializations when matching policy evidence exists in the retrieved context
-        $evidence = $compactContext ?? '';
+        $evidence = trim(implode("\n", array_filter([$compactContext ?? '', $retrievedEvidence ?? ''])));
 
         if ($evidence !== ''
             && str_contains($evidence, '৭ দিনের মধ্যে')

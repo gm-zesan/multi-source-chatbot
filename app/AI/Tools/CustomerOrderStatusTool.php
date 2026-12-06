@@ -198,12 +198,8 @@ class CustomerOrderStatusTool extends AbstractGovernedTool
         }
 
         if (! empty($phoneInput)) {
-            $cleanPhone = BanglaCommerceLexicon::stripNonDigits($phoneInput);
-            $wsQuery->where(function ($q) use ($phoneInput, $cleanPhone) {
-                $q->where('customer_phone', 'LIKE', "%{$phoneInput}%");
-                if (strlen($cleanPhone) >= 10) {
-                    $q->orWhere('customer_phone', 'LIKE', "%{$cleanPhone}%");
-                }
+            $wsQuery->where(function ($q) use ($phoneInput) {
+                $this->applyPhoneFilter($q, 'customer_phone', $phoneInput);
             });
         }
 
@@ -213,8 +209,8 @@ class CustomerOrderStatusTool extends AbstractGovernedTool
             $isCustomer = $context->isCustomer() || in_array($context->getChannel(), ['simulator', 'support_agent', 'sales_agent'], true);
             $isSameConversation = ($context->conversation !== null && $wsOrder->conversation_id !== null && ((int) $wsOrder->conversation_id === (int) $context->conversation->id));
 
-            // IDOR Protection: Enforce customer ownership verification
-            if ($isCustomer && $context->conversation !== null && $wsOrder->conversation_id !== null) {
+            // IDOR Protection: Enforce customer ownership verification on cross-session or unlinked orders
+            if ($isCustomer && $context->conversation !== null) {
                 if (! $isSameConversation) {
                     $cleanProvided = BanglaCommerceLexicon::stripNonDigits($phoneInput ?: ($context->conversation?->customer_phone ?? ''));
                     $cleanOrderPhone = BanglaCommerceLexicon::stripNonDigits((string) $wsOrder->customer_phone);
@@ -348,7 +344,7 @@ class CustomerOrderStatusTool extends AbstractGovernedTool
 
         if (! empty($phoneInput)) {
             $query->whereHas('customer', function ($q) use ($phoneInput) {
-                $q->where('phone', 'LIKE', "%{$phoneInput}%");
+                $this->applyPhoneFilter($q, 'phone', $phoneInput);
             });
         }
 
@@ -424,5 +420,24 @@ class CustomerOrderStatusTool extends AbstractGovernedTool
             'execution_time_ms' => $context->getElapsedMs(),
             'tool_name' => $this->name(),
         ]);
+    }
+
+    /**
+     * Match phone numbers across raw formatting, ASCII digit normalization, and BD last-10-digit suffix.
+     *
+     * @param \Illuminate\Database\Eloquent\Builder<\Illuminate\Database\Eloquent\Model> $query
+     */
+    private function applyPhoneFilter($query, string $column, string $phoneInput): void
+    {
+        $cleanPhone = BanglaCommerceLexicon::stripNonDigits($phoneInput);
+        $last10 = strlen($cleanPhone) >= 10 ? substr($cleanPhone, -10) : $cleanPhone;
+
+        $query->where($column, 'LIKE', "%{$phoneInput}%");
+        if ($cleanPhone !== '' && $cleanPhone !== $phoneInput) {
+            $query->orWhere($column, 'LIKE', "%{$cleanPhone}%");
+        }
+        if (strlen($last10) === 10) {
+            $query->orWhere($column, 'LIKE', "%{$last10}%");
+        }
     }
 }

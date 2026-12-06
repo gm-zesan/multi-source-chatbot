@@ -63,8 +63,18 @@ class AnalyticsDatePeriodResolver
         // 3. Natural Language Query Inspection
         $query = trim((string) ($arguments['query'] ?? $arguments['question'] ?? $fallbackQuery ?? ''));
         $lower = mb_strtolower($query);
+        $lowerAsciiDigits = BanglaCommerceLexicon::toAsciiDigits($lower);
 
         $now = Carbon::now($timezone);
+
+        // If the query contains explicit range/since connectors (and no structured period/start_date argument was supplied),
+        // check explicit natural ranges BEFORE relative keyword shortcuts so "১ ডিসেম্বর থেকে আজকের" doesn't collapse to "today".
+        if ($periodArg === '' && $lower !== '' && empty($arguments['start_date']) && preg_match('/(?:থেকে|\bto\b|\bsince\b|\bfrom\b|\d\s*\-\s*\d)/iu', $lower)) {
+            $parsedNaturalRange = self::parseNaturalBanglaOrEnglishDates($lower, $now, $timezone);
+            if ($parsedNaturalRange !== null) {
+                return $parsedNaturalRange;
+            }
+        }
 
         // A. TODAY
         if ($periodArg === 'today' || preg_match('/(?:আজকে|আজকের|আজ\b|\b(?:aj|aaj|ajk|ajke|ajker)\b|today|current\s*day)/ui', $lower)) {
@@ -91,10 +101,21 @@ class AnalyticsDatePeriodResolver
             return [$lastWeekStart, $lastWeekEnd, 'গত সপ্তাহের (' . $lastWeekStart->toDateString() . ' থেকে ' . $lastWeekEnd->toDateString() . ')'];
         }
 
-        // D. LAST 7 DAYS
-        if ($periodArg === 'last_7_days' || preg_match('/(?:গত\s*৭\s*দিন|গত\s*7\s*দিন|last\s*7\s*days)/ui', $lower)) {
+        // D. LAST N DAYS ("গত ৭ দিন", "গত ১০ দিনের", "last 14 days")
+        if ($periodArg === 'last_7_days') {
             $start7 = $now->copy()->subDays(6)->startOfDay();
             return [$start7, $now->copy()->endOfDay(), 'গত ৭ দিনের (' . $start7->toDateString() . ' থেকে ' . $now->toDateString() . ')'];
+        }
+        if (preg_match('/(?:গত\s*(\d{1,3})\s*দিন|last\s*(\d{1,3})\s*days?)/ui', $lowerAsciiDigits, $mDays)) {
+            $days = max(1, min(3650, (int) ($mDays[1] ?: $mDays[2])));
+            $startN = $now->copy()->subDays($days - 1)->startOfDay();
+            $daysLabel = match ($days) {
+                7       => '৭',
+                30      => '৩০',
+                default => (string) $days,
+            };
+
+            return [$startN, $now->copy()->endOfDay(), "গত {$daysLabel} দিনের (" . $startN->toDateString() . ' থেকে ' . $now->toDateString() . ')'];
         }
 
         // E. THIS MONTH (1st of month to Today)
@@ -114,6 +135,14 @@ class AnalyticsDatePeriodResolver
         if ($periodArg === 'this_year' || preg_match('/(?:এই\s*বছর|চলতি\s*বছর|this\s*year)/ui', $lower)) {
             $startYear = $now->copy()->startOfYear();
             return [$startYear, $now->copy()->endOfDay(), 'এই বছরের (' . $startYear->toDateString() . ' থেকে ' . $now->toDateString() . ')'];
+        }
+
+        // G2. LAST YEAR (Full previous calendar year)
+        if ($periodArg === 'last_year' || preg_match('/(?:গত\s*বছর|last\s*year)/ui', $lower)) {
+            $lastYearStart = $now->copy()->subYear()->startOfYear();
+            $lastYearEnd = $now->copy()->subYear()->endOfYear();
+
+            return [$lastYearStart, $lastYearEnd, 'গত বছরের (' . $lastYearStart->toDateString() . ' থেকে ' . $lastYearEnd->toDateString() . ')'];
         }
 
         // H. ALL TIME
@@ -158,12 +187,14 @@ class AnalyticsDatePeriodResolver
         $monthMap = self::monthLookupMap();
         $monthPattern = implode('|', array_map(fn (string $m) => preg_quote($m, '/'), array_keys($monthMap)));
 
-        if (preg_match('/\b(\d{4})-(\d{1,2})-(\d{1,2})\b/u', $normalized, $iso)) {
-            $y = (int) $iso[1];
-            $m = (int) $iso[2];
-            $d = (int) $iso[3];
-            if (! checkdate($m, $d, $y)) {
-                return "'{$iso[0]}' একটি বৈধ ক্যালেন্ডার তারিখ নয়। অনুগ্রহ করে সঠিক তারিখ দিয়ে আবার জিজ্ঞাসা করুন।";
+        if (preg_match_all('/\b(\d{4})-(\d{1,2})-(\d{1,2})\b/u', $normalized, $isoMatches, PREG_SET_ORDER)) {
+            foreach ($isoMatches as $iso) {
+                $y = (int) $iso[1];
+                $m = (int) $iso[2];
+                $d = (int) $iso[3];
+                if (! checkdate($m, $d, $y)) {
+                    return "'{$iso[0]}' একটি বৈধ ক্যালেন্ডার তারিখ নয়। অনুগ্রহ করে সঠিক তারিখ দিয়ে আবার জিজ্ঞাসা করুন।";
+                }
             }
         }
 
@@ -178,23 +209,47 @@ class AnalyticsDatePeriodResolver
             }
         }
 
-        if (preg_match("/(\\d{1,2})\\s*(?:st|nd|rd|th|শে|ই|রা|ঠা)?\\s*(?:তারিখ(?:ের|ে)?\\s*)?(?:of\\s+)?({$monthPattern})(?:ের|ে)?(?:\\s*,?\\s*((?:19|20)\\d{2}))?/iu", $normalized, $dm)
-            || preg_match("/({$monthPattern})(?:ের|ে)?\\s+(\\d{1,2})(?:st|nd|rd|th|শে|ই|রা|ঠা)?(?:\\s*তারিখ(?:ের|ে)?)?(?:\\s*,?\\s*((?:19|20)\\d{2}))?/iu", $normalized, $md)
-        ) {
-            if (! empty($dm)) {
+        if (preg_match_all("/(\\d{1,2})\\s*(?:st|nd|rd|th|শে|ই|রা|ঠা)?\\s*(?:তারিখ(?:ের|ে)?\\s*)?(?:of\\s+)?({$monthPattern})(?:ের|ে)?(?:\\s*,?\\s*((?:19|20)\\d{2}))?/iu", $normalized, $dmMatches, PREG_SET_ORDER)) {
+            foreach ($dmMatches as $dm) {
                 $day = (int) $dm[1];
                 $mName = $dm[2];
                 $explicitY = ! empty($dm[3]) ? (int) $dm[3] : null;
-            } else {
+                $month = $monthMap[mb_strtolower($mName)] ?? null;
+                if ($month !== null) {
+                    $year = $explicitY ?? ($month > $now->month ? $now->year - 1 : $now->year);
+                    if (! checkdate($month, $day, $year)) {
+                        return "'{$day} {$mName}' একটি বৈধ ক্যালেন্ডার তারিখ নয় (এই মাসে এত দিন নেই)। সঠিক তারিখ দিয়ে আবার চেষ্টা করুন।";
+                    }
+                }
+            }
+        }
+
+        if (preg_match_all("/({$monthPattern})(?:ের|ে)?\\s+(\\d{1,2})(?:st|nd|rd|th|শে|ই|রা|ঠা)?(?:\\s*তারিখ(?:ের|ে)?)?(?:\\s*,?\\s*((?:19|20)\\d{2}))?/iu", $normalized, $mdMatches, PREG_SET_ORDER)) {
+            foreach ($mdMatches as $md) {
                 $mName = $md[1];
                 $day = (int) $md[2];
                 $explicitY = ! empty($md[3]) ? (int) $md[3] : null;
+                $month = $monthMap[mb_strtolower($mName)] ?? null;
+                if ($month !== null) {
+                    $year = $explicitY ?? ($month > $now->month ? $now->year - 1 : $now->year);
+                    if (! checkdate($month, $day, $year)) {
+                        return "'{$day} {$mName}' একটি বৈধ ক্যালেন্ডার তারিখ নয় (এই মাসে এত দিন নেই)। সঠিক তারিখ দিয়ে আবার চেষ্টা করুন।";
+                    }
+                }
             }
+        }
+
+        if (preg_match("/(\\d{1,2})\\s*(?:st|nd|rd|th|শে|ই|রা|ঠা)?(?:\\s*তারিখ(?:ের|ে)?)?\\s*(?:থেকে|to|\\-)\\s*(\\d{1,2})\\s*(?:st|nd|rd|th|শে|ই|রা|ঠা)?(?:\\s*তারিখ(?:ের|ে)?)?\\s*(?:of\\s+)?({$monthPattern})(?:ের|ে)?(?:\\s*,?\\s*((?:19|20)\\d{2}))?/iu", $normalized, $shM)) {
+            $d1 = (int) $shM[1];
+            $d2 = (int) $shM[2];
+            $mName = $shM[3];
             $month = $monthMap[mb_strtolower($mName)] ?? null;
             if ($month !== null) {
-                $year = $explicitY ?? ($month > $now->month ? $now->year - 1 : $now->year);
-                if (! checkdate($month, $day, $year)) {
-                    return "'{$day} {$mName}' একটি বৈধ ক্যালেন্ডার তারিখ নয় (এই মাসে এত দিন নেই)। সঠিক তারিখ দিয়ে আবার চেষ্টা করুন।";
+                $year = ! empty($shM[4]) ? (int) $shM[4] : ($month > $now->month ? $now->year - 1 : $now->year);
+                foreach ([$d1, $d2] as $dCheck) {
+                    if (! checkdate($month, $dCheck, $year)) {
+                        return "'{$dCheck} {$mName}' একটি বৈধ ক্যালেন্ডার তারিখ নয় (এই মাসে এত দিন নেই)। সঠিক তারিখ দিয়ে আবার চেষ্টা করুন।";
+                    }
                 }
             }
         }
@@ -271,14 +326,18 @@ class AnalyticsDatePeriodResolver
             }
         }
 
-        if (preg_match("/(\\d{1,2})\\s*(?:st|nd|rd|th|শে|ই|রা|ঠা)?\\s+({$monthPattern})(?:ের|ে)?\\s*(?:থেকে|to|\\-)\\s*(\\d{1,2})\\s*(?:st|nd|rd|th|শে|ই|রা|ঠা)?\\s+({$monthPattern})/iu", $normalized, $rangeM)) {
+        $optYear = '(?:\s*,?\s*((?:19|20)\d{2}))?';
+        $dMod = '(?:st|nd|rd|th|শে|ই|রা|ঠা)?';
+        if (preg_match("/(\\d{1,2})\\s*{$dMod}\\s*(?:তারিখ(?:ের|ে)?\\s*)?(?:of\\s+)?({$monthPattern})(?:ের|ে)?{$optYear}\\s*(?:থেকে|to|\\-)\\s*(\\d{1,2})\\s*{$dMod}\\s*(?:তারিখ(?:ের|ে)?\\s*)?(?:of\\s+)?({$monthPattern})(?:ের|ে)?{$optYear}/iu", $normalized, $rangeM)) {
             $d1 = (int) $rangeM[1];
             $m1 = $monthMap[mb_strtolower($rangeM[2])] ?? null;
-            $d2 = (int) $rangeM[3];
-            $m2 = $monthMap[mb_strtolower($rangeM[4])] ?? null;
+            $explicitY1 = ! empty($rangeM[3]) ? (int) $rangeM[3] : null;
+            $d2 = (int) $rangeM[4];
+            $m2 = $monthMap[mb_strtolower($rangeM[5])] ?? null;
+            $explicitY2 = ! empty($rangeM[6]) ? (int) $rangeM[6] : null;
             if ($m1 !== null && $m2 !== null) {
-                $y1 = $m1 > $now->month ? $now->year - 1 : $now->year;
-                $y2 = $m2 > $now->month ? $now->year - 1 : $now->year;
+                $y1 = $explicitY1 ?? $explicitY2 ?? ($m1 > $now->month ? $now->year - 1 : $now->year);
+                $y2 = $explicitY2 ?? $explicitY1 ?? ($m2 > $now->month ? $now->year - 1 : $now->year);
                 if (checkdate($m1, $d1, $y1) && checkdate($m2, $d2, $y2)) {
                     $s = Carbon::create($y1, $m1, $d1, 0, 0, 0, $timezone)->startOfDay();
                     $e = Carbon::create($y2, $m2, $d2, 23, 59, 59, $timezone)->endOfDay();
@@ -287,6 +346,83 @@ class AnalyticsDatePeriodResolver
                     }
 
                     return [$s, $e, "{$s->toDateString()} থেকে {$e->toDateString()}"];
+                }
+            }
+        }
+
+        if (preg_match("/({$monthPattern})(?:ের|ে)?\\s+(\\d{1,2})\\s*{$dMod}{$optYear}\\s*(?:থেকে|to|\\-)\\s*({$monthPattern})(?:ের|ে)?\\s+(\\d{1,2})\\s*{$dMod}{$optYear}/iu", $normalized, $rangeMd)) {
+            $m1 = $monthMap[mb_strtolower($rangeMd[1])] ?? null;
+            $d1 = (int) $rangeMd[2];
+            $explicitY1 = ! empty($rangeMd[3]) ? (int) $rangeMd[3] : null;
+            $m2 = $monthMap[mb_strtolower($rangeMd[4])] ?? null;
+            $d2 = (int) $rangeMd[5];
+            $explicitY2 = ! empty($rangeMd[6]) ? (int) $rangeMd[6] : null;
+            if ($m1 !== null && $m2 !== null) {
+                $y1 = $explicitY1 ?? $explicitY2 ?? ($m1 > $now->month ? $now->year - 1 : $now->year);
+                $y2 = $explicitY2 ?? $explicitY1 ?? ($m2 > $now->month ? $now->year - 1 : $now->year);
+                if (checkdate($m1, $d1, $y1) && checkdate($m2, $d2, $y2)) {
+                    $s = Carbon::create($y1, $m1, $d1, 0, 0, 0, $timezone)->startOfDay();
+                    $e = Carbon::create($y2, $m2, $d2, 23, 59, 59, $timezone)->endOfDay();
+                    if ($s->gt($e)) {
+                        [$s, $e] = [$e->copy()->startOfDay(), $s->copy()->endOfDay()];
+                    }
+
+                    return [$s, $e, "{$s->toDateString()} থেকে {$e->toDateString()}"];
+                }
+            }
+        }
+
+        // Shared single-month shorthand range: "১ থেকে ৫ ডিসেম্বর", "5 to 1 December 2026"
+        if (preg_match("/(\\d{1,2})\\s*{$dMod}(?:\\s*তারিখ(?:ের|ে)?)?\\s*(?:থেকে|to|\\-)\\s*(\\d{1,2})\\s*{$dMod}(?:\\s*তারিখ(?:ের|ে)?)?\\s*(?:of\\s+)?({$monthPattern})(?:ের|ে)?{$optYear}/iu", $normalized, $shortRangeM)) {
+            $d1 = (int) $shortRangeM[1];
+            $d2 = (int) $shortRangeM[2];
+            $m = $monthMap[mb_strtolower($shortRangeM[3])] ?? null;
+            $explicitY = ! empty($shortRangeM[4]) ? (int) $shortRangeM[4] : null;
+            if ($m !== null) {
+                $y = $explicitY ?? ($m > $now->month ? $now->year - 1 : $now->year);
+                if (checkdate($m, $d1, $y) && checkdate($m, $d2, $y)) {
+                    $s = Carbon::create($y, $m, $d1, 0, 0, 0, $timezone)->startOfDay();
+                    $e = Carbon::create($y, $m, $d2, 23, 59, 59, $timezone)->endOfDay();
+                    if ($s->gt($e)) {
+                        [$s, $e] = [$e->copy()->startOfDay(), $s->copy()->endOfDay()];
+                    }
+
+                    return [$s, $e, "{$s->toDateString()} থেকে {$e->toDateString()}"];
+                }
+            }
+        }
+
+        // Explicit start date to today ("১ ডিসেম্বর থেকে আজকের", "2026-12-01 থেকে আজ পর্যন্ত", "1 December to today")
+        if (preg_match('/(\d{4})-(\d{2})-(\d{2})\s*(?:থেকে|to|\-)\s*(?:আজ(?:কে|কের)?|today)\b/iu', $normalized, $isoToToday)
+            && checkdate((int) $isoToToday[2], (int) $isoToToday[3], (int) $isoToToday[1])
+        ) {
+            $s = Carbon::create((int) $isoToToday[1], (int) $isoToToday[2], (int) $isoToToday[3], 0, 0, 0, $timezone)->startOfDay();
+            $e = $now->copy()->endOfDay();
+            if ($s->lte($e)) {
+                return [$s, $e, "{$s->toDateString()} থেকে {$e->toDateString()}"];
+            }
+        }
+        if (preg_match('/(?:^|[^\d-])(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})\s*(?:থেকে|to|\-)\s*(?:আজ(?:কে|কের)?|today)\b/iu', $normalized, $dmyToToday)
+            && checkdate((int) $dmyToToday[2], (int) $dmyToToday[1], (int) $dmyToToday[3])
+        ) {
+            $s = Carbon::create((int) $dmyToToday[3], (int) $dmyToToday[2], (int) $dmyToToday[1], 0, 0, 0, $timezone)->startOfDay();
+            $e = $now->copy()->endOfDay();
+            if ($s->lte($e)) {
+                return [$s, $e, "{$s->toDateString()} থেকে {$e->toDateString()}"];
+            }
+        }
+        if (preg_match("/(\\d{1,2})\\s*{$dMod}\\s*(?:তারিখ(?:ের|ে)?\\s*)?(?:of\\s+)?({$monthPattern})(?:ের|ে)?{$optYear}\\s*(?:থেকে|to|\\-)\\s*(?:আজ(?:কে|কের)?|today)\\b/iu", $normalized, $bnToToday)) {
+            $d = (int) $bnToToday[1];
+            $m = $monthMap[mb_strtolower($bnToToday[2])] ?? null;
+            $explicitY = ! empty($bnToToday[3]) ? (int) $bnToToday[3] : null;
+            if ($m !== null) {
+                $y = $explicitY ?? ($m > $now->month ? $now->year - 1 : $now->year);
+                if (checkdate($m, $d, $y)) {
+                    $s = Carbon::create($y, $m, $d, 0, 0, 0, $timezone)->startOfDay();
+                    $e = $now->copy()->endOfDay();
+                    if ($s->lte($e)) {
+                        return [$s, $e, "{$s->toDateString()} থেকে {$e->toDateString()}"];
+                    }
                 }
             }
         }
@@ -370,6 +506,26 @@ class AnalyticsDatePeriodResolver
                     $dt = Carbon::create($year, $month, $day, 0, 0, 0, $timezone);
                     return [$dt->copy()->startOfDay(), $dt->copy()->endOfDay(), $dt->toDateString()];
                 }
+            }
+        }
+
+        // 4.9 Month-to-month range without day numbers: "নভেম্বর থেকে ডিসেম্বর", "January to March 2025", "মার্চ থেকে জানুয়ারি"
+        $monthSuffixOpt = "(?:\\s*(?:মাস(?:ের|ে)?|month))?{$optYear}";
+        if (preg_match("/(?:^|[\\s,])({$monthPattern})(?:ের|ে)?{$monthSuffixOpt}\\s*(?:থেকে|to|\\-)\\s*({$monthPattern})(?:ের|ে)?{$monthSuffixOpt}(?:[\\s,?!।]|$)/iu", $normalized, $mmRange)) {
+            $m1 = $monthMap[mb_strtolower($mmRange[1])] ?? null;
+            $explicitY1 = ! empty($mmRange[2]) ? (int) $mmRange[2] : null;
+            $m2 = $monthMap[mb_strtolower($mmRange[3])] ?? null;
+            $explicitY2 = ! empty($mmRange[4]) ? (int) $mmRange[4] : null;
+            if ($m1 !== null && $m2 !== null) {
+                $y1 = $explicitY1 ?? $explicitY2 ?? ($m1 > $now->month ? $now->year - 1 : $now->year);
+                $y2 = $explicitY2 ?? $explicitY1 ?? ($m2 > $now->month ? $now->year - 1 : $now->year);
+                $s = Carbon::create($y1, $m1, 1, 0, 0, 0, $timezone)->startOfMonth();
+                $e = Carbon::create($y2, $m2, 1, 0, 0, 0, $timezone)->endOfMonth();
+                if ($s->gt($e)) {
+                    [$s, $e] = [$e->copy()->startOfMonth(), $s->copy()->endOfMonth()];
+                }
+
+                return [$s, $e, "{$s->toDateString()} থেকে {$e->toDateString()}"];
             }
         }
 

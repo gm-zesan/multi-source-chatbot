@@ -83,8 +83,24 @@ class OwnerCfoChatOrchestrator
             );
         }
 
-        // 4. Route intent cleanly between grounded advisory, deterministic engine, and LLM agent
+        // 3.5 Incomplete BD phone number guard ("0181122" or "অর্ডার 0181122 এর অবস্থা কী?")
         $qAsciiDigits = BanglaCommerceLexicon::toAsciiDigits($qLower);
+        $hasValidFullBdPhone = (bool) preg_match('/(?:\+?88\s*0?|0)\s*1[3-9](?:[\s\-]*\d){8}(?!\d)/u', $qAsciiDigits);
+        if (! $hasValidFullBdPhone && preg_match('/(?:^|[\s:,(])((?:\+?88[\s\-]*)?0\s*1[3-9][\d\s\-]{2,})(?=[\s?!।,)]|$)/u', $qAsciiDigits, $partialPhoneM)) {
+            $partialDigits = BanglaCommerceLexicon::stripNonDigits($partialPhoneM[1], false);
+            if ($partialDigits !== '' && strlen($partialDigits) < 11) {
+                return $this->payload(
+                    $workspaceId,
+                    $workspaceName,
+                    "📱 **অসম্পূর্ণ মোবাইল নম্বর:** অর্ডার খুঁজতে অনুগ্রহ করে পূর্ণ ১১ ডিজিটের মোবাইল নম্বর দিন (যেমন: `017XXXXXXXX`)।",
+                    [],
+                    $startTime,
+                    'scope_guard'
+                );
+            }
+        }
+
+        // 4. Route intent cleanly between grounded advisory, deterministic engine, and LLM agent
         $isPricingAdviceQuery = $this->catalogService->isAdvisoryQuestion($qLower);
         $hasWhatIfDiscount = (bool) preg_match('/(?:\d+(?:\.\d+)?\s*%.*(?:ডিসকাউন্ট|ছাড়|কমালে|কমিয়ে|কমাইলে|বাদ\s*দিলে|discount|off|less|reduce)|(?:ডিসকাউন্ট|ছাড়|discount).*?\d+(?:\.\d+)?\s*%|\d+(?:\.\d+)?\s*(?:টাকা|taka|tk)\s*(?:কমালে|কমিয়ে|কমাইলে|বাদ\s*দিলে|ছাড়|ডিসকাউন্ট|discount|off|less))/iu', $qAsciiDigits);
         $isComparisonOrExtremum = ! $hasWhatIfDiscount && (bool) preg_match('/(?:তুলনা|compare|\bvs\b|বেশি\s*লাভজনক|কোথায়\s*বেশি|কোনটায়\s*বেশি|কোনটা\s*বেশি|সবচেয়ে\s*বেশি\s*(?:মার্জিন|লাভ|বিক্রি)|সবচেয়ে\s*কম\s*(?:মার্জিন|লাভ)|কোন\s*পণ্য\s*বিক্রি\s*হচ্ছে\s*না|বিক্রি\s*হচ্ছে\s*না|টাকার?\s*(?:বেশি|উপরে|নিচে|কম(?![ািোে]))|আগামী\s*মাসে|forecast|পূর্বাভাস)/iu', $qAsciiDigits);
@@ -141,8 +157,11 @@ class OwnerCfoChatOrchestrator
         if ($isDeterministicTarget) {
             try {
                 $directResult = $this->deterministicEngine->resolveDeterministicAnswer($question, $context, $history);
+                $toolsOut = $canViewMargins
+                    ? $directResult['tools']
+                    : array_values(array_filter($directResult['tools'], fn ($t) => $t !== 'financial_analytics'));
 
-                return $this->payload($workspaceId, $workspaceName, $directResult['answer'], $directResult['tools'], $startTime, 'grounded_analytics_tools');
+                return $this->payload($workspaceId, $workspaceName, $directResult['answer'], $toolsOut, $startTime, 'grounded_analytics_tools');
             } catch (\Throwable $eFast) {
                 Log::warning('[OwnerCfoChatOrchestrator] Fast deterministic path threw non-fatal exception, attempting LLM fallback', [
                     'error' => $eFast->getMessage(),
@@ -212,8 +231,11 @@ class OwnerCfoChatOrchestrator
         try {
             $freshContext = AgentContext::fromServerControlledContext($scc, user: $user);
             $directResult = $this->deterministicEngine->resolveDeterministicAnswer($question, $freshContext, $history);
+            $toolsOut = $canViewMargins
+                ? $directResult['tools']
+                : array_values(array_filter($directResult['tools'], fn ($t) => $t !== 'financial_analytics'));
 
-            return $this->payload($workspaceId, $workspaceName, $directResult['answer'], $directResult['tools'], $startTime, $fallbackMode, $fallbackExtra);
+            return $this->payload($workspaceId, $workspaceName, $directResult['answer'], $toolsOut, $startTime, $fallbackMode, $fallbackExtra);
         } catch (\Throwable $eFallback) {
             Log::error('[OwnerCfoChatOrchestrator] All execution paths failed', [
                 'error' => $eFallback->getMessage(),
@@ -390,8 +412,8 @@ class OwnerCfoChatOrchestrator
         $len = count($chars);
         $unique = count(array_unique($chars));
 
-        // Repeated identical character/grapheme ("aaaaaa", "xxxxxx") or low-entropy repetitive gibberish ("ababab...")
-        if ($len >= 4 && $unique === 1) {
+        // Repeated identical character/grapheme ("zzz", "aaaaaa", "xxxxxx") or low-entropy repetitive gibberish ("ababab...")
+        if ($len >= 3 && $unique === 1) {
             return true;
         }
         if ($len >= 12 && $unique <= 2) {
