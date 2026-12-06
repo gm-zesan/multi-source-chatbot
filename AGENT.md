@@ -1,13 +1,13 @@
 # AGENT.md — Engineering Standards & Operational Protocols
 
 > **Mandatory Agent Protocol**: Before modifying code, read the core active repository documentation:
-> 1. [`/docs/README.md`](file:///Users/zesan/Desktop/Entrepreneurs_Automation/multi-source-chatbot/docs/README.md) (Master index: Current vs Archive)
-> 2. [`/docs/architecture/CURRENT_RUNTIME.md`](file:///Users/zesan/Desktop/Entrepreneurs_Automation/multi-source-chatbot/docs/architecture/CURRENT_RUNTIME.md) (Customer path, CFO path, and LLM entry points)
-> 3. [`/docs/00_PRODUCT_SCOPE_AND_ENGINEERING_BOUNDARIES.md`](file:///Users/zesan/Desktop/Entrepreneurs_Automation/multi-source-chatbot/docs/00_PRODUCT_SCOPE_AND_ENGINEERING_BOUNDARIES.md)
-> 4. [`/docs/01_PRD.md`](file:///Users/zesan/Desktop/Entrepreneurs_Automation/multi-source-chatbot/docs/01_PRD.md)
-> 5. [`/docs/02_AppFlow.md`](file:///Users/zesan/Desktop/Entrepreneurs_Automation/multi-source-chatbot/docs/02_AppFlow.md)
-> 6. [`/docs/04_TRD.md`](file:///Users/zesan/Desktop/Entrepreneurs_Automation/multi-source-chatbot/docs/04_TRD.md)
-> 7. [`/docs/05_Schema.md`](file:///Users/zesan/Desktop/Entrepreneurs_Automation/multi-source-chatbot/docs/05_Schema.md)
+> 1. [`/docs/README.md`](docs/README.md) (Master index: Current vs Archive)
+> 2. [`/docs/architecture/CURRENT_RUNTIME.md`](docs/architecture/CURRENT_RUNTIME.md) (Customer path, CFO path, and LLM entry points)
+> 3. [`/docs/00_PRODUCT_SCOPE_AND_ENGINEERING_BOUNDARIES.md`](docs/00_PRODUCT_SCOPE_AND_ENGINEERING_BOUNDARIES.md)
+> 4. [`/docs/01_PRD.md`](docs/01_PRD.md)
+> 5. [`/docs/02_AppFlow.md`](docs/02_AppFlow.md)
+> 6. [`/docs/04_TRD.md`](docs/04_TRD.md)
+> 7. [`/docs/05_Schema.md`](docs/05_Schema.md)
 
 ---
 

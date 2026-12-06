@@ -167,12 +167,14 @@ class AnalyticsDatePeriodResolver
             }
         }
 
-        if (preg_match('/(?:^|[^\d-])(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})(?:[^\d-]|$)/u', $normalized, $dmy)) {
-            $d = (int) $dmy[1];
-            $m = (int) $dmy[2];
-            $y = (int) $dmy[3];
-            if (! checkdate($m, $d, $y)) {
-                return "'{$dmy[1]}/{$dmy[2]}/{$dmy[3]}' একটি বৈধ ক্যালেন্ডার তারিখ নয়।";
+        if (preg_match_all('/(?:^|[^\d-])(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})(?=[^\d-]|$)/u', $normalized, $dmyMatches, PREG_SET_ORDER)) {
+            foreach ($dmyMatches as $dmy) {
+                $d = (int) $dmy[1];
+                $m = (int) $dmy[2];
+                $y = (int) $dmy[3];
+                if (! checkdate($m, $d, $y)) {
+                    return "'{$dmy[1]}/{$dmy[2]}/{$dmy[3]}' একটি বৈধ ক্যালেন্ডার তারিখ নয়।";
+                }
             }
         }
 
@@ -243,6 +245,22 @@ class AnalyticsDatePeriodResolver
                 && checkdate((int) $isoRange[5], (int) $isoRange[6], (int) $isoRange[4])) {
                 $s = Carbon::create((int) $isoRange[1], (int) $isoRange[2], (int) $isoRange[3], 0, 0, 0, $timezone)->startOfDay();
                 $e = Carbon::create((int) $isoRange[4], (int) $isoRange[5], (int) $isoRange[6], 23, 59, 59, $timezone)->endOfDay();
+                if ($s->lte($e)) {
+                    return [$s, $e, "{$s->toDateString()} থেকে {$e->toDateString()}"];
+                }
+            }
+        }
+
+        if (preg_match('/(?:^|[^\d-])(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})\s*(?:থেকে|to|\-)\s*(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})(?=[^\d-]|$)/iu', $normalized, $dmyRange)) {
+            $d1 = (int) $dmyRange[1];
+            $m1 = (int) $dmyRange[2];
+            $y1 = (int) $dmyRange[3];
+            $d2 = (int) $dmyRange[4];
+            $m2 = (int) $dmyRange[5];
+            $y2 = (int) $dmyRange[6];
+            if (checkdate($m1, $d1, $y1) && checkdate($m2, $d2, $y2)) {
+                $s = Carbon::create($y1, $m1, $d1, 0, 0, 0, $timezone)->startOfDay();
+                $e = Carbon::create($y2, $m2, $d2, 23, 59, 59, $timezone)->endOfDay();
                 if ($s->lte($e)) {
                     return [$s, $e, "{$s->toDateString()} থেকে {$e->toDateString()}"];
                 }

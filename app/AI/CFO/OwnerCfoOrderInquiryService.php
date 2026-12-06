@@ -113,6 +113,39 @@ class OwnerCfoOrderInquiryService
             }
         }
 
+        // 1.5 Specific Phone Number Order Lookup (strictly workspace-scoped)
+        $asciiQuestion = BanglaCommerceLexicon::toAsciiDigits($question);
+        if (preg_match('/(?:\+?88\s*0?|0)\s*1[3-9](?:[\s\-]*\d){8}/u', $asciiQuestion, $phoneM)
+            && preg_match('/(?:অর্ডার|order|স্ট্যাটাস|অবস্থা|status|নম্বর|নাম্বার|number)/iu', $q)
+        ) {
+            $cleanPhone = BanglaCommerceLexicon::stripNonDigits($phoneM[0], false);
+            $last10 = strlen($cleanPhone) >= 10 ? substr($cleanPhone, -10) : $cleanPhone;
+            if ($last10 !== '') {
+                $wsOrders = \App\Models\WorkspaceOrder::where('workspace_id', $workspaceId)
+                    ->where('customer_phone', 'LIKE', "%{$last10}%")
+                    ->orderByDesc('id')
+                    ->limit(3)
+                    ->get();
+
+                if ($wsOrders->isNotEmpty()) {
+                    $lines = ["🧾 **ফোন নম্বর (`{$cleanPhone}`) অনুযায়ী অর্ডার বিবরণ:**\n"];
+                    foreach ($wsOrders as $wsOrd) {
+                        $total = number_format((float) $wsOrd->order_amount + (float) $wsOrd->delivery_fee, 2);
+                        $cust = $wsOrd->customer_name ?: 'Customer';
+                        $prod = $wsOrd->product_summary ? " | পণ্য: {$wsOrd->product_summary}" : '';
+                        $lines[] = "- **`{$wsOrd->order_number}`** — স্ট্যাটাস: `{$wsOrd->status}` | মোট: BDT {$total} | গ্রাহক: {$cust}{$prod}";
+                    }
+
+                    return ['answer' => implode("\n", $lines), 'tools' => ['order_lookup']];
+                }
+
+                return [
+                    'answer' => "📦 **অর্ডার খুঁজে পাওয়া যায়নি:** এই ওয়ার্কস্পেসে `{$cleanPhone}` নম্বরের কোনো অর্ডার পাওয়া যায়নি।",
+                    'tools'  => ['order_lookup'],
+                ];
+            }
+        }
+
         // 2. Latest Order Lookup
         if (preg_match('/(?:সর্বশেষ\s*অর্ডার|latest\s*order|last\s*order)/iu', $q)) {
             $latest = $hasCapturedOrders
@@ -170,7 +203,7 @@ class OwnerCfoOrderInquiryService
 
         // 4. Pending / Cancelled / Delivered / Total All-Status Order Counts & Date-Filtered Order Pipeline
         $isOrderCountOrStatusQuery = (
-            (bool) preg_match('/(?:pending|পেন্ডিং|অপেক্ষমাণ|cancelled|বাতিল|(?:ডেলিভারি|ডেলিভারড|delivered|সম্পন্ন).*অর্ডার|অর্ডার.*(?:ডেলিভারি|ডেলিভারড|delivered|সম্পন্ন)|মোট\s*অর্ডার|all\s*orders|(?:কয়টা|কয়টি|কতগুলো|koyta|koyti|kotogulo)\s*(?:orders?|অর্ডার)|অর্ডার\s*(?:এসেছে|আসছে|হয়েছে|হইছে)|how\s*many\s*orders|\borders?\s+(?:on|in|for|from|since|during|today|yesterday)\b|(?:last\s*week|this\s*week|গত\s*সপ্তাহ(?:ের)?|এই\s*সপ্তাহ(?:ের)?)\s*(?:orders?|অর্ডার)|(?:orders?|অর্ডার)\s*(?:last\s*week|this\s*week))/iu', $q)
+            (bool) preg_match('/(?:pending|পেন্ডিং|অপেক্ষমাণ|cancelled|বাতিল|(?:ডেলিভারি|ডেলিভারড|delivered|সম্পন্ন).*অর্ডার|অর্ডার.*(?:ডেলিভারি|ডেলিভারড|delivered|সম্পন্ন)|মোট\s*অর্ডার|all\s*orders|(?:কয়টা|কয়টি|কতগুলো|koyta|koyti|kotogulo)\s*(?:orders?|অর্ডার)|(?:orders?|অর্ডার(?:ের)?)\s*(?:কয়টা|কয়টি|কতগুলো|সংখ্যা|koyta|koyti|kotogulo)|অর্ডার\s*(?:এসেছে|আসছে|হয়েছে|হইছে)|how\s*many\s*orders|\borders?\s+(?:on|in|for|from|since|during|today|yesterday)\b|(?:last\s*week|this\s*week|গত\s*সপ্তাহ(?:ের)?|এই\s*সপ্তাহ(?:ের)?)\s*(?:orders?|অর্ডার)|(?:orders?|অর্ডার)\s*(?:last\s*week|this\s*week))/iu', $q)
             || ((bool) preg_match('/(?:মোট\s*)?অর্ডার\s*সংখ্যা/iu', $q) && ! preg_match('/(?:সেল|বিক্রি|sales|revenue|রেভিনিউ)/iu', $q))
         ) && ! preg_match('/(?:আজকে\s*কত\s*সেল|সেল\s*কত|বিক্রি\s*কত|লাভ|মার্জিন|রিটার্ন\s*পলিসি|পলিসি)/iu', $q);
 

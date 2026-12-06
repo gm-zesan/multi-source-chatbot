@@ -98,6 +98,12 @@ class AnalyticsClientTest extends TestCase
 
         $delete = $client->deleteSource(5, 'src_123');
         $this->assertTrue($delete['success']);
+
+        Http::assertSent(function ($request) {
+            return $request->method() === 'DELETE'
+                && str_contains($request->url(), '/analytics/sources/src_123')
+                && str_contains($request->url(), 'workspace_id=5');
+        });
     }
 
     /**

@@ -648,7 +648,7 @@ class OwnerAiChatControllerTest extends TestCase
         $this->assertStringContainsString('1,400.00', $linenAdviceAns);
         $this->assertStringContainsString('800.00', $linenAdviceAns);
         $this->assertStringContainsString('15 টি', $linenAdviceAns);
-        $this->assertStringContainsString('ব্যবসার সার্বিক বাণিজ্যিক স্বাস্থ্য', $linenAdviceAns);
+        $this->assertStringContainsString('মূল্য নির্ধারণ', $linenAdviceAns);
 
         // 5. System prompt includes actual workspace name, today's date, and forbids CJK output
         $agent = app(\App\AI\Agents\OwnerBusinessAgent::class);
@@ -2825,5 +2825,165 @@ class OwnerAiChatControllerTest extends TestCase
             ->postJson(route('owner-ai.ask'), ['question' => 'আজকের সেল কত?'])
             ->assertStatus(422)
             ->assertJsonPath('status', 'error');
+    }
+
+    public function test_round24_pricing_dates_inflected_orders_phone_lookup_gibberish_and_fallback_mode(): void
+    {
+        \Carbon\Carbon::setTestNow(\Carbon\Carbon::parse('2026-12-06 14:00:00', 'Asia/Dhaka'));
+
+        $this->seed([\Database\Seeders\PermissionSeeder::class, \Database\Seeders\RoleSeeder::class]);
+        $this->owner->syncRoles([\App\Enums\RoleEnum::ADMIN->value]);
+
+        try {
+            \App\Models\AnalyticsProduct::create([
+                'workspace_id'   => $this->workspace->id,
+                'name'           => 'সিল্ক জামদানি শাড়ি (Silk Jamdani)',
+                'sku'            => 'JAM-SILK-01',
+                'category'       => 'Saree',
+                'unit_price'     => 4500,
+                'cost_price'     => 2800,
+                'stock_quantity' => 0,
+                'is_active'      => true,
+            ]);
+
+            $dec1Wo = \App\Models\WorkspaceOrder::create([
+                'workspace_id'     => $this->workspace->id,
+                'order_number'     => 'ORD-261201-DEC1',
+                'customer_name'    => 'Dhaka Buyer 1',
+                'customer_phone'   => '01811223344',
+                'delivery_address' => 'Mirpur 10, Dhaka',
+                'status'           => 'delivered',
+                'order_amount'     => 2200,
+                'delivery_fee'     => 70,
+                'source'           => 'website',
+            ]);
+            \Illuminate\Support\Facades\DB::table('workspace_orders')
+                ->where('id', $dec1Wo->id)
+                ->update(['created_at' => '2026-12-01 12:00:00', 'updated_at' => '2026-12-01 12:00:00']);
+
+            $custR24 = \App\Models\AnalyticsCustomer::create([
+                'workspace_id' => $this->workspace->id,
+                'name'         => 'Dhaka Buyer 1',
+                'phone'        => '01811223344',
+            ]);
+            $spR24 = \App\Models\AnalyticsSalesperson::create([
+                'workspace_id'  => $this->workspace->id,
+                'name'          => 'Staff R24',
+                'employee_code' => 'EMP-R24',
+            ]);
+            \App\Models\AnalyticsOrder::create([
+                'workspace_id'   => $this->workspace->id,
+                'customer_id'    => $custR24->id,
+                'salesperson_id' => $spR24->id,
+                'order_number'   => 'ORD-261201-DEC1',
+                'total_amount'   => 2200.0,
+                'net_amount'     => 2200.0,
+                'status'         => 'completed',
+                'order_date'     => '2026-12-01',
+            ]);
+
+            $dec3Wo = \App\Models\WorkspaceOrder::create([
+                'workspace_id'     => $this->workspace->id,
+                'order_number'     => 'ORD-261203-PIBE',
+                'customer_name'    => 'Dhaka Buyer 3',
+                'customer_phone'   => '01799887766',
+                'delivery_address' => 'Uttara Sector 7, Dhaka',
+                'status'           => 'pending',
+                'order_amount'     => 3400,
+                'delivery_fee'     => 70,
+                'source'           => 'website',
+            ]);
+            \Illuminate\Support\Facades\DB::table('workspace_orders')
+                ->where('id', $dec3Wo->id)
+                ->update(['created_at' => '2026-12-03 15:00:00', 'updated_at' => '2026-12-03 15:00:00']);
+
+            $otherWs = Workspace::create(['name' => 'Other Store R24', 'slug' => 'other-store-r24']);
+            \App\Models\WorkspaceOrder::create([
+                'workspace_id'     => $otherWs->id,
+                'order_number'     => 'ORD-261203-OTHER',
+                'customer_name'    => 'Other Buyer',
+                'customer_phone'   => '01955443322',
+                'delivery_address' => 'Banani, Dhaka',
+                'status'           => 'pending',
+                'order_amount'     => 999,
+                'delivery_fee'     => 70,
+                'source'           => 'website',
+            ]);
+
+            \App\AI\Agents\OwnerBusinessAgent::fake(['LLM_SHOULD_NOT_RUN']);
+
+            // Bug #2: Jamdani price increase advice routes deterministically to grounded pricing guidance
+            $jamAdviceRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+                'question' => 'জামদানির দাম কি বাড়ানো উচিত?',
+            ]);
+            $jamAdviceRes->assertOk()->assertJsonPath('mode', 'grounded_analytics_tools');
+            $jamAns = (string) $jamAdviceRes->json('answer');
+            $this->assertStringContainsString('JAM-SILK-01', $jamAns);
+            $this->assertStringContainsString('মূল্য নির্ধারণ (Pricing) পরামর্শ', $jamAns);
+            $this->assertStringNotContainsString('ব্যবসার সার্বিক বাণিজ্যিক স্বাস্থ্য', $jamAns);
+            $this->assertStringNotContainsString('LLM_SHOULD_NOT_RUN', $jamAns);
+
+            // Bug #3a: Explicit DD/MM/YYYY range "থেকে" preserves full range (not single day)
+            foreach (['01/12/2026 থেকে 05/12/2026 পর্যন্ত বিক্রি কত?', '০১/১২/২০২৬ থেকে ০৫/১২/২০২৬ পর্যন্ত বিক্রি কত?'] as $rangeQ) {
+                $rangeRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), ['question' => $rangeQ]);
+                $rangeRes->assertOk()->assertJsonPath('mode', 'grounded_analytics_tools');
+                $rangeAns = (string) $rangeRes->json('answer');
+                $this->assertStringContainsString('2026-12-01 থেকে 2026-12-05', $rangeAns);
+                $this->assertStringContainsString('2,200.00', $rangeAns);
+            }
+
+            // Bug #3b: Single Bangla date ("১ ডিসেম্বর ২০২৬ এর অর্ডার কয়টা?") and inflected ("৩ ডিসেম্বরের অর্ডার কয়টা?") route deterministically
+            $dec1OrdRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+                'question' => '১ ডিসেম্বর ২০২৬ এর অর্ডার কয়টা?',
+            ]);
+            $dec1OrdRes->assertOk()->assertJsonPath('mode', 'grounded_analytics_tools');
+            $this->assertStringContainsString('2026-12-01', (string) $dec1OrdRes->json('answer'));
+            $this->assertStringContainsString('মোট অর্ডার (সব স্ট্যাটাস মিলিয়ে):** 1 টি', (string) $dec1OrdRes->json('answer'));
+            $this->assertStringNotContainsString('ব্যবসার সার্বিক বাণিজ্যিক স্বাস্থ্য', (string) $dec1OrdRes->json('answer'));
+
+            $dec3OrdRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+                'question' => '৩ ডিসেম্বরের অর্ডার কয়টা?',
+            ]);
+            $dec3OrdRes->assertOk()->assertJsonPath('mode', 'grounded_analytics_tools');
+            $this->assertStringContainsString('2026-12-03', (string) $dec3OrdRes->json('answer'));
+            $this->assertStringContainsString('মোট অর্ডার (সব স্ট্যাটাস মিলিয়ে):** 1 টি', (string) $dec3OrdRes->json('answer'));
+            $this->assertStringNotContainsString('LLM_SHOULD_NOT_RUN', (string) $dec3OrdRes->json('answer'));
+
+            // Bug #3c: Phone number order lookup (both Bangla and ASCII digits) resolves tenant-scoped order
+            foreach (['০১৮১১২২৩৩৪৪ নম্বরের অর্ডারের অবস্থা কী?', '01811223344 নম্বরের অর্ডারের অবস্থা কী?'] as $phoneQ) {
+                $phoneRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), ['question' => $phoneQ]);
+                $phoneRes->assertOk()->assertJsonPath('mode', 'grounded_analytics_tools');
+                $phoneAns = (string) $phoneRes->json('answer');
+                $this->assertStringContainsString('ORD-261201-DEC1', $phoneAns);
+                $this->assertStringNotContainsString('ব্যবসার সার্বিক বাণিজ্যিক স্বাস্থ্য', $phoneAns);
+            }
+
+            // Cross-tenant phone lookup must never leak Other Store's order
+            $otherPhoneRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+                'question' => '01955443322 নম্বরের অর্ডারের অবস্থা কী?',
+            ]);
+            $otherPhoneRes->assertOk()->assertJsonPath('mode', 'grounded_analytics_tools');
+            $this->assertStringNotContainsString('ORD-261203-OTHER', (string) $otherPhoneRes->json('answer'));
+
+            // Bug #8: Repeated-char unintelligible spam blocked cleanly by scope_guard (never reaches DeepSeek)
+            $gibberishRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+                'question' => str_repeat('x', 40),
+            ]);
+            $gibberishRes->assertOk()->assertJsonPath('mode', 'scope_guard');
+            $this->assertStringNotContainsString('LLM_SHOULD_NOT_RUN', (string) $gibberishRes->json('answer'));
+
+            // Bug #6: Post-LLM failover reports mode='grounded_llm_fallback' and llm_attempted=true
+            \App\AI\Agents\OwnerBusinessAgent::fake(function () {
+                throw new \RuntimeException('simulated_llm_timeout');
+            });
+            $fallbackRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+                'question' => 'ব্যবসা বাড়ানোর জন্য সাধারণ কোন দিকটায় সবচেয়ে বেশি নজর দেব?',
+            ]);
+            $fallbackRes->assertOk()
+                ->assertJsonPath('mode', 'grounded_llm_fallback')
+                ->assertJsonPath('llm_attempted', true);
+        } finally {
+            \Carbon\Carbon::setTestNow();
+        }
     }
 }

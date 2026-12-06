@@ -55,7 +55,18 @@ class OwnerCfoChatOrchestrator
 
         $qLower = BanglaCommerceLexicon::normalizeProductText($question);
 
-        // 2. Out-of-scope non-business / competitor / external workspace guard
+        // 2. Out-of-scope non-business / competitor / external workspace / gibberish guard
+        if ($this->isUnintelligibleInput($question)) {
+            return $this->payload(
+                $workspaceId,
+                $workspaceName,
+                "ℹ️ **প্রশ্নটি স্পষ্ট নয়:** আপনার বার্তাটি পাঠযোগ্য ব্যবসায়িক প্রশ্ন হিসেবে পাওয়া যায়নি। অনুগ্রহ করে বিক্রয়, স্টক, অর্ডার বা পণ্যের দাম সম্পর্কে নির্দিষ্ট প্রশ্ন লিখুন (যেমন: 'আজকের সেল কত?' বা 'সব পণ্যের দাম কত?')।",
+                [],
+                $startTime,
+                'scope_guard'
+            );
+        }
+
         if (($oosAnswer = $this->resolveOutOfScopeDecline($qLower, $workspaceId, $workspaceName)) !== null) {
             return $this->payload($workspaceId, $workspaceName, $oosAnswer, [], $startTime, 'scope_guard');
         }
@@ -77,7 +88,8 @@ class OwnerCfoChatOrchestrator
         $isPricingAdviceQuery = $this->catalogService->isAdvisoryQuestion($qLower);
         $hasWhatIfDiscount = (bool) preg_match('/(?:\d+(?:\.\d+)?\s*%.*(?:ডিসকাউন্ট|ছাড়|কমালে|কমিয়ে|কমাইলে|বাদ\s*দিলে|discount|off|less|reduce)|(?:ডিসকাউন্ট|ছাড়|discount).*?\d+(?:\.\d+)?\s*%|\d+(?:\.\d+)?\s*(?:টাকা|taka|tk)\s*(?:কমালে|কমিয়ে|কমাইলে|বাদ\s*দিলে|ছাড়|ডিসকাউন্ট|discount|off|less))/iu', $qAsciiDigits);
         $isComparisonOrExtremum = ! $hasWhatIfDiscount && (bool) preg_match('/(?:তুলনা|compare|\bvs\b|বেশি\s*লাভজনক|কোথায়\s*বেশি|কোনটায়\s*বেশি|কোনটা\s*বেশি|সবচেয়ে\s*বেশি\s*(?:মার্জিন|লাভ|বিক্রি)|সবচেয়ে\s*কম\s*(?:মার্জিন|লাভ)|কোন\s*পণ্য\s*বিক্রি\s*হচ্ছে\s*না|বিক্রি\s*হচ্ছে\s*না|টাকার?\s*(?:বেশি|উপরে|নিচে|কম(?![ািোে]))|আগামী\s*মাসে|forecast|পূর্বাভাস)/iu', $qAsciiDigits);
-        $isOrderLookupOrStats = (bool) preg_match('/(?:\bORD-[A-Z0-9\-]+\b|অর্ডার\s*#\s*\d+|#\s*\d+\s*অর্ডার|pending|পেন্ডিং|অপেক্ষমাণ|cancelled|বাতিল|(?:ডেলিভারি|ডেলিভারড|delivered|সম্পন্ন).*অর্ডার|অর্ডার.*(?:ডেলিভারি|ডেলিভারড|delivered|সম্পন্ন)|ডেলিভারি\s*হয়|সর্বশেষ\s*অর্ডার|latest\s*order|last\s*order|মোট\s*অর্ডার|all\s*orders|(?:কয়টা|কয়টি|কতগুলো|koyta|koyti|kotogulo)\s*(?:orders?|অর্ডার)|অর্ডার\s*(?:এসেছে|আসছে|হয়েছে|হইছে)|how\s*many\s*orders|\borders?\s+(?:on|in|for|from|since|during|today|yesterday)\b|(?:last\s*week|this\s*week|গত\s*সপ্তাহ(?:ের)?|এই\s*সপ্তাহ(?:ের)?)\s*(?:orders?|অর্ডার)|(?:orders?|অর্ডার)\s*(?:last\s*week|this\s*week)|(?:অর্ডার|order)(?:ের)?\s*(?:এর|er)?\s*(?:স্ট্যাটাস|অবস্থা|status|গড়\s*মূল্য)|\baov\b)/iu', $qLower)
+        $isOrderLookupOrStats = (bool) preg_match('/(?:\bORD-[A-Z0-9\-]+\b|অর্ডার\s*#\s*\d+|#\s*\d+\s*অর্ডার|pending|পেন্ডিং|অপেক্ষমাণ|cancelled|বাতিল|(?:ডেলিভারি|ডেলিভারড|delivered|সম্পন্ন).*অর্ডার|অর্ডার.*(?:ডেলিভারি|ডেলিভারড|delivered|সম্পন্ন)|ডেলিভারি\s*হয়|সর্বশেষ\s*অর্ডার|latest\s*order|last\s*order|মোট\s*অর্ডার|all\s*orders|(?:কয়টা|কয়টি|কতগুলো|koyta|koyti|kotogulo)\s*(?:orders?|অর্ডার)|(?:orders?|অর্ডার(?:ের)?)\s*(?:কয়টা|কয়টি|কতগুলো|সংখ্যা|koyta|koyti|kotogulo)|অর্ডার\s*(?:এসেছে|আসছে|হয়েছে|হইছে)|how\s*many\s*orders|\borders?\s+(?:on|in|for|from|since|during|today|yesterday)\b|(?:last\s*week|this\s*week|গত\s*সপ্তাহ(?:ের)?|এই\s*সপ্তাহ(?:ের)?)\s*(?:orders?|অর্ডার)|(?:orders?|অর্ডার)\s*(?:last\s*week|this\s*week)|(?:অর্ডার|order)(?:ের)?\s*(?:এর|er)?\s*(?:স্ট্যাটাস|অবস্থা|status|গড়\s*মূল্য)|\baov\b)/iu', $qLower)
+            || ((bool) preg_match('/(?:\+?88\s*0?|0)\s*1[3-9](?:[\s\-]*\d){8}/u', $qAsciiDigits) && (bool) preg_match('/(?:অর্ডার|order|স্ট্যাটাস|অবস্থা|status|নম্বর|নাম্বার|number)/iu', $qLower))
             || ((bool) preg_match('/(?:মোট\s*)?অর্ডার\s*সংখ্যা/iu', $qLower) && ! preg_match('/(?:সেল|বিক্রি|sales|revenue|রেভিনিউ)/iu', $qLower))
             || $this->orderService->isCustomerNamedPurchaseProbe($qLower);
         $isWalletOrUsageTarget = ! preg_match('/(?:ব্যালেন্স\s*শিট|balance\s*sheet|ব্যাংক\s*ব্যালেন্স|bank\s*balance|(?:না|vs|or)\s*(?:whatsapp|telegram)|(?:whatsapp|telegram)\s*(?:না|vs|or))/iu', $qLower)
@@ -94,13 +106,13 @@ class OwnerCfoChatOrchestrator
         $isGeneralStockAdviceTarget = $mentionedProduct === null
             && (bool) preg_match('/(?:স্টক|stock|ইনভেন্টরি|inventory).*(?:রাখব|রাখা\s*উচিত|বাড়ান|বাড়াব|কমান|কমাব|rakhbo|rakha\s*uchit|should)/iu', $qLower);
 
-        // Specific product pricing advice ("লিনেনের দাম কত রাখব?", "জামদানির দাম কমালে কেমন হয়?") uses deterministic grounded facts + pricing guidance.
+        // Specific product pricing advice ("লিনেনের দাম কত রাখব?", "জামদানির দাম কি বাড়ানো উচিত?") uses deterministic grounded facts + pricing guidance.
         $isProductPricingAdvisoryTarget = $mentionedProduct !== null
             && $isPricingAdviceQuery
             && ! $hasWhatIfDiscount
             && ! $isComparisonOrExtremum
             && ! $isOrderLookupOrStats
-            && (bool) preg_match('/(?:(?:দাম|মূল্য|price|\bdam\b)\s*(?:কমালে|বাড়ালে|কত|রাখ|komale|barale|rakhle|koto)|(?:কমালে|বাড়ালে|রাখলে|komale|barale|rakhle)\s*(?:কেমন|কী|কি|ভালো|ভাল|হবে|kemon|ki|hobe|hoy|bhalo|valo))/iu', $qLower);
+            && $this->catalogService->isProductPricingAdviceQuery($qLower);
 
         $isBundleAdvisoryTarget = ! $hasWhatIfDiscount
             && ! $isComparisonOrExtremum
@@ -138,8 +150,11 @@ class OwnerCfoChatOrchestrator
 
         // 5. Open-ended / strategic LLM Agent execution with live catalog snapshot
         $contextualPrompt = $this->buildContextualPrompt($workspaceId, $question, $history, $mentionedProduct, $canViewMargins);
+        $llmAttempted = false;
+        $llmFallbackReason = null;
 
         try {
+            $llmAttempted = true;
             $llmContext = new AgentContext(
                 serverControlledContext: $scc,
                 maxIterations: 2,
@@ -167,25 +182,32 @@ class OwnerCfoChatOrchestrator
                         'mode'           => 'llm_agent',
                     ];
                 }
+                $llmFallbackReason = 'empty_llm_content';
+            } else {
+                $llmFallbackReason = (string) ($response->error ?: 'unsuccessful_llm_response');
             }
         } catch (\Throwable $e) {
+            $llmFallbackReason = $e->getMessage();
             Log::info('[OwnerCfoChatOrchestrator] LLM execution bypassed or threw error, falling back to deterministic engine', [
                 'error' => $e->getMessage(),
             ]);
         }
 
+        $fallbackMode = $llmAttempted ? 'grounded_llm_fallback' : 'grounded_analytics_tools';
+        $fallbackExtra = $llmAttempted ? ['llm_attempted' => true, 'llm_fallback_reason' => $llmFallbackReason] : [];
+
         // 6. Final Fallback: Grounded advisory or deterministic analytics
-        if ($isPricingAdviceQuery && preg_match('/(?:ঈদ|eid|ক্যাম্পেইন|campaign|প্ল্যান|plan|bundle|বান্ডেল|বান্ডল|কম্বো|offer|অফার|idea|আইডিয়া|telegram|টেলিগ্রাম|whatsapp|হোয়াটসঅ্যাপ|facebook\s*ad|ফেসবুক\s*অ্যাড|marketing|মার্কেটিং|খরচ\s*কমানো|কস্ট\s*কমানো|অপচয়\s*কমানো|cost\s*cut|reduce\s*cost|save\s*money|reduce\s*expense|(?:দাম|মূল্য|price|\bdam\b)\s*(?:কমালে|বাড়ালে|কত|রাখ|komale|barale|rakhle|koto)|(?:কমালে|বাড়ালে|রাখলে|komale|barale|rakhle)\s*(?:কেমন|কী|কি|ভালো|ভাল|হবে|kemon|ki|hobe|hoy|bhalo|valo))/iu', $qLower)) {
+        if ($isPricingAdviceQuery && (preg_match('/(?:ঈদ|eid|ক্যাম্পেইন|campaign|প্ল্যান|plan|bundle|বান্ডেল|বান্ডল|কম্বো|offer|অফার|idea|আইডিয়া|telegram|টেলিগ্রাম|whatsapp|হোয়াটসঅ্যাপ|facebook\s*ad|ফেসবুক\s*অ্যাড|marketing|মার্কেটিং|খরচ\s*কমানো|কস্ট\s*কমানো|অপচয়\s*কমানো|cost\s*cut|reduce\s*cost|save\s*money|reduce\s*expense)/iu', $qLower) || ($mentionedProduct !== null && $this->catalogService->isProductPricingAdviceQuery($qLower)))) {
             $advisoryFallback = $this->catalogService->buildGroundedAdvisoryFallback($question, $qLower, $context, $mentionedProduct, $canViewMargins);
 
-            return $this->payload($workspaceId, $workspaceName, $advisoryFallback['answer'], $advisoryFallback['tools'], $startTime, 'grounded_analytics_tools');
+            return $this->payload($workspaceId, $workspaceName, $advisoryFallback['answer'], $advisoryFallback['tools'], $startTime, $fallbackMode, $fallbackExtra);
         }
 
         try {
             $freshContext = AgentContext::fromServerControlledContext($scc, user: $user);
             $directResult = $this->deterministicEngine->resolveDeterministicAnswer($question, $freshContext, $history);
 
-            return $this->payload($workspaceId, $workspaceName, $directResult['answer'], $directResult['tools'], $startTime, 'grounded_analytics_tools');
+            return $this->payload($workspaceId, $workspaceName, $directResult['answer'], $directResult['tools'], $startTime, $fallbackMode, $fallbackExtra);
         } catch (\Throwable $eFallback) {
             Log::error('[OwnerCfoChatOrchestrator] All execution paths failed', [
                 'error' => $eFallback->getMessage(),
@@ -197,7 +219,8 @@ class OwnerCfoChatOrchestrator
                 "দুঃখিত, এই মুহূর্তে তথ্য প্রক্রিয়াকরণে সাময়িক সমস্যা হয়েছে। অনুগ্রহ করে কয়েক সেকেন্ড পর আবার চেষ্টা করুন অথবা 'আজকের সেলস কত?' লিখে প্রশ্ন করুন।",
                 [],
                 $startTime,
-                'graceful_fallback'
+                'graceful_fallback',
+                $fallbackExtra
             );
         }
     }
@@ -325,8 +348,25 @@ class OwnerCfoChatOrchestrator
         return trim($clean);
     }
 
+    private function isUnintelligibleInput(string $question): bool
+    {
+        $compact = preg_replace('/\s+/u', '', trim($question)) ?? '';
+        if (mb_strlen($compact) < 15) {
+            return false;
+        }
+
+        if (preg_match('/^(.)\1{14,}$/u', $compact)) {
+            return true;
+        }
+
+        $chars = preg_split('//u', mb_strtolower($compact), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+        return mb_strlen($compact) >= 25 && count(array_unique($chars)) <= 3;
+    }
+
     /**
      * @param array<int, string> $tools
+     * @param array<string, mixed> $extra
      * @return array<string, mixed>
      */
     private function payload(
@@ -335,11 +375,12 @@ class OwnerCfoChatOrchestrator
         string $answer,
         array $tools,
         float $startTime,
-        string $mode
+        string $mode,
+        array $extra = []
     ): array {
         $elapsedMs = (int) round((microtime(true) - $startTime) * 1000);
 
-        return [
+        return array_merge([
             'status'         => 'success',
             'workspace_id'   => $workspaceId,
             'workspace_name' => $workspaceName,
@@ -347,6 +388,6 @@ class OwnerCfoChatOrchestrator
             'tools_executed' => $tools,
             'execution_time' => "{$elapsedMs}ms",
             'mode'           => $mode,
-        ];
+        ], $extra);
     }
 }

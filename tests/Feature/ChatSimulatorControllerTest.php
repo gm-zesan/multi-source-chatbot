@@ -256,4 +256,49 @@ class ChatSimulatorControllerTest extends TestCase
         $this->assertSame('AbandonedLeadRecoveryService (Retention Agent)', $json['agent_tested']);
         $this->assertStringContainsString('AI Retention Agent', $json['reply']);
     }
+
+    public function test_simulator_support_order_status_uses_fastpath_with_phone_verification_and_redaction(): void
+    {
+        \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'superadmin', 'guard_name' => 'web']);
+        $ws = Workspace::create(['id' => 104, 'name' => 'Simulator Order WS', 'slug' => 'sim-order-ws']);
+        $superadmin = User::factory()->create(['workspace_id' => $ws->id]);
+        $superadmin->assignRole('superadmin');
+
+        \App\Models\WorkspaceOrder::create([
+            'workspace_id'     => $ws->id,
+            'order_number'     => 'ORD-261203-PIBE',
+            'customer_name'    => 'Rafiul Islam',
+            'customer_phone'   => '01811223344',
+            'delivery_address' => 'House 12, Road 7, Uttara sector 7, Dhaka',
+            'product_summary'  => 'Silk Jamdani x1',
+            'order_amount'     => 4500,
+            'delivery_fee'     => 70,
+            'status'           => 'pending',
+            'channel'          => 'widget',
+        ]);
+
+        // 1. Cross-session lookup without phone must trigger deterministic order_status fast-path and request phone verification
+        $res1 = $this->actingAs($superadmin)->postJson('/dashboard/simulator/send', [
+            'message'    => 'আমার অর্ডার ORD-261203-PIBE এর স্ট্যাটাস কী?',
+            'agent_mode' => 'support',
+        ]);
+        $res1->assertStatus(200);
+        $this->assertTrue($res1->json('success'));
+        $this->assertSame('order_status', $res1->json('route'));
+        $this->assertStringNotContainsString('Uttara sector 7', (string) $res1->json('reply'));
+        $this->assertStringNotContainsString('House 12', (string) $res1->json('reply'));
+
+        // 2. Lookup with registered phone verifies ownership and redacts full street address for customer-bot simulator mode
+        $res2 = $this->actingAs($superadmin)->postJson('/dashboard/simulator/send', [
+            'message'    => 'ORD-261203-PIBE 01811223344',
+            'agent_mode' => 'support',
+        ]);
+        $res2->assertStatus(200);
+        $this->assertTrue($res2->json('success'));
+        $this->assertSame('order_status', $res2->json('route'));
+        $reply2 = (string) $res2->json('reply');
+        $this->assertStringContainsString('ORD-261203-PIBE', $reply2);
+        $this->assertStringNotContainsString('Uttara sector 7', $reply2);
+        $this->assertStringNotContainsString('House 12', $reply2);
+    }
 }

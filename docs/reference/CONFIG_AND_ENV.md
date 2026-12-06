@@ -9,7 +9,7 @@ All runtime AI and retrieval configuration resides in the files below.
   - DeepSeek: `LLM_API_KEY` / `DEEPSEEK_API_KEY`, base URL `LLM_BASE_URL` / `DEEPSEEK_URL` (`https://api.deepseek.com`).
   - OpenRouter: `LLM_API_KEY` / `OPENROUTER_API_KEY`, base URL `LLM_BASE_URL` / `OPENROUTER_URL` (`https://openrouter.ai/api/v1`).
   - Also supports `openai`, `anthropic`, `gemini`, `ollama`, and `openai-compatible`.
-- **Token & Memory Caps:** `AI_MAX_TOKENS` (`1024`), `AI_CHAT_MAX_TOKENS` (`1024`), `AI_MEMORY_MAX_MESSAGES` (`16`), `AI_MEMORY_MAX_CHARS` (`1000`).
+- **Token, Cache & Memory Caps:** `AI_MAX_TOKENS` (`1024`), `AI_CHAT_MAX_TOKENS` (`1024`), `AI_MEMORY_MAX_MESSAGES` (`16`), `AI_MEMORY_MAX_CHARS` (`1000`), `AI_CACHE_STORE` (cache store override for AI state), `AI_CLARIFICATION_TTL_SECONDS` (`600`).
 
 ## 2. Laravel `config/retrieval.php` (Python Retrieval Bridge)
 - `PYTHON_RETRIEVAL_URL` (default `http://127.0.0.1:8001`)
@@ -29,3 +29,8 @@ All runtime AI and retrieval configuration resides in the files below.
 - **Query Expansion:** `RETRIEVAL_EXPANSION_THRESHOLD` (configured default `0.65`; `retrieval_engine.py` skips expansion whenever `first_pass_top_score >= 0.60`, making `0.60` the effective gate).
 - **LLM Expansion:** `RETRIEVAL_LLM_PROVIDER` (`deepseek`), `RETRIEVAL_LLM_MODEL` (`deepseek-chat` via `LLM_MODEL`), `LLM_API_KEY`, `LLM_BASE_URL`.
 - **SQLite / Analytics Guards:** `ANALYTICS_MAX_SHEETS` (`10`), `ANALYTICS_MAX_ROWS_PER_SHEET` (`100000`), `ANALYTICS_QUERY_TIMEOUT_SECONDS` (`15.0`), `ANALYTICS_MAX_UPLOAD_SIZE_BYTES` (`20971520`).
+
+## 5. Laravel `config/services.php` — `memory_service` (Python Memory Bridge)
+- `PYTHON_MEMORY_SERVICE_URL` (default `http://127.0.0.1:8002`)
+- `PYTHON_MEMORY_SERVICE_API_KEY` (default `''`)
+- `MEMORY_SERVICE_TIMEOUT` (default `10` seconds)

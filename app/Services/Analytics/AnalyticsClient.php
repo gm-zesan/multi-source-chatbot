@@ -375,11 +375,11 @@ class AnalyticsClient
      */
     public function deleteSource(int $workspaceId, string $sourceId): array
     {
-        $url = "{$this->baseUrl()}/analytics/sources/{$sourceId}";
+        $url = "{$this->baseUrl()}/analytics/sources/{$sourceId}?workspace_id={$workspaceId}";
         try {
             $response = $this->http()
                 ->acceptJson()
-                ->delete($url, ['workspace_id' => $workspaceId]);
+                ->delete($url);
 
             if ($response->successful() || $response->status() === 404) {
                 return [

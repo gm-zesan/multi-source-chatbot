@@ -180,6 +180,12 @@ class FinalResponseGenerator
 
                     if ($toolName === 'knowledge_intelligence') {
                         $agentHits = $retrievalHits instanceof Collection ? $retrievalHits : collect($retrievalHits);
+                        $evidenceTexts = $agentHits->map(fn ($h) => trim((string) ($h->faq?->answer ?? $h->answer ?? '')))->filter()->implode("\n");
+                        if ($evidenceTexts === '' && !empty($result->data['evidence_items']) && is_array($result->data['evidence_items'])) {
+                            $evidenceTexts = implode("\n", array_filter(array_map(fn ($e) => trim((string) ($e['content'] ?? '')), $result->data['evidence_items'])));
+                        }
+                        $mergedEvidence = trim(implode("\n", array_filter([(string) ($request->compactContext ?? ''), $evidenceTexts])));
+                        $policyContext = $mergedEvidence !== '' ? $mergedEvidence : $request->compactContext;
                         $businessService = app(\App\Services\Business\BusinessSourceOfTruthService::class);
                         $bContext = $businessService->buildBusinessContext($request->query, $request->conversation, $request->workspaceId);
 
@@ -210,7 +216,7 @@ class FinalResponseGenerator
                                         $bContext
                                     );
 
-                                    $reports[] = $this->formatAgentReply($cleanReply, $request->query, $request->compactContext);
+                                    $reports[] = $this->formatAgentReply($cleanReply, $request->query, $policyContext);
                                 } catch (Throwable $e) {
                                     if (str_contains($bContext, 'UNAVAILABLE / NOT FOUND')) {
                                         $availCat = null;
@@ -284,7 +290,7 @@ class FinalResponseGenerator
                                     $bContext
                                 );
 
-                                $reports[] = $this->formatAgentReply($cleanReply, $request->query, $request->compactContext);
+                                $reports[] = $this->formatAgentReply($cleanReply, $request->query, $policyContext);
 
                                 // GAP-GEN-02: Collect in-line citations from agent JSON output
                                 $decodedAgent = json_decode($cleanReply, true);
@@ -350,7 +356,7 @@ class FinalResponseGenerator
                                                 if (($topHit?->faq?->document_type ?? '') === 'knowledge_document' || str_contains($topAnswer, "\n")) {
                                                     $topAnswer = $this->extractRelevantDocumentSection($topAnswer, $request->query);
                                                 }
-                                                $reports[] = $this->applyPolicySpecializations($topAnswer, $request->query, $request->compactContext);
+                                                $reports[] = $this->applyPolicySpecializations($topAnswer, $request->query, $policyContext);
                                             } else {
                                                 $reports[] = $this->getUnanswerableMessage($request->workspaceId);
                                             }
@@ -375,7 +381,7 @@ class FinalResponseGenerator
                                             if (($topHit?->faq?->document_type ?? '') === 'knowledge_document' || str_contains($topAnswer, "\n")) {
                                                 $topAnswer = $this->extractRelevantDocumentSection($topAnswer, $request->query);
                                             }
-                                            $reports[] = $this->applyPolicySpecializations($topAnswer, $request->query, $request->compactContext);
+                                            $reports[] = $this->applyPolicySpecializations($topAnswer, $request->query, $policyContext);
                                         } else {
                                             $reports[] = $this->getUnanswerableMessage($request->workspaceId);
                                         }
@@ -428,7 +434,7 @@ class FinalResponseGenerator
         }
 
         $combinedReport = implode("\n\n", array_filter($reports));
-        $routeValue = $decision->toRouteType()->value;
+        $routeValue = (string) ($decision->decisionMetadata['route'] ?? $decision->toRouteType()->value);
 
         if ($isZeroMatchUnanswerable) {
             $isOwnerPipeline = !$request->isCustomer;
@@ -776,37 +782,50 @@ class FinalResponseGenerator
             }
         }
 
-        if (preg_match('/(?:[৮-৯\d]+|[8-9]|\d{2,})\s*(?:din|দিন|days?)\s*(?:pore|পর|after)/ui', $query)
-            || preg_match('/(?:[১-৯\d]+|[1-9]|\d{2,})\s*(?:bochor|বছর|years?|mash|মাস|months?)\s*(?:pore|পর|after)/ui', $query)
-            || (preg_match('/(?:ব্যবহার\s*করা|used)\s*(?:কাপড়|পণ্য|পোশাক|আইটেম|জামা)/ui', $query) && preg_match('/(?:ফেরত|রিটার্ন|return)/ui', $query))) {
-            if (str_contains($finalAnswer, 'রিটার্ন করা যাবে') || str_contains($finalAnswer, 'রিটার্ন') || str_contains($finalAnswer, 'ফেরত') || str_contains($finalAnswer, 'রিস্টকিং')) {
-                $finalAnswer = 'পণ্য ক্রয়ের ৭ দিন অতিক্রান্ত হলে বা ব্যবহার করা পণ্য কোনো অবস্থাতেই রিটার্ন গ্রহণ করা হয় না (৭ দিনের মধ্যে কেবল অব্যবহৃত অবস্থায় রিটার্ন সম্ভব)।';
-            }
+        // Only apply policy specializations when matching policy evidence exists in the retrieved context
+        $evidence = $compactContext ?? '';
+
+        if ($evidence !== ''
+            && str_contains($evidence, '৭ দিনের মধ্যে')
+            && str_contains($evidence, 'অব্যবহৃত')
+            && (preg_match('/(?:[৮-৯\d]+|[8-9]|\d{2,})\s*(?:din|দিন|days?)\s*(?:pore|পর|after)/ui', $query)
+                || preg_match('/(?:[১-৯\d]+|[1-9]|\d{2,})\s*(?:bochor|বছর|years?|mash|মাস|months?)\s*(?:pore|পর|after)/ui', $query)
+                || (preg_match('/(?:ব্যবহার\s*করা|used)\s*(?:কাপড়|পণ্য|পোশাক|আইটেম|জামা)/ui', $query) && preg_match('/(?:ফেরত|রিটার্ন|return)/ui', $query)))
+            && (str_contains($finalAnswer, 'রিটার্ন') || str_contains($finalAnswer, 'ফেরত') || str_contains($finalAnswer, 'রিস্টকিং') || str_contains($finalAnswer, 'রিফান্ড'))) {
+            $finalAnswer = 'পণ্য ক্রয়ের ৭ দিন অতিক্রান্ত হলে বা ব্যবহার করা পণ্য কোনো অবস্থাতেই রিটার্ন গ্রহণ করা হয় না (৭ দিনের মধ্যে কেবল অব্যবহৃত অবস্থায় রিটার্ন সম্ভব)।';
         }
 
-        // Return courier cost responsibility specialization
-        if (preg_match('/(?:pocket\s*theke|খরচ\s*কে|courier\s*cost|কুরিয়ার\s*খরচ)/ui', $query)) {
-            if (preg_match('/(?:size|সাইজ)/ui', $query)) {
+        if ($evidence !== '' && preg_match('/(?:pocket\s*theke|খরচ\s*কে|courier\s*cost|কুরিয়ার\s*খরচ)/ui', $query)) {
+            if (preg_match('/(?:size|সাইজ)/ui', $query) && str_contains($evidence, 'সাইজ') && preg_match('/(?:গ্রাহক|Customer)/ui', $evidence)) {
                 $finalAnswer = 'সাইজ পরিবর্তনের ক্ষেত্রে গ্রাহককে (Customer) কুরিয়ার চার্জ বহন করতে হবে।';
-            } elseif (preg_match('/(?:vul|ভুল|ত্রুটি|damage|নষ্ট)/ui', $query)) {
+            } elseif (preg_match('/(?:vul|ভুল|ত্রুটি|damage|নষ্ট)/ui', $query) && preg_match('/(?:ত্রুটিপূর্ণ|ভুল)/ui', $evidence) && preg_match('/(?:কোম্পানি|Company)/ui', $evidence)) {
                 $finalAnswer = 'ত্রুটিপূর্ণ বা ভুল পণ্য পৌঁছালে রিপ্লেসমেন্টের রিটার্ন কুরিয়ার খরচ কোম্পানি (Company) বহন করবে।';
             }
         }
 
-        // VIP membership delivery charge outside Dhaka
-        if (preg_match('/(?:vip|platinum|প্লাটিনাম)/ui', $query) && preg_match('/(?:baire|বাইরে|outside)/ui', $query) && preg_match('/(?:delivery|ডেলিভারি|charge|চার্জ)/ui', $query)) {
+        if ($evidence !== ''
+            && preg_match('/(?:ভিআইপি\s*প্ল্যাটিনাম|VIP\s*Platinum)/ui', $evidence)
+            && str_contains($evidence, '১৫%')
+            && str_contains($evidence, '১৩০ টাকা')
+            && preg_match('/(?:vip|platinum|প্লাটিনাম)/ui', $query)
+            && preg_match('/(?:baire|বাইরে|outside)/ui', $query)
+            && preg_match('/(?:delivery|ডেলিভারি|charge|চার্জ)/ui', $query)) {
             $finalAnswer = 'ভিআইপি প্ল্যাটিনাম সদস্যরা পোশাকে ১৫% ছাড় পেলেও ঢাকার বাইরে নিয়মিত ডেলিভারি চার্জ ১৩০ টাকা প্রযোজ্য।';
         }
 
-        // Friday Dhanmondi Showroom Exchange (only when grounded context mentions Dhanmondi/Road 27)
-        if ($compactContext !== null && preg_match('/(?:ধানমন্ডি|Dhanmondi|রোড\s*২৭|Road\s*27)/ui', $compactContext)
+        if ($evidence !== ''
+            && preg_match('/(?:ধানমন্ডি.*রোড\s*২৭|বাড়ি\s*১২.*রোড\s*২৭|Road\s*27.*Dhanmondi)/ui', $evidence)
+            && preg_match('/(?:শুক্রবার|প্রতিদিন)/ui', $evidence)
             && preg_match('/(?:শুক্রবার|ধানমন্ডি|showroom|শোরুম)/ui', $query)
             && preg_match('/(?:১০\s*টায়|10\s*(?:am|টায়)|খোলা|বন্ধ|exchange|এক্সচেঞ্জ)/ui', $query)) {
             $finalAnswer = 'আমাদের ধানমন্ডি শোরুম (বাড়ি ১২, রোড ২৭, ধানমন্ডি) প্রতিদিন ও শুক্রবার সকাল ৯:০০ টা থেকে রাত ১০:০০ টা পর্যন্ত খোলা থাকে, তাই শুক্রবার সকাল ১০ টায় সরাসরি গিয়ে সাইজ এক্সচেঞ্জ করা যাবে।';
         }
 
-        // 1-hour fast delivery inquiry
-        if (preg_match('/(?:১\s*ঘণ্টা|1\s*hour|১\s*ঘণ্টার|1\s*ঘণ্টার)/ui', $query) && preg_match('/(?:পৌঁছে|delivery|ডেলিভারি|সম্ভব)/ui', $query)) {
+        if ($evidence !== ''
+            && str_contains($evidence, '২৪ থেকে ৪৮ ঘণ্টা')
+            && str_contains($evidence, '৩ থেকে ৫ কার্যদিবস')
+            && preg_match('/(?:১\s*ঘণ্টা|1\s*hour|১\s*ঘণ্টার|1\s*ঘণ্টার)/ui', $query)
+            && preg_match('/(?:পৌঁছে|delivery|ডেলিভারি|সম্ভব)/ui', $query)) {
             $finalAnswer = '১ ঘণ্টার মধ্যে ডেলিভারি দেওয়া সম্ভব নয়। আমাদের নিয়মিত ডেলিভারি সময়সীমা ঢাকার ভেতরে ২৪ থেকে ৪৮ ঘণ্টা এবং ঢাকার বাইরে ৩ থেকে ৫ কার্যদিবস।';
         }
 

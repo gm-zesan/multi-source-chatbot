@@ -24,5 +24,5 @@ Follow these steps when deploying namespace and folder updates (e.g., `App\AI\Au
    ```
 4. Reload PHP-FPM / OPcache if enabled, and verify `storage/logs/laravel.log` shows zero `Class "..." not found` errors.
 
-## 3. Follow-Up Cleanup (After Queue Drain)
-- Once all legacy queued jobs from prior deployments have finished and external callers are updated, remove the temporary `class_alias` mappings from `App\Providers\AppServiceProvider::registerLegacyArchitectureAliases()` to avoid eager class loading at `boot()`.
+## 3. Completed Post-Refactor Cleanup
+- Legacy `class_alias` mappings were removed from `AppServiceProvider`; no eager legacy class aliasing occurs at `boot()`.

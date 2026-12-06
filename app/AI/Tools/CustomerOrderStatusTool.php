@@ -210,7 +210,7 @@ class CustomerOrderStatusTool extends AbstractGovernedTool
         $wsOrder = $wsQuery->latest('captured_at')->first();
 
         if ($wsOrder) {
-            $isCustomer = $context->isCustomer();
+            $isCustomer = $context->isCustomer() || in_array($context->getChannel(), ['simulator', 'support_agent', 'sales_agent'], true);
             $isSameConversation = ($context->conversation !== null && $wsOrder->conversation_id !== null && ((int) $wsOrder->conversation_id === (int) $context->conversation->id));
 
             // IDOR Protection: Enforce customer ownership verification

@@ -200,8 +200,11 @@ class UnifiedDecisionEngine implements DecisionEngineInterface
             }
         }
 
-        // ── 0.7 Preflight Fast-Path: Customer Order Auto-Booking ───────────────
-        if ($request->isCustomer && $request->conversation !== null) {
+        // ── 0.7 Preflight Fast-Path: Customer Order Status Lookup & Auto-Booking ───
+        $isCustomerSupportChannel = $request->isCustomer
+            || in_array($request->channelSlug, ['simulator', 'support_agent', 'sales_agent'], true);
+
+        if ($isCustomerSupportChannel && $request->conversation !== null) {
             // Deterministic Order Status Lookup Fast-Path (handles Turn 1 status queries & Turn N+1 phone verifications)
             $statusLookup = \App\AI\Tools\CustomerOrderStatusTool::extractStatusLookupIntent($cleanQuery, $request->conversation);
             if ($statusLookup !== null) {
@@ -233,6 +236,9 @@ class UnifiedDecisionEngine implements DecisionEngineInterface
                     ]
                 );
             }
+        }
+
+        if ($request->isCustomer && $request->conversation !== null) {
 
             $convTags = is_array($request->conversation->ai_tags)
                 ? $request->conversation->ai_tags
