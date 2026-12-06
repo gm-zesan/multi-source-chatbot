@@ -67,7 +67,7 @@ class ConversationController extends Controller
         // Auto-generate AI Intelligence & Summary if not present yet
         if (empty($conversation->ai_tags) || empty($conversation->ai_summary)) {
             try {
-                app(\App\Services\AI\LeadIntelligenceService::class)->classifyAndTagConversation($conversation);
+                app(\App\AI\Orchestration\LeadIntelligenceService::class)->classifyAndTagConversation($conversation);
                 $conversation->refresh();
             } catch (\Throwable $e) {
                 Log::warning('[ConversationController] Auto-tagging on show failed safely: ' . $e->getMessage());
@@ -293,7 +293,7 @@ class ConversationController extends Controller
     {
         $this->authorizeConversation($conversation);
 
-        $result = app(\App\Services\AI\LeadIntelligenceService::class)->classifyAndTagConversation(
+        $result = app(\App\AI\Orchestration\LeadIntelligenceService::class)->classifyAndTagConversation(
             conversation: $conversation,
             force: true,
         );

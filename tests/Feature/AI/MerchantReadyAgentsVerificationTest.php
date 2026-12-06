@@ -293,7 +293,7 @@ class MerchantReadyAgentsVerificationTest extends TestCase
             'last_message'       => 'আমার প্রোডাক্ট নষ্ট এবং ডেলিভারি অনেক দেরি হয়েছে! বাজে সার্ভিস, আমি এখনই ম্যানেজারের সাথে কথা বলতে চাই।',
         ]);
 
-        $leadService = app(\App\Services\AI\LeadIntelligenceService::class);
+        $leadService = app(\App\AI\Orchestration\LeadIntelligenceService::class);
         $result = $leadService->classifyAndTagConversation($escalatedConv, force: true);
 
         $escalatedConv->refresh();
@@ -618,7 +618,7 @@ class MerchantReadyAgentsVerificationTest extends TestCase
             'last_message'       => 'ভুল প্রোডাক্ট পাঠাইছেন, অভিযোগ করতে চাই, ম্যানেজারের সাথে কথা বলব।',
         ]);
 
-        $leadService = app(\App\Services\AI\LeadIntelligenceService::class);
+        $leadService = app(\App\AI\Orchestration\LeadIntelligenceService::class);
         $leadService->classifyAndTagConversation($escalatedConv, force: true);
 
         $escalatedConv->refresh();

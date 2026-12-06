@@ -193,7 +193,7 @@ class RunFAQEngineListener implements ShouldQueue
 
                 // Automated AI Lead Classification & Executive Summary
                 try {
-                    app(\App\Services\AI\LeadIntelligenceService::class)->classifyAndTagConversation(
+                    app(\App\AI\Orchestration\LeadIntelligenceService::class)->classifyAndTagConversation(
                         conversation: $event->conversation,
                         force: true,
                     );

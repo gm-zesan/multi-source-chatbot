@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Services\AI;
+namespace App\AI\Orchestration;
 
 use App\Enums\LeadTagEnum;
 use App\Models\Conversation;

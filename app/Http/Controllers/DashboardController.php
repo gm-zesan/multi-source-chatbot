@@ -157,7 +157,7 @@ class DashboardController extends Controller
 
         $dailySummary = null;
         try {
-            $dailySummary = app(\App\Services\AI\LeadIntelligenceService::class)->generateDailyExecutiveSummary($workspaceId);
+            $dailySummary = app(\App\AI\Orchestration\LeadIntelligenceService::class)->generateDailyExecutiveSummary($workspaceId);
         } catch (\Throwable $eSummary) {
             \Illuminate\Support\Facades\Log::warning('[DashboardController] Daily summary calculation non-fatal: ' . $eSummary->getMessage());
         }

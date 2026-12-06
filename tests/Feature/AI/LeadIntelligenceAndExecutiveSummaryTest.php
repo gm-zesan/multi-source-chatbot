@@ -13,7 +13,7 @@ use App\Models\Message;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Models\WorkspaceOrder;
-use App\Services\AI\LeadIntelligenceService;
+use App\AI\Orchestration\LeadIntelligenceService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 

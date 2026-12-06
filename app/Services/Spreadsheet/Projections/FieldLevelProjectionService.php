@@ -6,7 +6,7 @@ namespace App\Services\Spreadsheet\Projections;
 
 use App\Enums\DataClassification as DataClassificationEnum;
 use App\Models\StructuredRecord;
-use App\Services\Spreadsheet\Security\DataClassification;
+use App\Services\Spreadsheet\Security\SpreadsheetDataClassification;
 use App\Services\Spreadsheet\Security\DataProjectionPolicy;
 use App\Services\Spreadsheet\Security\Exceptions\TenantScopeViolationException;
 use App\Services\Spreadsheet\Security\ServerControlledContext;
@@ -109,7 +109,7 @@ class FieldLevelProjectionService
 
             $sourceColId = (string) ($desc['source_column_id'] ?? $colId);
             $role = (string) ($desc['semantic_role'] ?? 'custom_attribute');
-            $sensitivity = (string) ($desc['sensitivity'] ?? ($sensitivities[$sourceColId] ?? DataClassification::RESTRICTED));
+            $sensitivity = (string) ($desc['sensitivity'] ?? ($sensitivities[$sourceColId] ?? SpreadsheetDataClassification::RESTRICTED));
             $header = (string) ($desc['header'] ?? $desc['original_header'] ?? '');
 
             if ($this->policy->canProjectField($sourceColId, $role, $sensitivity, $context, $header)) {
@@ -259,7 +259,7 @@ class FieldLevelProjectionService
 
             $colId = (string) ($desc['source_column_id'] ?? ('col_' . str_pad((string) $idx, 3, '0', STR_PAD_LEFT)));
             $role = (string) ($desc['semantic_role'] ?? 'custom_attribute');
-            $sensitivity = (string) ($desc['sensitivity'] ?? DataClassification::RESTRICTED);
+            $sensitivity = (string) ($desc['sensitivity'] ?? SpreadsheetDataClassification::RESTRICTED);
             $header = (string) ($desc['original_header'] ?? $desc['header'] ?? '');
 
             if ($this->policy->canProjectField($colId, $role, $sensitivity, $context, $header)) {

@@ -102,6 +102,8 @@ class AppServiceProvider extends ServiceProvider
             'App\AI\Support\AgentOutputParser' => \App\AI\LLM\AgentOutputParser::class,
             'App\AI\Support\AnalyticsDatePeriodResolver' => \App\AI\Tools\AnalyticsDatePeriodResolver::class,
             'App\AI\Support\BanglaCommerceLexicon' => \App\AI\Context\BanglaCommerceLexicon::class,
+            'App\Services\AI\LeadIntelligenceService' => \App\AI\Orchestration\LeadIntelligenceService::class,
+            'App\Services\Spreadsheet\Security\DataClassification' => \App\Services\Spreadsheet\Security\SpreadsheetDataClassification::class,
         ];
 
         foreach ($aliases as $legacy => $modern) {

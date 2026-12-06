@@ -45,7 +45,7 @@ class ExportService
 
             foreach ($headers as $idx => $h) {
                 $role = str_replace([' ', '-'], '_', strtolower(trim((string) $h)));
-                $sens = \App\Services\Spreadsheet\Security\DataClassification::classifyRole($role);
+                $sens = \App\Services\Spreadsheet\Security\SpreadsheetDataClassification::classifyRole($role);
                 if ($policy->canProjectField((string) $idx, $role, $sens, $context, (string) $h)) {
                     $filteredIndices[] = $idx;
                     $filteredHeaders[] = $h;

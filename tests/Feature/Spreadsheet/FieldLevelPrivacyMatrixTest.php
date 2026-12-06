@@ -15,7 +15,7 @@ use App\Models\User;
 use App\Models\Workspace;
 use App\Services\Spreadsheet\DTOs\SourceColumnDescriptor;
 use App\Services\Spreadsheet\Security\AnalyticsAstAuthorizer;
-use App\Services\Spreadsheet\Security\DataClassification;
+use App\Services\Spreadsheet\Security\SpreadsheetDataClassification;
 use App\Services\Spreadsheet\Security\DataProjectionPolicy;
 use App\Services\Spreadsheet\Security\Exceptions\TenantScopeViolationException;
 use App\Services\Spreadsheet\Security\Exceptions\UnauthorizedDataAccessException;
@@ -133,7 +133,7 @@ class FieldLevelPrivacyMatrixTest extends TestCase
                 'physical_type'      => 'string',
                 'suggested_category' => 'identifier',
                 'semantic_role'      => 'sku',
-                'sensitivity'        => DataClassification::PUBLIC,
+                'sensitivity'        => SpreadsheetDataClassification::PUBLIC,
             ],
             'col_001' => [
                 'source_column_id'   => 'col_001',
@@ -141,7 +141,7 @@ class FieldLevelPrivacyMatrixTest extends TestCase
                 'physical_type'      => 'string',
                 'suggested_category' => 'entity_name',
                 'semantic_role'      => 'product_name',
-                'sensitivity'        => DataClassification::PUBLIC,
+                'sensitivity'        => SpreadsheetDataClassification::PUBLIC,
             ],
             'col_002' => [
                 'source_column_id'   => 'col_002',
@@ -149,7 +149,7 @@ class FieldLevelPrivacyMatrixTest extends TestCase
                 'physical_type'      => 'decimal',
                 'suggested_category' => 'amount',
                 'semantic_role'      => 'purchase_cost',
-                'sensitivity'        => DataClassification::RESTRICTED,
+                'sensitivity'        => SpreadsheetDataClassification::RESTRICTED,
             ],
             'col_003' => [
                 'source_column_id'   => 'col_003',
@@ -157,7 +157,7 @@ class FieldLevelPrivacyMatrixTest extends TestCase
                 'physical_type'      => 'decimal',
                 'suggested_category' => 'amount',
                 'semantic_role'      => 'selling_price',
-                'sensitivity'        => DataClassification::PUBLIC,
+                'sensitivity'        => SpreadsheetDataClassification::PUBLIC,
             ],
             'col_004' => [
                 'source_column_id'   => 'col_004',
@@ -165,7 +165,7 @@ class FieldLevelPrivacyMatrixTest extends TestCase
                 'physical_type'      => 'decimal',
                 'suggested_category' => 'amount',
                 'semantic_role'      => 'commission',
-                'sensitivity'        => DataClassification::RESTRICTED,
+                'sensitivity'        => SpreadsheetDataClassification::RESTRICTED,
             ],
             'col_005' => [
                 'source_column_id'   => 'col_005',
@@ -173,7 +173,7 @@ class FieldLevelPrivacyMatrixTest extends TestCase
                 'physical_type'      => 'integer',
                 'suggested_category' => 'quantity',
                 'semantic_role'      => 'quantity',
-                'sensitivity'        => DataClassification::PUBLIC,
+                'sensitivity'        => SpreadsheetDataClassification::PUBLIC,
             ],
         ];
 
@@ -196,12 +196,12 @@ class FieldLevelPrivacyMatrixTest extends TestCase
         ];
 
         $fieldSensitivities = [
-            'col_000' => DataClassification::PUBLIC,
-            'col_001' => DataClassification::PUBLIC,
-            'col_002' => DataClassification::RESTRICTED,
-            'col_003' => DataClassification::PUBLIC,
-            'col_004' => DataClassification::RESTRICTED,
-            'col_005' => DataClassification::PUBLIC,
+            'col_000' => SpreadsheetDataClassification::PUBLIC,
+            'col_001' => SpreadsheetDataClassification::PUBLIC,
+            'col_002' => SpreadsheetDataClassification::RESTRICTED,
+            'col_003' => SpreadsheetDataClassification::PUBLIC,
+            'col_004' => SpreadsheetDataClassification::RESTRICTED,
+            'col_005' => SpreadsheetDataClassification::PUBLIC,
         ];
 
         return StructuredRecord::create([
@@ -288,14 +288,14 @@ class FieldLevelPrivacyMatrixTest extends TestCase
                 'original_header'   => 'Selling Price',
                 'normalized_header' => 'selling_price',
                 'semantic_role'     => 'selling_price',
-                'sensitivity'       => DataClassification::PUBLIC,
+                'sensitivity'       => SpreadsheetDataClassification::PUBLIC,
             ],
             'col_001' => [
                 'source_column_id'  => 'col_001',
                 'original_header'   => 'Purchase Cost',
                 'normalized_header' => 'purchase_cost',
                 'semantic_role'     => 'purchase_cost',
-                'sensitivity'       => DataClassification::RESTRICTED,
+                'sensitivity'       => SpreadsheetDataClassification::RESTRICTED,
             ],
         ];
 
@@ -328,14 +328,14 @@ class FieldLevelPrivacyMatrixTest extends TestCase
                 'original_header'   => 'Selling Price',
                 'normalized_header' => 'selling_price',
                 'semantic_role'     => 'selling_price',
-                'sensitivity'       => DataClassification::PUBLIC,
+                'sensitivity'       => SpreadsheetDataClassification::PUBLIC,
             ],
             'purchase_cost' => [
                 'source_column_id'  => 'col_001',
                 'original_header'   => 'Purchase Cost',
                 'normalized_header' => 'purchase_cost',
                 'semantic_role'     => 'purchase_cost',
-                'sensitivity'       => DataClassification::RESTRICTED,
+                'sensitivity'       => SpreadsheetDataClassification::RESTRICTED,
             ],
         ];
 
@@ -366,14 +366,14 @@ class FieldLevelPrivacyMatrixTest extends TestCase
                 'original_header'   => 'Selling Price',
                 'normalized_header' => 'selling_price',
                 'semantic_role'     => 'selling_price',
-                'sensitivity'       => DataClassification::PUBLIC,
+                'sensitivity'       => SpreadsheetDataClassification::PUBLIC,
             ],
             'purchase_cost' => [
                 'source_column_id'  => 'col_001',
                 'original_header'   => 'Purchase Cost',
                 'normalized_header' => 'purchase_cost',
                 'semantic_role'     => 'purchase_cost',
-                'sensitivity'       => DataClassification::RESTRICTED,
+                'sensitivity'       => SpreadsheetDataClassification::RESTRICTED,
             ],
         ];
 
@@ -406,7 +406,7 @@ class FieldLevelPrivacyMatrixTest extends TestCase
                 'physical_type'      => 'decimal',
                 'suggested_category' => 'amount',
                 'semantic_role'      => 'selling_price',
-                'sensitivity'        => DataClassification::PUBLIC,
+                'sensitivity'        => SpreadsheetDataClassification::PUBLIC,
             ],
             'col_001' => [
                 'source_column_id'   => 'col_001',
@@ -414,7 +414,7 @@ class FieldLevelPrivacyMatrixTest extends TestCase
                 'physical_type'      => 'decimal',
                 'suggested_category' => 'amount',
                 'semantic_role'      => 'selling_price',
-                'sensitivity'        => DataClassification::PUBLIC,
+                'sensitivity'        => SpreadsheetDataClassification::PUBLIC,
             ],
         ];
 
@@ -437,7 +437,7 @@ class FieldLevelPrivacyMatrixTest extends TestCase
             'source_values'         => ['col_000' => '1200.00', 'col_001' => '1050.00'],
             'mapped_attributes'     => $mappedAttributes,
             'semantic_projections'  => $semanticProjections,
-            'field_sensitivities'   => ['col_000' => DataClassification::PUBLIC, 'col_001' => DataClassification::PUBLIC],
+            'field_sensitivities'   => ['col_000' => SpreadsheetDataClassification::PUBLIC, 'col_001' => SpreadsheetDataClassification::PUBLIC],
             'is_public'             => true,
             'content_fingerprint'   => hash('sha256', 'multi_price_row'),
         ]);
@@ -595,7 +595,7 @@ class FieldLevelPrivacyMatrixTest extends TestCase
                 'physical_type'      => 'decimal',
                 'suggested_category' => 'amount',
                 'semantic_role'      => 'selling_price',
-                'sensitivity'        => DataClassification::PUBLIC,
+                'sensitivity'        => SpreadsheetDataClassification::PUBLIC,
             ],
         ];
 
@@ -609,7 +609,7 @@ class FieldLevelPrivacyMatrixTest extends TestCase
             'source_values'         => ['col_000' => 'CONFIDENTIAL_DATA', 'col_001' => '250.00'],
             'mapped_attributes'     => $mappedAttributes,
             'semantic_projections'  => ['mystery_field' => 'CONFIDENTIAL_DATA', 'selling_price' => 250.0],
-            'field_sensitivities'   => ['col_001' => DataClassification::PUBLIC], // col_000 missing
+            'field_sensitivities'   => ['col_001' => SpreadsheetDataClassification::PUBLIC], // col_000 missing
             'is_public'             => false,
             'content_fingerprint'   => hash('sha256', 'mystery_row'),
         ]);
@@ -630,12 +630,12 @@ class FieldLevelPrivacyMatrixTest extends TestCase
         $rawRow = ['SKU-100', 'Leather Handbag', '450.00', '950.00', 'John Doe (Sales)', '55,000.00'];
 
         $sourceDescriptors = [
-            0 => ['source_column_id' => 'col_000', 'semantic_role' => 'sku', 'sensitivity' => DataClassification::PUBLIC],
-            1 => ['source_column_id' => 'col_001', 'semantic_role' => 'product_name', 'sensitivity' => DataClassification::PUBLIC],
-            2 => ['source_column_id' => 'col_002', 'semantic_role' => 'purchase_cost', 'sensitivity' => DataClassification::RESTRICTED],
-            3 => ['source_column_id' => 'col_003', 'semantic_role' => 'selling_price', 'sensitivity' => DataClassification::PUBLIC],
-            4 => ['source_column_id' => 'col_004', 'semantic_role' => 'salesperson', 'sensitivity' => DataClassification::INTERNAL],
-            5 => ['source_column_id' => 'col_005', 'semantic_role' => 'salary', 'sensitivity' => DataClassification::RESTRICTED],
+            0 => ['source_column_id' => 'col_000', 'semantic_role' => 'sku', 'sensitivity' => SpreadsheetDataClassification::PUBLIC],
+            1 => ['source_column_id' => 'col_001', 'semantic_role' => 'product_name', 'sensitivity' => SpreadsheetDataClassification::PUBLIC],
+            2 => ['source_column_id' => 'col_002', 'semantic_role' => 'purchase_cost', 'sensitivity' => SpreadsheetDataClassification::RESTRICTED],
+            3 => ['source_column_id' => 'col_003', 'semantic_role' => 'selling_price', 'sensitivity' => SpreadsheetDataClassification::PUBLIC],
+            4 => ['source_column_id' => 'col_004', 'semantic_role' => 'salesperson', 'sensitivity' => SpreadsheetDataClassification::INTERNAL],
+            5 => ['source_column_id' => 'col_005', 'semantic_role' => 'salary', 'sensitivity' => SpreadsheetDataClassification::RESTRICTED],
         ];
 
         // 1. Customer Context: Restricted and Internal columns are stripped completely
@@ -695,11 +695,11 @@ class FieldLevelPrivacyMatrixTest extends TestCase
             'raw_values'            => ['col_000' => 'Dr. Bob', 'col_001' => '90000.00'],
             'source_values'         => ['col_000' => 'Dr. Bob', 'col_001' => '90000.00'],
             'mapped_attributes'     => [
-                'col_000' => ['source_column_id' => 'col_000', 'semantic_role' => 'doctor', 'sensitivity' => DataClassification::INTERNAL],
-                'col_001' => ['source_column_id' => 'col_001', 'semantic_role' => 'salary', 'sensitivity' => DataClassification::RESTRICTED],
+                'col_000' => ['source_column_id' => 'col_000', 'semantic_role' => 'doctor', 'sensitivity' => SpreadsheetDataClassification::INTERNAL],
+                'col_001' => ['source_column_id' => 'col_001', 'semantic_role' => 'salary', 'sensitivity' => SpreadsheetDataClassification::RESTRICTED],
             ],
             'semantic_projections'  => ['doctor' => 'Dr. Bob', 'salary' => 90000.0],
-            'field_sensitivities'   => ['col_000' => DataClassification::INTERNAL, 'col_001' => DataClassification::RESTRICTED],
+            'field_sensitivities'   => ['col_000' => SpreadsheetDataClassification::INTERNAL, 'col_001' => SpreadsheetDataClassification::RESTRICTED],
             'is_public'             => true, // Tainted legacy flag!
             'content_fingerprint'   => hash('sha256', 'tainted_legacy_record'),
         ]);
@@ -714,11 +714,11 @@ class FieldLevelPrivacyMatrixTest extends TestCase
             'raw_values'            => ['col_000' => 'Cotton Scarf', 'col_001' => '350.00'],
             'source_values'         => ['col_000' => 'Cotton Scarf', 'col_001' => '350.00'],
             'mapped_attributes'     => [
-                'col_000' => ['source_column_id' => 'col_000', 'semantic_role' => 'product_name', 'sensitivity' => DataClassification::PUBLIC],
-                'col_001' => ['source_column_id' => 'col_001', 'semantic_role' => 'selling_price', 'sensitivity' => DataClassification::PUBLIC],
+                'col_000' => ['source_column_id' => 'col_000', 'semantic_role' => 'product_name', 'sensitivity' => SpreadsheetDataClassification::PUBLIC],
+                'col_001' => ['source_column_id' => 'col_001', 'semantic_role' => 'selling_price', 'sensitivity' => SpreadsheetDataClassification::PUBLIC],
             ],
             'semantic_projections'  => ['product_name' => 'Cotton Scarf', 'selling_price' => 350.0],
-            'field_sensitivities'   => ['col_000' => DataClassification::PUBLIC, 'col_001' => DataClassification::PUBLIC],
+            'field_sensitivities'   => ['col_000' => SpreadsheetDataClassification::PUBLIC, 'col_001' => SpreadsheetDataClassification::PUBLIC],
             'is_public'             => true,
             'content_fingerprint'   => hash('sha256', 'clean_public_record'),
         ]);
@@ -934,21 +934,21 @@ class FieldLevelPrivacyMatrixTest extends TestCase
                 'original_header'   => 'Selling Price',
                 'normalized_header' => 'selling_price',
                 'semantic_role'     => 'selling_price',
-                'sensitivity'       => DataClassification::PUBLIC,
+                'sensitivity'       => SpreadsheetDataClassification::PUBLIC,
             ],
             'purchase_cost' => [
                 'source_column_id'  => 'col_001',
                 'original_header'   => 'Purchase Cost',
                 'normalized_header' => 'purchase_cost',
                 'semantic_role'     => 'purchase_cost',
-                'sensitivity'       => DataClassification::RESTRICTED,
+                'sensitivity'       => SpreadsheetDataClassification::RESTRICTED,
             ],
             'category' => [
                 'source_column_id'  => 'col_002',
                 'original_header'   => 'Category',
                 'normalized_header' => 'category',
                 'semantic_role'     => 'category',
-                'sensitivity'       => DataClassification::PUBLIC,
+                'sensitivity'       => SpreadsheetDataClassification::PUBLIC,
             ],
         ];
 
@@ -1061,12 +1061,12 @@ class FieldLevelPrivacyMatrixTest extends TestCase
             'raw_values'            => ['col_000' => 'Linen Kurti', 'col_001' => '1500.00', 'col_002' => '800.00'],
             'source_values'         => ['col_000' => 'Linen Kurti', 'col_001' => '1500.00', 'col_002' => '800.00'],
             'mapped_attributes'     => [
-                'col_000' => ['source_column_id' => 'col_000', 'semantic_role' => 'product_name', 'sensitivity' => DataClassification::PUBLIC],
-                'col_001' => ['source_column_id' => 'col_001', 'semantic_role' => 'selling_price', 'sensitivity' => DataClassification::PUBLIC],
-                'col_002' => ['source_column_id' => 'col_002', 'semantic_role' => 'purchase_cost', 'sensitivity' => DataClassification::RESTRICTED],
+                'col_000' => ['source_column_id' => 'col_000', 'semantic_role' => 'product_name', 'sensitivity' => SpreadsheetDataClassification::PUBLIC],
+                'col_001' => ['source_column_id' => 'col_001', 'semantic_role' => 'selling_price', 'sensitivity' => SpreadsheetDataClassification::PUBLIC],
+                'col_002' => ['source_column_id' => 'col_002', 'semantic_role' => 'purchase_cost', 'sensitivity' => SpreadsheetDataClassification::RESTRICTED],
             ],
             'semantic_projections'  => ['product_name' => 'Linen Kurti', 'selling_price' => 1500.0, 'purchase_cost' => 800.0],
-            'field_sensitivities'   => ['col_000' => DataClassification::PUBLIC, 'col_001' => DataClassification::PUBLIC, 'col_002' => DataClassification::RESTRICTED],
+            'field_sensitivities'   => ['col_000' => SpreadsheetDataClassification::PUBLIC, 'col_001' => SpreadsheetDataClassification::PUBLIC, 'col_002' => SpreadsheetDataClassification::RESTRICTED],
             'is_public'             => true,
             'content_fingerprint'   => hash('sha256', 'linen_kurti_row'),
         ]);
@@ -1081,11 +1081,11 @@ class FieldLevelPrivacyMatrixTest extends TestCase
             'raw_values'            => ['col_000' => 'CEO John', 'col_001' => '250000.00'],
             'source_values'         => ['col_000' => 'CEO John', 'col_001' => '250000.00'],
             'mapped_attributes'     => [
-                'col_000' => ['source_column_id' => 'col_000', 'semantic_role' => 'employee', 'sensitivity' => DataClassification::INTERNAL],
-                'col_001' => ['source_column_id' => 'col_001', 'semantic_role' => 'salary', 'sensitivity' => DataClassification::RESTRICTED],
+                'col_000' => ['source_column_id' => 'col_000', 'semantic_role' => 'employee', 'sensitivity' => SpreadsheetDataClassification::INTERNAL],
+                'col_001' => ['source_column_id' => 'col_001', 'semantic_role' => 'salary', 'sensitivity' => SpreadsheetDataClassification::RESTRICTED],
             ],
             'semantic_projections'  => ['employee' => 'CEO John', 'salary' => 250000.0],
-            'field_sensitivities'   => ['col_000' => DataClassification::INTERNAL, 'col_001' => DataClassification::RESTRICTED],
+            'field_sensitivities'   => ['col_000' => SpreadsheetDataClassification::INTERNAL, 'col_001' => SpreadsheetDataClassification::RESTRICTED],
             'is_public'             => false,
             'content_fingerprint'   => hash('sha256', 'ceo_salary_row'),
         ]);

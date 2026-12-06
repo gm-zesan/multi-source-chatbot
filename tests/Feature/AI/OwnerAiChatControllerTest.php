@@ -2738,4 +2738,92 @@ class OwnerAiChatControllerTest extends TestCase
             \Carbon\Carbon::setTestNow();
         }
     }
+
+    public function test_round23_cfo_split_regressions_and_fail_closed_workspace(): void
+    {
+        AnalyticsProduct::create([
+            'workspace_id'   => $this->workspace->id,
+            'name'           => 'লিনেন থ্রি-পিস (Linen 3-Piece)',
+            'sku'            => 'LIN-3PC-03',
+            'category'       => 'Clothing',
+            'unit_price'     => 2200,
+            'cost_price'     => 1350,
+            'stock_quantity' => 15,
+            'is_active'      => true,
+        ]);
+        AnalyticsProduct::create([
+            'workspace_id'   => $this->workspace->id,
+            'name'           => 'কটন এম্ব্রয়ডারি কুর্তি (Cotton Kurti)',
+            'sku'            => 'COT-KURTI-02',
+            'category'       => 'General',
+            'unit_price'     => 1800,
+            'cost_price'     => 950,
+            'stock_quantity' => 0,
+            'is_active'      => true,
+        ]);
+        AnalyticsProduct::create([
+            'workspace_id'   => $this->workspace->id,
+            'name'           => 'সিল্ক জামদানি শাড়ি (Silk Jamdani)',
+            'sku'            => 'JAM-SILK-01',
+            'category'       => 'General',
+            'unit_price'     => 4500,
+            'cost_price'     => 2800,
+            'stock_quantity' => 0,
+            'is_active'      => true,
+        ]);
+
+        // Even if LLM agent would return an arbitrary string, all 3 queries stay deterministic (grounded_analytics_tools)
+        \App\AI\Agents\OwnerBusinessAgent::fake(['LLM_SHOULD_NOT_RUN']);
+
+        // 1. HIGH: "কত স্টক রাখব?" routes deterministically to inventory/stock-out/dead-stock + stock advice
+        $stockRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+            'question' => 'কত স্টক রাখব?',
+        ]);
+        $stockRes->assertOk()->assertJsonPath('mode', 'grounded_analytics_tools');
+        $stockAns = (string) $stockRes->json('answer');
+        $this->assertStringContainsString('ইনভেন্টরি, স্টক-আউট ও ডেড স্টক সারাংশ', $stockAns);
+        $this->assertStringContainsString('স্টক পরামর্শ', $stockAns);
+        $this->assertStringNotContainsString('LLM_SHOULD_NOT_RUN', $stockAns);
+
+        // 2. MED: "লিনেনের দাম কত রাখব?" routes deterministically with product facts + pricing advice
+        $priceAdviceRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+            'question' => 'লিনেনের দাম কত রাখব?',
+        ]);
+        $priceAdviceRes->assertOk()->assertJsonPath('mode', 'grounded_analytics_tools');
+        $priceAdviceAns = (string) $priceAdviceRes->json('answer');
+        $this->assertStringContainsString('LIN-3PC-03', $priceAdviceAns);
+        $this->assertStringContainsString('মূল্য নির্ধারণ (Pricing) পরামর্শ', $priceAdviceAns);
+        $this->assertStringNotContainsString('LLM_SHOULD_NOT_RUN', $priceAdviceAns);
+
+        // Specific product stock-holding question still prompts LLM Agent as expected ("জামদানি কি বেশি রাখব?")
+        \App\AI\Agents\OwnerBusinessAgent::fake(['জামদানি রিস্টক করার আগে অর্ডার প্রবাহ যাচাই করুন।']);
+        $specificStockStrategy = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+            'question' => 'জামদানি কি বেশি রাখব?',
+        ]);
+        $specificStockStrategy->assertOk()->assertJsonPath('mode', 'llm_agent');
+
+        // 3. MED: "১০% ডিসকাউন্ট দিলে লিনেনে লাভ কত থাকবে?" stems "লিনেনে" -> Linen only (no whole-catalog dump)
+        $discRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+            'question' => '১০% ডিসকাউন্ট দিলে লিনেনে লাভ কত থাকবে?',
+        ]);
+        $discRes->assertOk()->assertJsonPath('mode', 'grounded_analytics_tools');
+        $discAns = (string) $discRes->json('answer');
+        $this->assertStringContainsString('LIN-3PC-03', $discAns);
+        $this->assertStringContainsString('1,980.00', $discAns);
+        $this->assertStringContainsString('630.00', $discAns);
+        $this->assertStringNotContainsString('COT-KURTI-02', $discAns);
+        $this->assertStringNotContainsString('JAM-SILK-01', $discAns);
+
+        // 4. Zero-Implicit-Tenant Invariant: user with no workspace_id fails closed with 422 (never defaults to workspace 1)
+        $orphanUser = User::create([
+            'name'         => 'No Workspace Owner',
+            'email'        => 'noworkspace.r23@example.com',
+            'password'     => bcrypt('secret123'),
+            'workspace_id' => null,
+        ]);
+        $this->actingAs($orphanUser)
+            ->postJson(route('owner-ai.ask'), ['question' => 'আজকের সেল কত?'])
+            ->assertStatus(422)
+            ->assertJsonPath('status', 'error');
+    }
 }

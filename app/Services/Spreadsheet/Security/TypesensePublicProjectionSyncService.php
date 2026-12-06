@@ -124,7 +124,7 @@ class TypesensePublicProjectionSyncService
         $purgedRecords = 0;
         $purgedFields = [];
 
-        $restrictedRoles = DataClassification::RESTRICTED_ROLES;
+        $restrictedRoles = SpreadsheetDataClassification::RESTRICTED_ROLES;
         $context = ServerControlledContext::forCustomer($workspaceId, ServerControlledContext::CHANNEL_SYSTEM);
 
         foreach ($records as $record) {
@@ -139,7 +139,7 @@ class TypesensePublicProjectionSyncService
                 $role = (string) ($desc['semantic_role'] ?? '');
                 $sens = (string) ($desc['sensitivity'] ?? '');
 
-                if ($sens === DataClassification::RESTRICTED || in_array($role, $restrictedRoles, true)) {
+                if ($sens === SpreadsheetDataClassification::RESTRICTED || in_array($role, $restrictedRoles, true)) {
                     $purgedFields[] = $role;
                     $isTainted = true;
                 }

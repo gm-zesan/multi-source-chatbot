@@ -58,7 +58,6 @@ All dashboard routes reside under the `/dashboard` prefix and require the `auth`
     │
     ├── /users (UserController Resource)
     ├── /roles (RoleController Resource)
-    ├── /assign-roles (AssignRoleController Resource)
     └── /message (ContactFormController)
 ```
 

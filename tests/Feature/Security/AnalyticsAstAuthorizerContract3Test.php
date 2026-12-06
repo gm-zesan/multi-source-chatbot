@@ -10,7 +10,7 @@ use App\Services\Analytics\DTOs\Contract3\PreparedQueryArtifact;
 use App\Services\Spreadsheet\Relationships\DTOs\DiscoveredRelationshipEdge;
 use App\Services\Spreadsheet\Relationships\DTOs\SpreadsheetRelationshipGraph;
 use App\Services\Spreadsheet\Security\AnalyticsAstAuthorizer;
-use App\Services\Spreadsheet\Security\DataClassification;
+use App\Services\Spreadsheet\Security\SpreadsheetDataClassification;
 use App\Services\Spreadsheet\Security\Exceptions\UnauthorizedDataAccessException;
 use App\Services\Spreadsheet\Security\ServerControlledContext;
 use Tests\TestCase;
@@ -202,28 +202,28 @@ class AnalyticsAstAuthorizerContract3Test extends TestCase
                 'original_header'   => 'amount',
                 'normalized_header' => 'amount',
                 'semantic_role'     => 'amount',
-                'sensitivity'       => DataClassification::PUBLIC,
+                'sensitivity'       => SpreadsheetDataClassification::PUBLIC,
             ],
             'name' => [
                 'source_column_id'  => 'col_name',
                 'original_header'   => 'name',
                 'normalized_header' => 'name',
                 'semantic_role'     => 'name',
-                'sensitivity'       => DataClassification::PUBLIC,
+                'sensitivity'       => SpreadsheetDataClassification::PUBLIC,
             ],
             'cust_id' => [
                 'source_column_id'  => 'col_cust_id',
                 'original_header'   => 'cust_id',
                 'normalized_header' => 'cust_id',
                 'semantic_role'     => 'foreign_key',
-                'sensitivity'       => DataClassification::PUBLIC,
+                'sensitivity'       => SpreadsheetDataClassification::PUBLIC,
             ],
             'id' => [
                 'source_column_id'  => 'col_id',
                 'original_header'   => 'id',
                 'normalized_header' => 'id',
                 'semantic_role'     => 'primary_key',
-                'sensitivity'       => DataClassification::PUBLIC,
+                'sensitivity'       => SpreadsheetDataClassification::PUBLIC,
             ],
         ];
 
@@ -259,7 +259,7 @@ class AnalyticsAstAuthorizerContract3Test extends TestCase
                 'source_column_id' => 'purchase_cost',
                 'original_header'  => 'Purchase Cost',
                 'semantic_role'    => 'financial_metric',
-                'sensitivity'      => DataClassification::RESTRICTED, // Restricted!
+                'sensitivity'      => SpreadsheetDataClassification::RESTRICTED, // Restricted!
             ],
         ];
 
@@ -409,7 +409,7 @@ class AnalyticsAstAuthorizerContract3Test extends TestCase
                 'original_header'   => 'Base Salary',
                 'normalized_header' => 'base_salary',
                 'semantic_role'     => 'salary',
-                'sensitivity'       => DataClassification::RESTRICTED,
+                'sensitivity'       => SpreadsheetDataClassification::RESTRICTED,
             ],
         ];
 
@@ -447,7 +447,7 @@ class AnalyticsAstAuthorizerContract3Test extends TestCase
                 'original_header'   => 'Base Salary',
                 'normalized_header' => 'base_salary',
                 'semantic_role'     => 'salary',
-                'sensitivity'       => DataClassification::RESTRICTED,
+                'sensitivity'       => SpreadsheetDataClassification::RESTRICTED,
             ],
         ];
 
@@ -485,7 +485,7 @@ class AnalyticsAstAuthorizerContract3Test extends TestCase
                 'original_header'   => 'Net Profit',
                 'normalized_header' => 'net_profit',
                 'semantic_role'     => 'profit',
-                'sensitivity'       => DataClassification::RESTRICTED,
+                'sensitivity'       => SpreadsheetDataClassification::RESTRICTED,
             ],
         ];
 
@@ -523,7 +523,7 @@ class AnalyticsAstAuthorizerContract3Test extends TestCase
                 'original_header'   => 'Net Profit',
                 'normalized_header' => 'net_profit',
                 'semantic_role'     => 'profit',
-                'sensitivity'       => DataClassification::RESTRICTED,
+                'sensitivity'       => SpreadsheetDataClassification::RESTRICTED,
             ],
         ];
 
@@ -561,7 +561,7 @@ class AnalyticsAstAuthorizerContract3Test extends TestCase
                 'original_header'   => 'Item Name',
                 'normalized_header' => 'item_name',
                 'semantic_role'     => 'product_name',
-                'sensitivity'       => DataClassification::PUBLIC,
+                'sensitivity'       => SpreadsheetDataClassification::PUBLIC,
             ],
         ];
 
@@ -599,7 +599,7 @@ class AnalyticsAstAuthorizerContract3Test extends TestCase
                 'original_header'   => 'Purchase Cost',
                 'normalized_header' => 'purchase_cost',
                 'semantic_role'     => 'purchase_cost',
-                'sensitivity'       => DataClassification::RESTRICTED,
+                'sensitivity'       => SpreadsheetDataClassification::RESTRICTED,
             ],
         ];
 
@@ -644,7 +644,7 @@ class AnalyticsAstAuthorizerContract3Test extends TestCase
                     'original_header'  => 'id',
                     'normalized_header'=> 'id',
                     'semantic_role'    => 'id',
-                    'sensitivity'      => DataClassification::PUBLIC,
+                    'sensitivity'      => SpreadsheetDataClassification::PUBLIC,
                 ],
             ],
             graph: null,
@@ -673,14 +673,14 @@ class AnalyticsAstAuthorizerContract3Test extends TestCase
                 'original_header'   => 'Item',
                 'normalized_header' => 'item',
                 'semantic_role'     => 'item',
-                'sensitivity'       => DataClassification::PUBLIC,
+                'sensitivity'       => SpreadsheetDataClassification::PUBLIC,
             ],
             'cost' => [
                 'source_column_id'  => 'col_cost',
                 'original_header'   => 'Cost',
                 'normalized_header' => 'cost',
                 'semantic_role'     => 'purchase_cost',
-                'sensitivity'       => DataClassification::RESTRICTED,
+                'sensitivity'       => SpreadsheetDataClassification::RESTRICTED,
             ],
         ];
 
@@ -725,7 +725,7 @@ class AnalyticsAstAuthorizerContract3Test extends TestCase
                         'original_header'   => 'Safe Col',
                         'normalized_header' => 'safe_col',
                         'semantic_role'     => 'safe',
-                        'sensitivity'       => DataClassification::PUBLIC,
+                        'sensitivity'       => SpreadsheetDataClassification::PUBLIC,
                     ],
                 ],
                 graph: null,
@@ -759,7 +759,7 @@ class AnalyticsAstAuthorizerContract3Test extends TestCase
         try {
             $this->authorizer->authorizePreparedQuery(
                 artifact: $artifact,
-                sourceDescriptors: ['id' => ['source_column_id' => 'id', 'original_header' => 'id', 'normalized_header' => 'id', 'semantic_role' => 'id', 'sensitivity' => DataClassification::PUBLIC]],
+                sourceDescriptors: ['id' => ['source_column_id' => 'id', 'original_header' => 'id', 'normalized_header' => 'id', 'semantic_role' => 'id', 'sensitivity' => SpreadsheetDataClassification::PUBLIC]],
                 graph: null,
                 context: $contextMismatch,
                 secretKey: $this->secretKey

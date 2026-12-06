@@ -9,7 +9,7 @@ use App\AI\Contracts\ToolInterface;
 use App\AI\DTOs\AgentContext;
 use App\AI\DTOs\ToolResult;
 use App\AI\Exceptions\UnauthorizedToolException;
-use App\Services\Spreadsheet\Security\DataClassification;
+use App\Services\Spreadsheet\Security\SpreadsheetDataClassification;
 use App\Services\Spreadsheet\Security\DataProjectionPolicy;
 use Illuminate\Support\Facades\Log;
 
@@ -360,8 +360,8 @@ class ToolAuthorizationPolicy
             if ($category !== self::SENSITIVITY_PUBLIC) {
                 return true;
             }
-            $classification = DataClassification::classifyRole($normalized);
-            return $classification !== DataClassification::PUBLIC;
+            $classification = SpreadsheetDataClassification::classifyRole($normalized);
+            return $classification !== SpreadsheetDataClassification::PUBLIC;
         }
 
         // Dual Financial & HR category: CONJUNCTIVE permission check (requires BOTH!)

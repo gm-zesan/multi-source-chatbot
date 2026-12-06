@@ -477,7 +477,7 @@ class CustomerSupportService
 
         // Automated AI Lead Classification & Executive Summary
         try {
-            app(\App\Services\AI\LeadIntelligenceService::class)->classifyAndTagConversation(
+            app(\App\AI\Orchestration\LeadIntelligenceService::class)->classifyAndTagConversation(
                 conversation: $conversation,
                 force: true,
             );

@@ -13,7 +13,7 @@ use App\Models\Role;
 use App\Models\SpreadsheetImportJob;
 use App\Models\User;
 use App\Models\Workspace;
-use App\Services\Spreadsheet\Security\DataClassification;
+use App\Services\Spreadsheet\Security\SpreadsheetDataClassification;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -299,7 +299,7 @@ class SuperAdminUnrestrictedAccessTest extends TestCase
                         'original_header'    => 'Product',
                         'suggested_category' => 'entity_name',
                         'semantic_role'      => 'product_name',
-                        'sensitivity'        => DataClassification::PUBLIC,
+                        'sensitivity'        => SpreadsheetDataClassification::PUBLIC,
                     ],
                     'col_001' => [
                         'source_column_id'   => 'col_001',
@@ -307,7 +307,7 @@ class SuperAdminUnrestrictedAccessTest extends TestCase
                         'original_header'    => 'Selling Price',
                         'suggested_category' => 'amount',
                         'semantic_role'      => 'selling_price',
-                        'sensitivity'        => DataClassification::PUBLIC,
+                        'sensitivity'        => SpreadsheetDataClassification::PUBLIC,
                     ],
                     'col_002' => [
                         'source_column_id'   => 'col_002',
@@ -315,7 +315,7 @@ class SuperAdminUnrestrictedAccessTest extends TestCase
                         'original_header'    => 'Purchase Cost',
                         'suggested_category' => 'amount',
                         'semantic_role'      => 'purchase_cost',
-                        'sensitivity'        => DataClassification::RESTRICTED,
+                        'sensitivity'        => SpreadsheetDataClassification::RESTRICTED,
                     ],
                 ],
             ]);

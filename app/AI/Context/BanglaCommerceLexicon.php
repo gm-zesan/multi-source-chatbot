@@ -68,7 +68,7 @@ final class BanglaCommerceLexicon
     public static function banglaInflectionSuffixes(): array
     {
         return [
-            'গুলোর', 'গুলো', 'টার', 'টির', 'ের', 'তে', 'টা', 'টি', 'র', 'কে', 'এ',
+            'গুলোর', 'গুলির', 'গুলো', 'গুলি', 'টার', 'টির', 'ের', 'তে', 'য়ে', 'টা', 'টি', 'কে', 'এ', 'য়', 'র', 'ে',
         ];
     }
 

@@ -1,12 +1,13 @@
 # AGENT.md — Engineering Standards & Operational Protocols
 
-> **Mandatory Agent Protocol**: Every autonomous coding agent or developer working in this repository **MUST** read all six core architecture documents before modifying code:
-> 1. [`/docs/01_PRD.md`](file:///Users/zesan/Desktop/Entrepreneurs_Automation/multi-source-chatbot/docs/01_PRD.md)
-> 2. [`/docs/02_AppFlow.md`](file:///Users/zesan/Desktop/Entrepreneurs_Automation/multi-source-chatbot/docs/02_AppFlow.md)
-> 3. [`/docs/03_UI_Spec.md`](file:///Users/zesan/Desktop/Entrepreneurs_Automation/multi-source-chatbot/docs/03_UI_Spec.md)
-> 4. [`/docs/04_TRD.md`](file:///Users/zesan/Desktop/Entrepreneurs_Automation/multi-source-chatbot/docs/04_TRD.md)
-> 5. [`/docs/05_Schema.md`](file:///Users/zesan/Desktop/Entrepreneurs_Automation/multi-source-chatbot/docs/05_Schema.md)
-> 6. [`/docs/06_Plan.md`](file:///Users/zesan/Desktop/Entrepreneurs_Automation/multi-source-chatbot/docs/06_Plan.md)
+> **Mandatory Agent Protocol**: Before modifying code, read the core active repository documentation:
+> 1. [`/docs/README.md`](file:///Users/zesan/Desktop/Entrepreneurs_Automation/multi-source-chatbot/docs/README.md) (Master index: Current vs Archive)
+> 2. [`/docs/architecture/CURRENT_RUNTIME.md`](file:///Users/zesan/Desktop/Entrepreneurs_Automation/multi-source-chatbot/docs/architecture/CURRENT_RUNTIME.md) (Customer path, CFO path, and LLM entry points)
+> 3. [`/docs/00_PRODUCT_SCOPE_AND_ENGINEERING_BOUNDARIES.md`](file:///Users/zesan/Desktop/Entrepreneurs_Automation/multi-source-chatbot/docs/00_PRODUCT_SCOPE_AND_ENGINEERING_BOUNDARIES.md)
+> 4. [`/docs/01_PRD.md`](file:///Users/zesan/Desktop/Entrepreneurs_Automation/multi-source-chatbot/docs/01_PRD.md)
+> 5. [`/docs/02_AppFlow.md`](file:///Users/zesan/Desktop/Entrepreneurs_Automation/multi-source-chatbot/docs/02_AppFlow.md)
+> 6. [`/docs/04_TRD.md`](file:///Users/zesan/Desktop/Entrepreneurs_Automation/multi-source-chatbot/docs/04_TRD.md)
+> 7. [`/docs/05_Schema.md`](file:///Users/zesan/Desktop/Entrepreneurs_Automation/multi-source-chatbot/docs/05_Schema.md)
 
 ---
 
@@ -21,8 +22,8 @@
    - Never rely solely on high-level route group middleware. DataTables AJAX dispatchers and sub-actions must explicitly check resource permissions (`faq.view`, `knowledge_document.view`, etc.) and return HTTP 403 on failure.
 4. **No Unsanctioned Schema Mutations**:
    - Never modify database schemas, create migrations, or run destructive artisan commands (`migrate:fresh`, `db:wipe`) unless explicitly commanded by the user.
-5. **Continuous Plan Maintenance**:
-   - After completing any implementation or refactoring task, update [`/docs/06_Plan.md`](file:///Users/zesan/Desktop/Entrepreneurs_Automation/multi-source-chatbot/docs/06_Plan.md) to reflect the new state, verification tests, and evidence.
+5. **Keep Runtime Docs Current**:
+   - After changing AI routing, config contracts, or folder architecture, update [`/docs/architecture/CURRENT_RUNTIME.md`](file:///Users/zesan/Desktop/Entrepreneurs_Automation/multi-source-chatbot/docs/architecture/CURRENT_RUNTIME.md) or [`/docs/README.md`](file:///Users/zesan/Desktop/Entrepreneurs_Automation/multi-source-chatbot/docs/README.md) to match verified code.
 
 ---
 

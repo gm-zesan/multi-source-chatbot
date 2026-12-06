@@ -78,7 +78,7 @@ class AnalyticsAstAuthorizer
                         message: "Wildcard '*' projection blocked: schema contains unverified or empty descriptor metadata.",
                         field: '*',
                         role: 'wildcard',
-                        sensitivity: DataClassification::RESTRICTED,
+                        sensitivity: SpreadsheetDataClassification::RESTRICTED,
                         purpose: $context->purpose,
                     );
                 }
@@ -87,7 +87,7 @@ class AnalyticsAstAuthorizer
                     $arr = $desc instanceof SourceColumnDescriptor ? $desc->toArray() : (array) $desc;
                     $colId = (string) ($arr['source_column_id'] ?? '*');
                     $role = (string) ($arr['semantic_role'] ?? 'custom_attribute');
-                    $sensitivity = (string) ($arr['sensitivity'] ?? DataClassification::RESTRICTED);
+                    $sensitivity = (string) ($arr['sensitivity'] ?? SpreadsheetDataClassification::RESTRICTED);
                     $header = (string) ($arr['original_header'] ?? '*');
 
                     if (! $this->policy->canProjectField($colId, $role, $sensitivity, $context, $header)) {
@@ -124,7 +124,7 @@ class AnalyticsAstAuthorizer
                 if ($matchedDescriptor !== null) {
                     $colId = (string) ($matchedDescriptor['source_column_id'] ?? $resolvedTarget);
                     $role = (string) ($matchedDescriptor['semantic_role'] ?? 'custom_attribute');
-                    $sensitivity = (string) ($matchedDescriptor['sensitivity'] ?? DataClassification::RESTRICTED);
+                    $sensitivity = (string) ($matchedDescriptor['sensitivity'] ?? SpreadsheetDataClassification::RESTRICTED);
                     $header = (string) ($matchedDescriptor['original_header'] ?? $resolvedTarget);
 
                     if (! $this->policy->canProjectField($colId, $role, $sensitivity, $context, $header)) {
@@ -149,7 +149,7 @@ class AnalyticsAstAuthorizer
                         message: "Access denied: Query references unknown or unmapped column '{$identifier}'. Unmapped columns are denied by default under fail-closed authorization policy.",
                         field: $identifier,
                         role: $identifier,
-                        sensitivity: DataClassification::RESTRICTED,
+                        sensitivity: SpreadsheetDataClassification::RESTRICTED,
                         purpose: $context->purpose,
                     );
                 }
@@ -475,7 +475,7 @@ class AnalyticsAstAuthorizer
                     $resolvedOperand = $aliasGraph[$operand] ?? $operand;
                     $desc = $this->findDescriptor($resolvedOperand, $descriptorIndex);
                     $role = $desc ? ($desc['semantic_role'] ?? $resolvedOperand) : $resolvedOperand;
-                    $sensitivity = $desc ? ($desc['sensitivity'] ?? DataClassification::RESTRICTED) : DataClassification::classifyRole($resolvedOperand);
+                    $sensitivity = $desc ? ($desc['sensitivity'] ?? SpreadsheetDataClassification::RESTRICTED) : SpreadsheetDataClassification::classifyRole($resolvedOperand);
 
                     if ($this->policy->isFinancialCostRole($role) && ! $context->hasPermission('analytics.view_margins')) {
                         throw new UnauthorizedDataAccessException(
@@ -496,14 +496,14 @@ class AnalyticsAstAuthorizer
      */
     private function checkRawIdentifierRestrictions(string $identifier, ServerControlledContext $context): void
     {
-        $classified = DataClassification::classifyRole($identifier);
-        if ($classified === DataClassification::RESTRICTED) {
+        $classified = SpreadsheetDataClassification::classifyRole($identifier);
+        if ($classified === SpreadsheetDataClassification::RESTRICTED) {
             if ($this->policy->isFinancialCostRole($identifier) && ! $context->hasPermission('analytics.view_margins')) {
                 throw new UnauthorizedDataAccessException(
                     message: "Access denied: Query references restricted financial term '{$identifier}' without 'analytics.view_margins' permission.",
                     field: $identifier,
                     role: $identifier,
-                    sensitivity: DataClassification::RESTRICTED,
+                    sensitivity: SpreadsheetDataClassification::RESTRICTED,
                     purpose: $context->purpose,
                 );
             }
@@ -513,7 +513,7 @@ class AnalyticsAstAuthorizer
                     message: "Access denied: Query references restricted workforce term '{$identifier}' without 'hr.view_salaries' permission.",
                     field: $identifier,
                     role: $identifier,
-                    sensitivity: DataClassification::RESTRICTED,
+                    sensitivity: SpreadsheetDataClassification::RESTRICTED,
                     purpose: $context->purpose,
                 );
             }
@@ -523,7 +523,7 @@ class AnalyticsAstAuthorizer
                     message: "Access denied: Query references restricted clinical PHI term '{$identifier}' without 'medical.view_phi' permission.",
                     field: $identifier,
                     role: $identifier,
-                    sensitivity: DataClassification::RESTRICTED,
+                    sensitivity: SpreadsheetDataClassification::RESTRICTED,
                     purpose: $context->purpose,
                 );
             }

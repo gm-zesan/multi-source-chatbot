@@ -10,7 +10,7 @@ namespace App\Services\Spreadsheet\Security;
  * Enforces field sensitivity tiers and fail-closed privacy classification.
  * All unclassified, custom, or ambiguous fields default to RESTRICTED.
  */
-final class DataClassification
+final class SpreadsheetDataClassification
 {
     public const PUBLIC = 'public';
     public const INTERNAL = 'internal';
