@@ -21,9 +21,25 @@
         max-width: 100%;
         overflow-x: auto;
         -webkit-overflow-scrolling: touch;
+        scrollbar-width: thin;
+        scrollbar-color: rgba(56, 189, 248, 0.55) rgba(148, 163, 184, 0.22);
         margin: 0.5rem 0;
         border-radius: 0.5rem;
         border: 1px solid rgba(148, 163, 184, 0.35);
+    }
+    .cfo-md-table-wrap::-webkit-scrollbar {
+        height: 7px;
+    }
+    .cfo-md-table-wrap::-webkit-scrollbar-track {
+        background: rgba(148, 163, 184, 0.22);
+        border-radius: 9999px;
+    }
+    .cfo-md-table-wrap::-webkit-scrollbar-thumb {
+        background: rgba(56, 189, 248, 0.55);
+        border-radius: 9999px;
+    }
+    .cfo-md-table-wrap::-webkit-scrollbar-thumb:hover {
+        background: rgba(56, 189, 248, 0.8);
     }
     .cfo-md-table {
         width: max-content;

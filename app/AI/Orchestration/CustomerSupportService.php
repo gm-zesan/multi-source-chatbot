@@ -1985,7 +1985,7 @@ PROMPT;
      */
     public function isProductOrInventoryQuery(string $query): bool
     {
-        return (bool) preg_match('/(?:^|[^\p{L}\p{N}])(?:(?:ki\s*ki|কি\s*কি|kono|কোনো|কোন)\s+[\p{L}\p{N}\-_]+(?:\s+[\p{L}\p{N}\-_]+)?\s+(?:ache|pawa\s*jabe|available|আছে|পাওয়া\s*যাবে)|[\p{L}\p{N}\-_]+\s+(?:ache\s*kina|pawa\s*jabe|pawa\s*jay|available\s*ache|আছে\s*কিনা|পাওয়া\s*যাবে|পাওয়া\s*যায়)|product|প্রোডাক্ট|পণ্য|আইটেম|item|items|stock|স্টক|দাম|price|dam|মূল্য|cost|rate|available|এভেইলেবল|upload|file|sheet|excel|inventory|ইনভেনটরি|catalog|ক্যাটালগ|collection|কালেকশন|tell\s*me\s*about|do\s*you\s*have|sale|sell|সেল|বিক্রি|kinte|kinbo|buy|purchase|কেনা|কিনতে)(?:$|[^\p{L}\p{N}])/ui', $query);
+        return (bool) preg_match('/(?:^|[^\p{L}\p{N}])(?:(?:ki\s*ki|কি\s*কি|kono|কোনো|কোন)\s+[\p{L}\p{N}\-_]+(?:\s+[\p{L}\p{N}\-_]+)?\s+(?:ache|pawa\s*jabe|available|আছে|পাওয়া\s*যাবে)|[\p{L}\p{N}\-_]+\s+(?:ache(?:\s*kina)?|pawa\s*jabe|pawa\s*jay|available(?:\s*ache)?|আছে(?:\s*কিনা)?|পাওয়া\s*যাবে|পাওয়া\s*যায়|পাওয়া\s*যাবে|পাওয়া\s*যায়)|product|প্রোডাক্ট|পণ্য|আইটেম|item|items|stock|স্টক|দাম|price|dam|মূল্য|cost|rate|available|এভেইলেবল|upload|file|sheet|excel|inventory|ইনভেনটরি|catalog|ক্যাটালগ|collection|কালেকশন|tell\s*me\s*about|do\s*you\s*have|sale|sell|সেল|বিক্রি|kinte|kinbo|buy|purchase|কেনা|কিনতে|linnen|linen|kurtti|kurtis|kurti|jamdani|saree|sarees|sharee|sharees|লিনেন|কুর্তি|জামদানি|শাড়ি|শাড়ি)(?:$|[^\p{L}\p{N}])/ui', $query);
     }
 
     /**

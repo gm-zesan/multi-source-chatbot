@@ -672,9 +672,60 @@ class SemanticAnswerabilityGateTest extends TestCase
         }
 
         // In-catalog product availability probes matching FAQ tokens/bilingual equivalents must pass as CONFIDENT
-        foreach (['do you sell kurti?', 'do you sell jamdani?', 'do you sell linen?', 'do you sell sarees?', 'কুর্তি বিক্রি করেন?'] as $inCatalogQ) {
+        foreach (['do you sell kurti?', 'do you sell kurtis?', 'kurtti ache?', 'linnen ache?', 'do you sell jamdani?', 'do you sell linen?', 'do you sell sarees?', 'কুর্তি বিক্রি করেন?', 'লিনেন আছে?', 'জামদানি শাড়ি আছে?'] as $inCatalogQ) {
             $decision = $this->gate->evaluate($inCatalogQ, new Collection([$catalogHit, $rivalHit]), null, workspaceId: 1);
             $this->assertTrue($decision->isConfident(), "Expected {$inCatalogQ} to be confident");
+        }
+    }
+
+    public function test_round22_typo_tolerance_ambiguous_price_unaligned_gift_wrap_and_out_of_kb_topics(): void
+    {
+        $deliveryHit = $this->createFakeHit(
+            score: 0.44,
+            docType: 'faq',
+            question: 'ডেলিভারি চার্জ কত?',
+            answer: 'ঢাকার ভেতরে ডেলিভারি চার্জ ৭০ টাকা এবং ঢাকার বাইরে ১৩০ টাকা।',
+            workspaceId: 1,
+            semanticScore: 0.42,
+            keywordScore: 0.25,
+            matchType: 'hybrid',
+        );
+        $giftWrapNoise = $this->createFakeHit(
+            score: 0.43,
+            docType: 'faq',
+            question: 'Do you offer gift wrapping?',
+            answer: 'Yes, premium gift wrapping is available on request.',
+            workspaceId: 1,
+            semanticScore: 0.43,
+            keywordScore: 0.0,
+            matchType: 'hybrid',
+        );
+        $returnHit = $this->createFakeHit(
+            score: 0.44,
+            docType: 'faq',
+            question: 'রিটার্ন নীতিমালা কী?',
+            answer: 'পণ্য ডেলিভারির ৩ দিনের মধ্যে ফেরত দেওয়া যাবে।',
+            workspaceId: 1,
+            semanticScore: 0.42,
+            keywordScore: 0.28,
+            matchType: 'hybrid',
+        );
+
+        // 1. Typo & short policy queries ("delivary charg dhaka tey koto?", "return policy ta ki?") stay CONFIDENT despite unaligned Gift Wrap noise
+        $typoDec = $this->gate->evaluate('delivary charg dhaka tey koto?', new Collection([$deliveryHit, $giftWrapNoise]), null, workspaceId: 1);
+        $this->assertTrue($typoDec->isConfident(), 'Typo query delivary charg dhaka tey koto? should stay confident');
+
+        $shortReturnDec = $this->gate->evaluate('return policy ta ki?', new Collection([$returnHit, $giftWrapNoise]), null, workspaceId: 1);
+        $this->assertTrue($shortReturnDec->isConfident(), 'Short return policy query should stay confident despite tied Gift Wrap noise');
+
+        // 2. Underspecified standalone price query ("dam koto?") triggers AMBIGUOUS
+        $ambigPrice = $this->gate->evaluate('dam koto?', new Collection([$giftWrapNoise]), null, workspaceId: 1);
+        $this->assertTrue($ambigPrice->isAmbiguous());
+
+        // 3. Out-of-KB specific topic queries (bKash, কিস্তি, Daraz, Bitcoin) against Gift Wrap/Delivery fail closed as UNANSWERABLE
+        foreach (['bKash e payment nen?', 'কিস্তিতে কেনা যাবে?', 'Daraz এ দাম কত?', 'bitcoin accepted?'] as $ookbQ) {
+            $res = $this->gate->evaluate($ookbQ, new Collection([$giftWrapNoise, $deliveryHit]), null, workspaceId: 1);
+            $this->assertTrue($res->isUnanswerable(), "Out-of-KB query '{$ookbQ}' must be unanswerable");
         }
     }
 }

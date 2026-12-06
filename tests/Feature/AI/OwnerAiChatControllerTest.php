@@ -2585,4 +2585,157 @@ class OwnerAiChatControllerTest extends TestCase
             \Carbon\Carbon::setTestNow();
         }
     }
+
+    public function test_round22_nfd_farewells_since_from_dates_gotomash_eibar_linen_barale_and_blank_history(): void
+    {
+        \Carbon\Carbon::setTestNow(\Carbon\Carbon::parse('2026-12-06 14:00:00', 'Asia/Dhaka'));
+
+        $this->seed([\Database\Seeders\PermissionSeeder::class, \Database\Seeders\RoleSeeder::class]);
+        $this->owner->syncRoles([\App\Enums\RoleEnum::ADMIN->value]);
+
+        try {
+            \App\Models\AnalyticsProduct::create([
+                'workspace_id'   => $this->workspace->id,
+                'name'           => 'লিনেন থ্রি-পিস (Linen 3-Piece)',
+                'sku'            => 'LIN-3PC-03',
+                'category'       => 'Clothing',
+                'unit_price'     => 2200,
+                'cost_price'     => 1350,
+                'stock_quantity' => 15,
+                'is_active'      => true,
+            ]);
+
+            $novWo = \App\Models\WorkspaceOrder::create([
+                'workspace_id'  => $this->workspace->id,
+                'order_number'  => 'ORD-R22-NOV',
+                'customer_name' => 'Buyer Nov',
+                'status'        => 'pending',
+                'order_amount'  => 1800,
+                'delivery_fee'  => 70,
+                'source'        => 'website',
+            ]);
+            \Illuminate\Support\Facades\DB::table('workspace_orders')
+                ->where('id', $novWo->id)
+                ->update(['created_at' => '2026-11-25 11:00:00', 'updated_at' => '2026-11-25 11:00:00']);
+
+            foreach (['ORD-R22-DEC01' => '2026-12-01 10:00:00', 'ORD-R22-DEC03' => '2026-12-03 15:00:00'] as $num => $ts) {
+                $wo = \App\Models\WorkspaceOrder::create([
+                    'workspace_id'  => $this->workspace->id,
+                    'order_number'  => $num,
+                    'customer_name' => 'Buyer ' . $num,
+                    'status'        => 'pending',
+                    'order_amount'  => 2200,
+                    'delivery_fee'  => 70,
+                    'source'        => 'website',
+                ]);
+                \Illuminate\Support\Facades\DB::table('workspace_orders')
+                    ->where('id', $wo->id)
+                    ->update(['created_at' => $ts, 'updated_at' => $ts]);
+            }
+
+            // 1. Decomposed NFD Bangla farewell + Banglish variants hit grounded_greeting fast-path
+            foreach (["বিদ\u{09BE}য\u{09BC}", 'tata', 'bye bye', 'ok bye', 'allah hafez', 'good bye'] as $farewellQ) {
+                $res = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), ['question' => $farewellQ]);
+                $res->assertOk()->assertJsonPath('mode', 'grounded_greeting');
+            }
+
+            // 2. "orders since 1 December" & "orders from 1 December" span 2026-12-01 .. 2026-12-06 (2 orders, not single-day 1)
+            foreach (['orders since 1 December', 'orders from 1 December'] as $sinceQ) {
+                $res = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), ['question' => $sinceQ]);
+                $res->assertOk()->assertJsonPath('mode', 'grounded_analytics_tools');
+                $ans = (string) $res->json('answer');
+                $this->assertStringContainsString('2026-12-01 থেকে 2026-12-06', $ans);
+                $this->assertStringContainsString('মোট অর্ডার (সব স্ট্যাটাস মিলিয়ে):** 2 টি', $ans);
+            }
+
+            // 3. "gotomash koyta order?" -> last_month (1) & "eibar koyta order?" -> this_month (2) without DLP lock
+            $gotoRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), ['question' => 'gotomash koyta order?']);
+            $gotoRes->assertOk()->assertJsonPath('mode', 'grounded_analytics_tools');
+            $this->assertStringContainsString('গত মাসের (2026-11-01 থেকে 2026-11-30)', (string) $gotoRes->json('answer'));
+            $this->assertStringContainsString('মোট অর্ডার (সব স্ট্যাটাস মিলিয়ে):** 1 টি', (string) $gotoRes->json('answer'));
+
+            $eibarRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), ['question' => 'eibar koyta order?']);
+            $eibarRes->assertOk()->assertJsonPath('mode', 'grounded_analytics_tools');
+            $this->assertStringContainsString('এই মাসের (2026-12-01 থেকে 2026-12-06)', (string) $eibarRes->json('answer'));
+            $this->assertStringContainsString('মোট অর্ডার (সব স্ট্যাটাস মিলিয়ে):** 2 টি', (string) $eibarRes->json('answer'));
+
+            // 4. "linen er dam barale ki hobe?" matches Linen 3-Piece specifically & ignores blank history entries server-side
+            \App\AI\Agents\OwnerBusinessAgent::fake(fn () => '');
+            $linenBarale = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+                'question' => 'linen er dam barale ki hobe?',
+                'history'  => [
+                    ['role' => 'assistant', 'text' => ''],
+                    ['role' => 'user', 'text' => 'hi'],
+                ],
+            ]);
+            $linenBarale->assertOk()->assertJsonPath('mode', 'grounded_analytics_tools');
+            $linenAns = (string) $linenBarale->json('answer');
+            $this->assertStringContainsString('মূল্য নির্ধারণ (Pricing) পরামর্শ — লিনেন থ্রি-পিস', $linenAns);
+            $this->assertStringContainsString('BDT 2,350', $linenAns);
+
+            // 5. Real DB AnalyticsProduct matching in SemanticAnswerabilityGate even when KB lacks product FAQs (only Gift wrap + Delivery)
+            \App\Models\AnalyticsProduct::create([
+                'workspace_id'   => $this->workspace->id,
+                'name'           => 'কটন এম্ব্রয়ডারি কুর্তি (Cotton Kurti)',
+                'sku'            => 'COT-KURTI-02',
+                'category'       => 'General',
+                'unit_price'     => 1800,
+                'cost_price'     => 950,
+                'stock_quantity' => 0,
+                'is_active'      => true,
+            ]);
+            \App\Models\AnalyticsProduct::create([
+                'workspace_id'   => $this->workspace->id,
+                'name'           => 'সিল্ক জামদানি শাড়ি (Silk Jamdani)',
+                'sku'            => 'JAM-SILK-01',
+                'category'       => 'General',
+                'unit_price'     => 4500,
+                'cost_price'     => 2800,
+                'stock_quantity' => 0,
+                'is_active'      => true,
+            ]);
+
+            $giftFaq = (new \App\Models\FAQ())->forceFill([
+                'id'            => 1,
+                'workspace_id'  => $this->workspace->id,
+                'question'      => 'Gift wrap?',
+                'answer'        => 'Gift wrap available.',
+                'document_type' => 'faq',
+                'is_active'     => true,
+            ]);
+            $delivFaq = (new \App\Models\FAQ())->forceFill([
+                'id'            => 2,
+                'workspace_id'  => $this->workspace->id,
+                'question'      => 'Delivery?',
+                'answer'        => '70 BDT Dhaka.',
+                'document_type' => 'faq',
+                'is_active'     => true,
+            ]);
+            $giftHit = new \App\Services\FAQ\FAQSearchResult(
+                faq: $giftFaq,
+                semanticScore: 0.43,
+                keywordScore: 0.0,
+                finalScore: 0.43,
+                matchType: 'hybrid',
+            );
+            $delivHit = new \App\Services\FAQ\FAQSearchResult(
+                faq: $delivFaq,
+                semanticScore: 0.42,
+                keywordScore: 0.0,
+                finalScore: 0.42,
+                matchType: 'hybrid',
+            );
+            $gate = app(\App\AI\Guards\SemanticAnswerabilityGate::class);
+            $kbHits = new \Illuminate\Database\Eloquent\Collection([$giftHit, $delivHit]);
+
+            foreach (['do you sell kurtis?', 'kurtti ache?', 'linnen ache?', 'do you sell sarees?', 'কুর্তি বিক্রি করেন?', 'লিনেন আছে?', 'জামদানি শাড়ি আছে?'] as $prodQ) {
+                $this->assertTrue($gate->evaluate($prodQ, $kbHits, null, $this->workspace->id)->isConfident(), "Expected DB catalog match confident for: {$prodQ}");
+            }
+            foreach (['Do you sell laptops?', 'আপনারা কি ল্যাপটপ বিক্রি করেন?', 'মোবাইল ফোন বিক্রি করেন?', 'do you sell shoes?'] as $nonProdQ) {
+                $this->assertTrue($gate->evaluate($nonProdQ, $kbHits, null, $this->workspace->id)->isUnanswerable(), "Expected unanswerable for off-catalog: {$nonProdQ}");
+            }
+        } finally {
+            \Carbon\Carbon::setTestNow();
+        }
+    }
 }

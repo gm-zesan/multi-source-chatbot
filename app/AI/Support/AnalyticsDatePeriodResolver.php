@@ -97,13 +97,13 @@ class AnalyticsDatePeriodResolver
         }
 
         // E. THIS MONTH (1st of month to Today)
-        if ($periodArg === 'this_month' || preg_match('/(?:এই\s*মাস|চলতি\s*মাস|this\s*month)/ui', $lower)) {
+        if ($periodArg === 'this_month' || preg_match('/(?:এই\s*মাস|চলতি\s*মাস|this\s*month|\b(?:ei\s*mash(?:e|er)?|eimash(?:e|er)?|cholti\s*mash(?:e|er)?|eibar)\b)/ui', $lower)) {
             $startMonth = $now->copy()->startOfMonth();
             return [$startMonth, $now->copy()->endOfDay(), 'এই মাসের (' . $startMonth->toDateString() . ' থেকে ' . $now->toDateString() . ')'];
         }
 
         // F. LAST MONTH (Full previous month)
-        if ($periodArg === 'last_month' || preg_match('/(?:গত\s*মাস|last\s*month)/ui', $lower)) {
+        if ($periodArg === 'last_month' || preg_match('/(?:গত\s*মাস|last\s*month|\b(?:goto\s*mash(?:e|er)?|gotomash(?:e|er)?)\b)/ui', $lower)) {
             $lastMonthStart = $now->copy()->subMonth()->startOfMonth();
             $lastMonthEnd = $now->copy()->subMonth()->endOfMonth();
             return [$lastMonthStart, $lastMonthEnd, 'গত মাসের (' . $lastMonthStart->toDateString() . ' থেকে ' . $lastMonthEnd->toDateString() . ')'];
@@ -265,6 +265,43 @@ class AnalyticsDatePeriodResolver
                 if (checkdate($m1, $d1, $y1) && checkdate($m2, $d2, $y2)) {
                     $s = Carbon::create($y1, $m1, $d1, 0, 0, 0, $timezone)->startOfDay();
                     $e = Carbon::create($y2, $m2, $d2, 23, 59, 59, $timezone)->endOfDay();
+                    if ($s->lte($e)) {
+                        return [$s, $e, "{$s->toDateString()} থেকে {$e->toDateString()}"];
+                    }
+                }
+            }
+        }
+
+        // 1.5 Open-ended "since/from <date>" or "<date> থেকে" ranges (e.g. "orders since 1 December", "from 2026-12-01")
+        if (preg_match('/(?:since|from)\s+(\d{4})-(\d{2})-(\d{2})\b/iu', $normalized, $sinceIso)
+            && checkdate((int) $sinceIso[2], (int) $sinceIso[3], (int) $sinceIso[1])
+        ) {
+            $s = Carbon::create((int) $sinceIso[1], (int) $sinceIso[2], (int) $sinceIso[3], 0, 0, 0, $timezone)->startOfDay();
+            $e = $now->copy()->endOfDay();
+            if ($s->lte($e)) {
+                return [$s, $e, "{$s->toDateString()} থেকে {$e->toDateString()}"];
+            }
+        }
+        if (preg_match("/(?:since|from)\\s+(\\d{1,2})\\s*(?:st|nd|rd|th)?\\s*(?:of\\s+)?({$monthPattern})(?:\\s*,?\\s*((?:19|20)\\d{2}))?/iu", $normalized, $sinceDm)
+            || preg_match("/(?:since|from)\\s+({$monthPattern})\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:\\s*,?\\s*((?:19|20)\\d{2}))?/iu", $normalized, $sinceMd)
+            || preg_match("/(\\d{1,2})\\s*(?:st|nd|rd|th|শে|ই|রা|ঠা)?\\s*(?:তারিখ(?:ের|ে)?\\s*)?(?:of\\s+)?({$monthPattern})(?:ের|ে)?(?:\\s*তারিখ(?:ের|ে)?)?(?:\\s*,?\\s*((?:19|20)\\d{2}))?\\s+থেকে(?!\\s*\\d)/iu", $normalized, $bnSince)
+        ) {
+            if (! empty($sinceMd)) {
+                $mName = $sinceMd[1];
+                $day = (int) $sinceMd[2];
+                $explicitYear = ! empty($sinceMd[3]) ? (int) $sinceMd[3] : null;
+            } else {
+                $src = ! empty($sinceDm) ? $sinceDm : $bnSince;
+                $day = (int) $src[1];
+                $mName = $src[2];
+                $explicitYear = ! empty($src[3]) ? (int) $src[3] : null;
+            }
+            $month = $monthMap[mb_strtolower($mName)] ?? null;
+            if ($month !== null && $day >= 1 && $day <= 31) {
+                $year = $explicitYear ?? ($month > $now->month ? $now->year - 1 : $now->year);
+                if (checkdate($month, $day, $year)) {
+                    $s = Carbon::create($year, $month, $day, 0, 0, 0, $timezone)->startOfDay();
+                    $e = $now->copy()->endOfDay();
                     if ($s->lte($e)) {
                         return [$s, $e, "{$s->toDateString()} থেকে {$e->toDateString()}"];
                     }

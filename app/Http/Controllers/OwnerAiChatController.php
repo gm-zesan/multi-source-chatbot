@@ -49,7 +49,7 @@ class OwnerAiChatController extends Controller
             'workspace_id'   => 'nullable|integer|exists:workspaces,id',
             'history'        => 'nullable|array|max:10',
             'history.*.role' => 'required|string|in:user,assistant',
-            'history.*.text' => 'required|string|max:10000',
+            'history.*.text' => 'nullable|string|max:10000',
         ]);
 
         $user = Auth::user();
@@ -103,25 +103,32 @@ class OwnerAiChatController extends Controller
 
         $context = AgentContext::fromServerControlledContext($scc, user: $user);
         $question = trim($validated['question']);
-        $history = array_map(
-            fn ($item) => [
-                'role' => $item['role'],
-                'text' => mb_substr((string) $item['text'], 0, 2000),
-            ],
-            $validated['history'] ?? []
-        );
+        if (class_exists(\Normalizer::class)) {
+            $question = \Normalizer::normalize($question, \Normalizer::FORM_C) ?: $question;
+        }
+        $question = str_replace(["য\u{09BC}", "ড\u{09BC}", "ঢ\u{09BC}"], ['য়', 'ড়', 'ঢ়'], $question);
+        $history = array_values(array_filter(
+            array_map(
+                fn ($item) => [
+                    'role' => $item['role'],
+                    'text' => trim(mb_substr((string) ($item['text'] ?? ''), 0, 2000)),
+                ],
+                $validated['history'] ?? []
+            ),
+            fn ($item) => $item['text'] !== ''
+        ));
         $startTime = microtime(true);
 
         // ── Fast-path: Pure greetings, thanks & farewells (strictly Bengali or English, zero CJK/IDs) ──
         $normalizedGreeting = trim(preg_replace('/[.!?,।]+$/u', '', mb_strtolower($question)) ?? '');
         if (preg_match(
-            '/^(?:হ্যালো|হাই|সালাম|আসসালামু\s*আলাইকুম|নমস্কার|শুভ\s*(?:সকাল|দুপুর|বিকাল|সন্ধ্যা|রাত্রি)|কেমন\s*(?:আছো|আছেন)|ভালো\s*আছো|ধন্যবাদ|থ্যাংকস|ওকে|ঠিক\s*আছে|বিদায়|টাটা|বাই|hello|hi|hey|assalamu\s*alaikum|good\s*(?:morning|afternoon|evening)|how\s*are\s*you|ok|okay|thanks|thank\s*you|bye|goodbye|good\s*night|see\s*you)$/iu',
+            '/^(?:হ্যালো|হাই|সালাম|আসসালামু\s*আলাইকুম|নমস্কার|শুভ\s*(?:সকাল|দুপুর|বিকাল|সন্ধ্যা|রাত্রি)|কেমন\s*(?:আছো|আছেন)|ভালো\s*আছো|ধন্যবাদ|থ্যাংকস|ওকে|ঠিক\s*আছে|বিদায়|টাটা|বাই|আল্লাহ\s*হাফেজ|খোদা\s*হাফেজ|আবার\s*কথা\s*হবে|hello|hi|hey|assalamu\s*alaikum|good\s*(?:morning|afternoon|evening)|how\s*are\s*you|ok|okay|thanks|thank\s*you|bye(?:\s*bye)?|ok(?:ay)?\s*bye|good\s*bye|good\s*night|see\s*you(?:\s*later)?|ta\s*ta|tata|allah\s*haf(?:e|i)z|khoda\s*hafez)$/iu',
             $normalizedGreeting
         )) {
             $isEnglishGreeting = (bool) preg_match('/^(?:hello|hi|hey|good\s*(?:morning|afternoon|evening)|how\s*are\s*you)$/i', $normalizedGreeting);
             $isThanks = (bool) preg_match('/^(?:ধন্যবাদ|থ্যাংকস|thanks|thank\s*you)$/iu', $normalizedGreeting);
             $isOkAck = (bool) preg_match('/^(?:ওকে|ঠিক\s*আছে|ok|okay)$/iu', $normalizedGreeting);
-            $isFarewell = (bool) preg_match('/^(?:বিদায়|টাটা|বাই|bye|goodbye|good\s*night|see\s*you)$/iu', $normalizedGreeting);
+            $isFarewell = (bool) preg_match('/^(?:বিদায়|টাটা|বাই|আল্লাহ\s*হাফেজ|খোদা\s*হাফেজ|আবার\s*কথা\s*হবে|bye(?:\s*bye)?|ok(?:ay)?\s*bye|good\s*bye|good\s*night|see\s*you(?:\s*later)?|ta\s*ta|tata|allah\s*haf(?:e|i)z|khoda\s*hafez)$/iu', $normalizedGreeting);
 
             if ($isThanks) {
                 $greetingAnswer = "🙏 আপনাকেও অসংখ্য ধন্যবাদ! **{$workspaceName}**-এর সেলস, স্টক বা ব্যবসায়িক যেকোনো তথ্যের জন্য আমাকে যেকোনো সময় জিজ্ঞাসা করতে পারেন।";
@@ -870,7 +877,7 @@ class OwnerAiChatController extends Controller
                     : "বিক্রয় ও রেভিনিউ সারাংশ ({$startLabel}" . ($startLabel === $endLabel ? '' : " থেকে {$endLabel}") . ')';
 
                 $pipelineSummaryLine = '';
-                $hasExplicitPeriod = (bool) preg_match('/(?:আজ|আজকে|গতকাল|yesterday|today|এই\s*মাস|গত\s*মাস|this\s*month|last\s*month|এই\s*সপ্তাহ|গত\s*সপ্তাহ|this\s*week|last\s*week|এই\s*বছর|গত\s*বছর|this\s*year|last\s*year|গত\s*\d+|last\s*\d+|জানুয়ারি|ফেব্রুয়ারি|মার্চ|এপ্রিল|মে|জুন|জুলাই|আগস্ট|সেপ্টেম্বর|অক্টোবর|নভেম্বর|ডিসেম্বর|\b(?:january|february|march|april|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)\b|\bmay\s+\d{1,2}\b|\b\d{1,2}\s+may\b|\d{4}-\d{2}-\d{2}|\d{1,2}[\/\-]\d{1,2}[\/\-]\d{4})/iu', $q);
+                $hasExplicitPeriod = (bool) preg_match('/(?:আজ|আজকে|গতকাল|yesterday|today|\b(?:aj|aaj|ajk|ajke|ajker|gotokal|gotokaler|kalke|kalker|kal|gotomash|gotomashe|eimash|eimashe|eibar)\b|এই\s*মাস|গত\s*মাস|this\s*month|last\s*month|এই\s*সপ্তাহ|গত\s*সপ্তাহ|this\s*week|last\s*week|এই\s*বছর|গত\s*বছর|this\s*year|last\s*year|গত\s*\d+|last\s*\d+|জানুয়ারি|ফেব্রুয়ারি|মার্চ|এপ্রিল|মে|জুন|জুলাই|আগস্ট|সেপ্টেম্বর|অক্টোবর|নভেম্বর|ডিসেম্বর|\b(?:january|february|march|april|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)\b|\bmay\s+\d{1,2}\b|\b\d{1,2}\s+may\b|\d{4}-\d{2}-\d{2}|\d{1,2}[\/\-]\d{1,2}[\/\-]\d{4})/iu', $q);
                 if (\App\Models\WorkspaceOrder::where('workspace_id', $workspaceId)->exists()) {
                     $wsNums = \App\Models\WorkspaceOrder::where('workspace_id', $workspaceId)->pluck('order_number')->filter()->all();
                     $wsCountQuery = \App\Models\WorkspaceOrder::where('workspace_id', $workspaceId);
@@ -1472,8 +1479,8 @@ class OwnerAiChatController extends Controller
             'hello', 'hi', 'hey', 'ok', 'okay', 'thanks', 'thank', 'you', 'please', 'plz', 'tell', 'give', 'want', 'know', 'what', 'which', 'out',
             'bhai', 'vai', 'vaiya', 'apu', 'dada', 'bhaijan', 'kichu', 'kisu', 'kono', 'kon', 'konta', 'kontay', 'kontar', 'amader', 'ami', 'amra', 'apni', 'apnar', 'amar', 'tomar', 'accha', 'acha', 'toh', 'sob', 'shob',
             'koyta', 'koto', 'ache', 'ase', 'nai', 'nei', 'hobe', 'kina', 'ki', 'ta', 'ti', 'gulo', 'naki', 'bolo', 'bolun', 'jante', 'chay', 'chai', 'korte', 'janan', 'dekhan', 'thakle', 'thake',
-            'dam', 'mulya', 'taka', 'tk', 'komano', 'komabo', 'komate', 'komale', 'barano', 'barabo', 'barate', 'uchit', 'rakhbo', 'rakha', 'thaka', 'kora', 'beshi', 'kom', 'dile', 'te', 'niye', 'jonno', 'ekta', 'akta',
-            'price', 'prices', 'list', 'catalog', 'it', 'this', 'that', 'its', 'these', 'my', 'our', 'your',
+            'dam', 'mulya', 'taka', 'tk', 'komano', 'komabo', 'komate', 'komale', 'barano', 'barabo', 'barate', 'barale', 'uchit', 'rakhbo', 'rakha', 'rakhle', 'thaka', 'kora', 'beshi', 'kom', 'dile', 'te', 'niye', 'jonno', 'ekta', 'akta',
+            'price', 'prices', 'list', 'catalog', 'it', 'this', 'that', 'its', 'these', 'my', 'our', 'your', 'since', 'from',
             'should', 'keep', 'more', 'most', 'recommend', 'recommended', 'best', 'increase', 'decrease',
         ];
 
@@ -2458,7 +2465,7 @@ class OwnerAiChatController extends Controller
 
         if ($isOrderCountOrStatusQuery) {
             [$startObj, $endObj, $periodLabel] = \App\AI\Support\AnalyticsDatePeriodResolver::resolve(['query' => $question], $question);
-            $applyDate = preg_match('/(?:আজ|আজকে|গতকাল|yesterday|today|\b(?:aj|aaj|ajk|ajke|ajker|gotokal|gotokaler|kalke|kalker|kal)\b|এই\s*সপ্তাহ|চলতি\s*সপ্তাহ|গত\s*সপ্তাহ|this\s*week|last\s*week|এই\s*মাস|গত\s*মাস|গত\s*\d+|জানুয়ারি|ফেব্রুয়ারি|মার্চ|এপ্রিল|মে|জুন|জুলাই|আগস্ট|সেপ্টেম্বর|অক্টোবর|নভেম্বর|ডিসেম্বর|\b(?:january|february|march|april|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)\b|\bmay\s+\d{1,2}\b|\b\d{1,2}\s+may\b|সাল|\d{4}-\d{2}-\d{2}|\d{1,2}[\/\-]\d{1,2}[\/\-]\d{4})/iu', $q)
+            $applyDate = preg_match('/(?:আজ|আজকে|গতকাল|yesterday|today|\b(?:aj|aaj|ajk|ajke|ajker|gotokal|gotokaler|kalke|kalker|kal|gotomash|gotomashe|eimash|eimashe|eibar)\b|এই\s*সপ্তাহ|চলতি\s*সপ্তাহ|গত\s*সপ্তাহ|this\s*week|last\s*week|এই\s*মাস|গত\s*মাস|this\s*month|last\s*month|গত\s*\d+|জানুয়ারি|ফেব্রুয়ারি|মার্চ|এপ্রিল|মে|জুন|জুলাই|আগস্ট|সেপ্টেম্বর|অক্টোবর|নভেম্বর|ডিসেম্বর|\b(?:january|february|march|april|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)\b|\bmay\s+\d{1,2}\b|\b\d{1,2}\s+may\b|সাল|\d{4}-\d{2}-\d{2}|\d{1,2}[\/\-]\d{1,2}[\/\-]\d{4})/iu', $q)
                 && $startObj !== null && $endObj !== null;
 
             if ($hasCapturedOrders) {

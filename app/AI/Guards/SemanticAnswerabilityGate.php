@@ -25,12 +25,12 @@ class SemanticAnswerabilityGate
      * Multilingual commerce and business domain concept signals (EN, Native Bangla, Banglish, Code-mixed).
      * Expanded beyond retail clothing to cover services, education, healthcare, clinic, hospitality, bookings, and SaaS.
      */
-    private const COMMERCE_CONCEPT_PATTERN = '/(?:^|[^\p{L}\p{N}])(return|ferot|ফেরত|refund|রিফান্ড|টাকা\s*ফেরত|delivery|shipping|ডেলিভারি|শিপিং|courier|কুরিয়ার|কুরিয়ার|charge|fee|চার্জ|ফি|খরচ|payment|pay|টাকা|পেমেন্ট|cod|cash\s*on\s*delivery|বিকাশ|bkash|nagad|card|কার্ড|রকেট|rocket|warranty|guarantee|ওয়ারেন্টি|ওয়ারেন্টি|গ্যারান্টি|defect|broken|ভাঙা|নষ্ট|ছিঁড়া|selai|sewing|বোতাম|exchange|replace|বদলানো|পরিবর্তন|size|সাইজ|fitting|fit|মাপ|chest|track|tracking|ট্র্যাক|ট্র্যাকিং|order|অর্ডার|parcel|পার্সেল|cancel|বাতিল|ক্যানসেল|invoice|বিল|ইনভয়েস|ইনভয়েস|মেমো|memo|terms|শর্ত|privacy|গোপনীয়তা|গোপনীয়তা|contact|যোগাযোগ|support|হেল্প|help|discount|promo|কুপন|coupon|voucher|price|dam|taka|tk|দাম|মূল্য|offer|অফার|password|reset|login|signin|signup|register|account|akaunt|accaunt|acount|kulbo|store|shop|dokan|hours|operating|outlet|branch|location|address|open|close|khola|khule|bondho|kokhon|somoy|shomoy|jogajog|kivabe|kibhabe|পাসওয়ার্ড|লগইন|অ্যাকাউন্ট|একাউন্ট|দোকান|শাখা|ঠিকানা|সময়|sale|sell|সেল|বিক্রি|kinte|kinbo|buy|purchase|কেনা|কিনতে|কিনবো|item|items|product|products|পণ্য|আইটেম|প্রোডাক্ট|goods|stock|স্টক|পাওয়া|pawa|phone|মোবাইল|course|class|admission|কোর্স|ক্লাস|ভর্তি|appointment|booking|consultation|অ্যাপয়েন্টমেন্ট|বুকিং|পরামর্শ|doctor|clinic|hospital|ডাক্তার|ক্লিনিক|হাসপাতাল|room|hotel|resort|হোটেল|রিসোর্ট|ভাড়া|rent|service|services|সার্ভিস|সেবা|package|প্যাকেজ|menu|খাবার|রেস্টুরেন্ট|food|plan|প্ল্যান|rate|রেট|schedule|রুটিন|সময়সূচী|routine)(?:$|[^\p{L}\p{N}])/ui';
+    private const COMMERCE_CONCEPT_PATTERN = '/(?:^|[^\p{L}\p{N}])(return|ferot|ফেরত|refund|রিফান্ড|টাকা\s*ফেরত|delivery|shipping|ডেলিভারি|ডেলিভারী|শিপিং|courier|কুরিয়ার|কুরিয়ার|charge|fee|চার্জ|ফি|খরচ|payment|pay|টাকা|পেমেন্ট|cod|cash\s*on\s*delivery|বিকাশ|bkash|nagad|নগদ|card|কার্ড|রকেট|rocket|warranty|guarantee|ওয়ারেন্টি|ওয়ারেন্টি|গ্যারান্টি|defect|broken|ভাঙা|নষ্ট|ছিঁড়া|selai|sewing|বোতাম|exchange|replace|বদলানো|পরিবর্তন|size|সাইজ|fitting|fit|মাপ|chest|track|tracking|ট্র্যাক|ট্র্যাকিং|order|অর্ডার|parcel|পার্সেল|cancel|বাতিল|ক্যানসেল|invoice|বিল|ইনভয়েস|ইনভয়েস|মেমো|memo|policy|policies|পলিসি|নীতি|নীতিমালা|terms|শর্ত|privacy|গোপনীয়তা|গোপনীয়তা|contact|যোগাযোগ|support|হেল্প|help|discount|promo|কুপন|coupon|voucher|price|dam|taka|tk|দাম|মূল্য|offer|অফার|password|reset|login|signin|signup|register|account|akaunt|accaunt|acount|kulbo|store|shop|dokan|hours|operating|outlet|branch|location|address|open|close|khola|khule|bondho|kokhon|somoy|shomoy|jogajog|kivabe|kibhabe|পাসওয়ার্ড|লগইন|অ্যাকাউন্ট|একাউন্ট|দোকান|শাখা|ঠিকানা|সময়|sale|sell|সেল|বিক্রি|kinte|kinbo|buy|purchase|কেনা|কিনতে|কিনবো|item|items|product|products|পণ্য|আইটেম|প্রোডাক্ট|goods|stock|স্টক|পাওয়া|পাওয়া|pawa|ache|আছে|kurti|kurtis|কুর্তি|linen|লিনেন|jamdani|জামদানি|জামদানী|saree|sarees|sharee|sharees|শাড়ি|শাড়ি|শাড়ী|শাড়ী|phone|মোবাইল|course|class|admission|কোর্স|ক্লাস|ভর্তি|appointment|booking|consultation|অ্যাপয়েন্টমেন্ট|বুকিং|পরামর্শ|doctor|clinic|hospital|ডাক্তার|ক্লিনিক|হাসপাতাল|room|hotel|resort|হোটেল|রিসোর্ট|ভাড়া|rent|service|services|সার্ভিস|সেবা|package|প্যাকেজ|menu|খাবার|রেস্টুরেন্ট|food|plan|প্ল্যান|rate|রেট|schedule|রুটিন|সময়সূচী|routine)(?:$|[^\p{L}\p{N}])/ui';
 
     /**
-     * Pattern matching underspecified / generic fee questions without domain anchor.
+     * Pattern matching underspecified / generic fee or price questions without domain/product anchor.
      */
-    private const AMBIGUOUS_FEE_PATTERN = '/^(\s*|\b)(how\s+much\s+is\s+the\s+fee|what\s+is\s+the\s+fee|fee\s+koto|charge\s+koto|service\s+fee\s+koto|চার্জ\s+কত|ফি\s+কত|কত\s+চার্জ|কত\s+ফি|koto\s+charge|koto\s+fee)(\s*|\?|\.)$/ui';
+    private const AMBIGUOUS_FEE_PATTERN = '/^(\s*|\b)(how\s+much\s+is\s+the\s+fee|how\s+much\s+is\s+it|how\s+much\s+does\s+it\s+cost|what\s+is\s+the\s+fee|fee\s+koto|charge\s+koto|service\s+fee\s+koto|dam\s+koto|price\s+koto|koto\s+taka|চার্জ\s+কত|ফি\s+কত|কত\s+চার্জ|কত\s+ফি|দাম\s+কত|কত\s+দাম|মূল্য\s+কত|koto\s+charge|koto\s+fee)(\s*|\?|\.)*$/ui';
 
     /**
      * Evaluate retrieval results against answerability criteria.
@@ -47,7 +47,7 @@ class SemanticAnswerabilityGate
         ?RoutingResult $routingResult = null,
         ?int $workspaceId = null,
     ): AnswerabilityDecision {
-        $cleanQuery = trim($query);
+        $cleanQuery = $this->normalizeUnicodeText(trim($query));
 
         // 1. Authoritative Hard Safety Barrier: Router OOD Flag
         if ($this->isRouterOod($routingResult)) {
@@ -217,10 +217,25 @@ class SemanticAnswerabilityGate
         }
 
         $hasLexicalAlignment = $this->hasLexicalAlignmentWithDocument($cleanQuery, $topHit->faq ?? null);
+        $hasWorkspaceCatalogMatch = $this->matchesWorkspaceCatalogProduct($cleanQuery, $workspaceId);
         $isBroadCatalog = $this->isBroadCatalogInquiry($cleanQuery);
         $isSpecificAvailabilityProbe = ! $isBroadCatalog && $this->isSpecificCatalogAvailabilityProbe($cleanQuery);
-        $isCatalogAlignedAvailability = $isSpecificAvailabilityProbe && $hasLexicalAlignment;
-        $isCatalogEligible = $isBroadCatalog || $isCatalogAlignedAvailability;
+        $isCatalogAlignedAvailability = $isSpecificAvailabilityProbe && ($hasLexicalAlignment || $hasWorkspaceCatalogMatch);
+        $isCatalogEligible = $isBroadCatalog || $isCatalogAlignedAvailability || $hasWorkspaceCatalogMatch;
+
+        // Specific policy/payment/marketplace topic guard: prevent unrelated FAQ matches (e.g. Gift wrap matching "bKash e payment nen?" or "Daraz এর দাম কত?")
+        if (! $hasWorkspaceCatalogMatch && $topScore < 0.78 && $this->hasUnmatchedSpecificOutOfKbTopic($cleanQuery, $topHit->faq ?? null)) {
+            return new AnswerabilityDecision(
+                status: AnswerabilityStatus::UNANSWERABLE,
+                groundedHits: new Collection(),
+                confidenceScore: round($topScore * 0.35, 4),
+                reasons: [
+                    'rule'       => 'missing_specific_topic_evidence',
+                    'top_score'  => $topScore,
+                    'authorized' => false,
+                ],
+            );
+        }
 
         // B. Active vs Archived: Archived document cannot override or create conflict against active policy
         if ($topIsActive && $secondIsArchived) {
@@ -264,7 +279,7 @@ class SemanticAnswerabilityGate
         // When dense embedding was computed, low semantic similarity reveals that the query meaning
         // diverges from the document despite incidental lexical overlap.
         $semanticThreshold = ($topScore >= 0.50 || $isCatalogEligible || ($this->detectCommerceAlignment($cleanQuery) && $topScore >= 0.30)) ? 0.20 : 0.35;
-        if ($isDenseEvaluated && $semanticScore !== null && $semanticScore < $semanticThreshold) {
+        if (! $hasWorkspaceCatalogMatch && $isDenseEvaluated && $semanticScore !== null && $semanticScore < $semanticThreshold) {
             return new AnswerabilityDecision(
                 status: AnswerabilityStatus::UNANSWERABLE,
                 groundedHits: new Collection(),
@@ -280,7 +295,7 @@ class SemanticAnswerabilityGate
         }
 
         $hasCommerceIntent = $this->detectCommerceAlignment($cleanQuery);
-        $hasAlignedEvidence = $hasCommerceIntent || $hasLexicalAlignment;
+        $hasAlignedEvidence = $hasCommerceIntent || $hasLexicalAlignment || $hasWorkspaceCatalogMatch;
 
         // High-confidence dense semantic retrieval (>= 0.65) does not require commerce keywords or word overlap.
         // Requires verified dense evaluation with explicit semantic score >= 0.65; never assume missing semanticScore = topScore.
@@ -313,8 +328,8 @@ class SemanticAnswerabilityGate
         // - Marginal scores (0.38 - 0.44) require validated margin separation (>= 0.05) against competing hits (never when only 1 hit was retrieved).
 
         // Specific "do you sell <item>?" / "<item> বিক্রি করেন?" probes for unverified items absent from FAQ
-        // must fail closed unless high-confidence semantic similarity strictly meets >= 0.72.
-        if ($isSpecificAvailabilityProbe && ! $hasLexicalAlignment && $topScore < 0.72) {
+        // and absent from workspace AnalyticsProduct must fail closed unless >= 0.72 semantic similarity.
+        if ($isSpecificAvailabilityProbe && ! $hasLexicalAlignment && ! $hasWorkspaceCatalogMatch && $topScore < 0.72) {
             return new AnswerabilityDecision(
                 status: AnswerabilityStatus::UNANSWERABLE,
                 groundedHits: new Collection(),
@@ -334,7 +349,7 @@ class SemanticAnswerabilityGate
         $isModerateSeparated = ($topScore >= 0.45 && $hasAlignedEvidence && (!$hasCompetitor || $competitorMargin >= 0.03 || $topScore >= 0.65 || $isCatalogEligible));
         $isMarginalSeparated = ($topScore >= 0.38 && $hasSecondCandidate && ((!$hasCompetitor && ($topScore >= 0.42 || $isLexicalHybridTop)) || ($hasCompetitor && $competitorMargin >= 0.05)) && $hasAlignedEvidence);
         $isCorroboratedSufficient = ($isCorroborating && $topScore >= 0.38 && $hasAlignedEvidence && (!$hasCompetitor || $competitorMargin >= 0.03 || $topScore >= 0.65 || $isCatalogEligible));
-        $isCatalogSufficient = ($isCatalogEligible && $topScore >= 0.28 && $hasAlignedEvidence);
+        $isCatalogSufficient = ($isCatalogEligible && ($topScore >= 0.28 || ($hasWorkspaceCatalogMatch && $topScore >= 0.20)) && $hasAlignedEvidence);
 
         $isSufficient = $isHighConfidenceSemantic || $isModerateSeparated || $isMarginalSeparated || $isCorroboratedSufficient || $isCatalogSufficient;
 
@@ -398,7 +413,30 @@ class SemanticAnswerabilityGate
      */
     public function detectCommerceAlignment(string $query): bool
     {
-        return (bool) preg_match(self::COMMERCE_CONCEPT_PATTERN, $query);
+        $normalized = $this->normalizeUnicodeText($query);
+        if (preg_match(self::COMMERCE_CONCEPT_PATTERN, $normalized)) {
+            return true;
+        }
+
+        // Typo-tolerant fallback for single-character ASCII spelling mistakes (e.g. "delivary", "charg", "linnen", "kurtti")
+        $tokens = preg_split('/[\s\p{P}]+/u', mb_strtolower($normalized), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $fuzzyAnchors = [
+            'delivery', 'shipping', 'charge', 'return', 'refund', 'exchange', 'policy',
+            'price', 'payment', 'discount', 'warranty', 'guarantee', 'tracking', 'order',
+            'cancel', 'product', 'stock', 'available', 'kurti', 'linen', 'jamdani', 'saree', 'bkash', 'nagad',
+        ];
+        foreach ($tokens as $tok) {
+            if (! preg_match('/^[a-z]{4,}$/', $tok)) {
+                continue;
+            }
+            foreach ($fuzzyAnchors as $anchor) {
+                if (abs(strlen($tok) - strlen($anchor)) <= 1 && levenshtein($tok, $anchor) <= 1) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -472,9 +510,9 @@ class SemanticAnswerabilityGate
             return false;
         }
 
-        $qLower = mb_strtolower($query);
-        $faqTitle = mb_strtolower((string) ($faq->question ?? ''));
-        $faqAnswer = mb_strtolower((string) ($faq->answer ?? ''));
+        $qLower = mb_strtolower($this->normalizeUnicodeText($query));
+        $faqTitle = mb_strtolower($this->normalizeUnicodeText((string) ($faq->question ?? '')));
+        $faqAnswer = mb_strtolower($this->normalizeUnicodeText((string) ($faq->answer ?? '')));
         $combinedDoc = trim($faqTitle . ' ' . $faqAnswer);
         if ($combinedDoc === '') {
             return false;
@@ -490,18 +528,35 @@ class SemanticAnswerabilityGate
             'kora', 'korbo', 'korte', 'korben', 'jabe', 'jay', 'ache', 'ase', 'hoy',
             'hobe', 'hole', 'kivabe', 'kibhabe', 'theke', 'pari', 'parbo', 'apni',
             'apnar', 'apnader', 'apnara', 'amader', 'ami', 'taka', 'bdt', 'extra',
-            'chai', 'kinbo', 'kena', 'bikri',
+            'chai', 'kinbo', 'kena', 'bikri', 'tey', 'koto',
             'কি', 'কিভাবে', 'কোন', 'থেকে', 'হলে', 'করব', 'করতে', 'করা', 'করেন', 'করে',
             'পারি', 'হবে', 'যায়', 'যাবে', 'আছে', 'হয়', 'বিক্রি', 'পাওয়া', 'পাওয়া', 'পাবো',
-            'পাব', 'চাই', 'লাগবে', 'আপনারা', 'আপনি', 'আপনার', 'আমাদের',
+            'পাব', 'চাই', 'লাগবে', 'আপনারা', 'আপনি', 'আপনার', 'আমাদের', 'কত',
         ];
 
-        $meaningfulQ = array_filter($qTokens, fn ($t) => mb_strlen($t) >= 3 && !in_array($t, $stopWords, true));
-        $meaningfulDoc = array_filter($docTokens, fn ($t) => mb_strlen($t) >= 3 && !in_array($t, $stopWords, true));
+        $meaningfulQ = array_values(array_filter($qTokens, fn ($t) => mb_strlen($t) >= 3 && !in_array($t, $stopWords, true)));
+        $meaningfulDoc = array_values(array_filter($docTokens, fn ($t) => mb_strlen($t) >= 3 && !in_array($t, $stopWords, true)));
+
+        // Expand Bengali inflected document tokens and ASCII plurals so comparisons stay uniform
+        $suffixes = ['ের', 'তে', 'এ', 'র', 'কে', 'গুলো', 'টার', 'টির', 'টা', 'টি'];
+        $expandedDoc = $meaningfulDoc;
+        foreach ($meaningfulDoc as $dt) {
+            if (preg_match('/^[a-z]{4,}s$/i', $dt)) {
+                $expandedDoc[] = substr($dt, 0, -1);
+            }
+            foreach ($suffixes as $suf) {
+                if (str_ends_with($dt, $suf)) {
+                    $stem = mb_substr($dt, 0, mb_strlen($dt) - mb_strlen($suf));
+                    if (mb_strlen($stem) >= 3) {
+                        $expandedDoc[] = $stem;
+                    }
+                }
+            }
+        }
+        $expandedDoc = array_values(array_unique($expandedDoc));
 
         // Exact token overlap
-        $overlap = array_intersect($meaningfulQ, $meaningfulDoc);
-        if (count($overlap) >= 1) {
+        if (count(array_intersect($meaningfulQ, $expandedDoc)) >= 1) {
             return true;
         }
 
@@ -512,8 +567,11 @@ class SemanticAnswerabilityGate
             'exchange' => ['এক্সচেঞ্জ', 'বদল'],
             'delivery' => ['ডেলিভারি', 'ডেলিভারী'],
             'charge'   => ['চার্জ', 'খরচ'],
+            'policy'   => ['পলিসি', 'নীতি', 'নীতিমালা', 'নিয়ম', 'নিয়ম', 'policies'],
+            'policies' => ['পলিসি', 'নীতি', 'নীতিমালা', 'নিয়ম', 'নিয়ম', 'policy'],
             'price'    => ['দাম', 'মূল্য'],
             'stock'    => ['স্টক', 'মজুদ'],
+            'cash'     => ['ক্যাশ', 'নগদ'],
             'kurti'    => ['কুর্তি', 'kurtis'],
             'kurtis'   => ['কুর্তি', 'kurti'],
             'linen'    => ['লিনেন'],
@@ -526,24 +584,39 @@ class SemanticAnswerabilityGate
             'products' => ['পণ্য', 'প্রোডাক্ট', 'product'],
         ];
         foreach ($meaningfulQ as $qt) {
-            if (isset($bilingualEquivalents[$qt]) && count(array_intersect($bilingualEquivalents[$qt], $meaningfulDoc)) >= 1) {
+            if (isset($bilingualEquivalents[$qt]) && count(array_intersect($bilingualEquivalents[$qt], $expandedDoc)) >= 1) {
                 return true;
             }
             if (preg_match('/^[a-z]{4,}s$/i', $qt)) {
                 $singular = substr($qt, 0, -1);
-                if (in_array($singular, $meaningfulDoc, true)) {
+                if (in_array($singular, $expandedDoc, true)
+                    || (isset($bilingualEquivalents[$singular]) && count(array_intersect($bilingualEquivalents[$singular], $expandedDoc)) >= 1)) {
                     return true;
+                }
+            }
+            // Safe 1-character typo tolerance for ASCII keywords (e.g. "delivary", "charg", "linnen", "kurtti")
+            if (preg_match('/^[a-z]{5,}$/i', $qt)) {
+                foreach ($expandedDoc as $dt) {
+                    if (preg_match('/^[a-z]{5,}$/i', $dt) && abs(strlen($qt) - strlen($dt)) <= 1 && levenshtein($qt, $dt) <= 1) {
+                        return true;
+                    }
+                }
+                foreach ($bilingualEquivalents as $eqKey => $eqTargets) {
+                    if (preg_match('/^[a-z]{5,}$/i', $eqKey) && abs(strlen($qt) - strlen($eqKey)) <= 1 && levenshtein($qt, $eqKey) <= 1) {
+                        if (in_array($eqKey, $expandedDoc, true) || count(array_intersect($eqTargets, $expandedDoc)) >= 1) {
+                            return true;
+                        }
+                    }
                 }
             }
         }
 
         // Bengali definitive/inflectional suffix stemming overlap
-        $suffixes = ['ের', 'তে', 'এ', 'র', 'কে', 'গুলো', 'টার', 'টির', 'টা', 'টি'];
         foreach ($meaningfulQ as $qt) {
             foreach ($suffixes as $suf) {
                 if (str_ends_with($qt, $suf)) {
                     $stem = mb_substr($qt, 0, mb_strlen($qt) - mb_strlen($suf));
-                    if (mb_strlen($stem) >= 3 && in_array($stem, $meaningfulDoc, true)) {
+                    if (mb_strlen($stem) >= 3 && in_array($stem, $expandedDoc, true)) {
                         return true;
                     }
                 }
@@ -654,13 +727,13 @@ class SemanticAnswerabilityGate
     protected function isUnalignedVectorNoise(string $cleanQuery, object $topHit, object $candidate): bool
     {
         $topKw = (float) ($topHit->keywordScore ?? 0.0);
-        if ($topKw < 0.30 || ! $this->hasLexicalAlignmentWithDocument($cleanQuery, $topHit->faq ?? null)) {
+        if ($topKw < 0.20 || ! $this->hasLexicalAlignmentWithDocument($cleanQuery, $topHit->faq ?? null)) {
             return false;
         }
 
         $candMatchType = (string) ($candidate->matchType ?? '');
         $candKw = (float) ($candidate->keywordScore ?? 0.0);
-        if ($candMatchType !== 'vector' || $candKw > 0.05) {
+        if ($candKw > 0.05 || ! in_array($candMatchType, ['vector', 'hybrid'], true)) {
             return false;
         }
 
@@ -1010,8 +1083,151 @@ class SemanticAnswerabilityGate
      */
     public function isSpecificCatalogAvailabilityProbe(string $query): bool
     {
-        $qLower = mb_strtolower($query);
+        $qLower = mb_strtolower($this->normalizeUnicodeText($query));
 
-        return (bool) preg_match('/(?:^|[^\p{L}\p{M}\p{N}])(sell|selling|sold|available|অ্যাভেইলেবল|stock|স্টক|বিক্রি|পাওয়া|পাওয়া)(?:$|[^\p{L}\p{M}\p{N}])/ui', $qLower);
+        return (bool) preg_match('/(?:^|[^\p{L}\p{M}\p{N}])(sell|selling|sold|available|অ্যাভেইলেবল|stock|স্টক|বিক্রি|পাওয়া|পাওয়া|ache|আছে)(?:$|[^\p{L}\p{M}\p{N}])/ui', $qLower);
+    }
+
+    /**
+     * Detect whether the query specifically asks about a distinct policy/payment/marketplace topic
+     * (e.g. bKash, EMI/কিস্তি, Daraz, Bitcoin, Wholesale, Size Chart, Address) absent from the top FAQ.
+     */
+    private function hasUnmatchedSpecificOutOfKbTopic(string $query, ?object $faq): bool
+    {
+        if ($faq === null) {
+            return false;
+        }
+
+        $qLower = mb_strtolower($this->normalizeUnicodeText($query));
+        $docLower = mb_strtolower($this->normalizeUnicodeText((string) (($faq->question ?? '') . ' ' . ($faq->answer ?? ''))));
+
+        $topicGroups = [
+            ['pattern' => '/\b(bkash|b-?kash|বিকাশ)\b/iu', 'doc_terms' => ['bkash', 'b-kash', 'বিকাশ']],
+            ['pattern' => '/\b(nagad|নগদ)\b/iu', 'doc_terms' => ['nagad', 'নগদ']],
+            ['pattern' => '/\b(rocket|রকেট|upay|উপায়|sslcommerz)\b/iu', 'doc_terms' => ['rocket', 'রকেট', 'upay', 'উপায়', 'sslcommerz']],
+            ['pattern' => '/(?:^|[^\p{L}])(emi|installment|কিস্তি|কিস্তিতে)(?:$|[^\p{L}])/iu', 'doc_terms' => ['emi', 'installment', 'কিস্তি']],
+            ['pattern' => '/\b(daraz|pickaboo|chaldal|evaly|amazon|flipkart|bitcoin|crypto)\b/iu', 'doc_terms' => ['daraz', 'pickaboo', 'chaldal', 'evaly', 'amazon', 'flipkart', 'bitcoin', 'crypto']],
+            ['pattern' => '/(?:^|[^\p{L}])(বিটকয়েন|ক্রিপ্টো)(?:$|[^\p{L}])/iu', 'doc_terms' => ['বিটকয়েন', 'ক্রিপ্টো', 'bitcoin', 'crypto']],
+            ['pattern' => '/(?:^|[^\p{L}])(wholesale|পাইকারি|হোলসেল)(?:$|[^\p{L}])/iu', 'doc_terms' => ['wholesale', 'পাইকারি', 'হোলসেল']],
+            ['pattern' => '/(?:size\s*chart|সাইজ\s*চার্ট)/iu', 'doc_terms' => ['size chart', 'সাইজ চার্ট', 'size', 'সাইজ']],
+            ['pattern' => '/(?:^|[^\p{L}])(showroom|outlet|শোরুম|আউটলেট|ঠিকানা|address|location)(?:$|[^\p{L}])/iu', 'doc_terms' => ['showroom', 'outlet', 'শোরুম', 'আউটলেট', 'ঠিকানা', 'address', 'location']],
+            ['pattern' => '/(?:^|[^\p{L}])(friday|শুক্রবার)(?:$|[^\p{L}])/iu', 'doc_terms' => ['friday', 'শুক্রবার', 'daily', 'প্রতিদিন', 'everyday', '৭ দিন', '7 days']],
+            ['pattern' => '/(?:same[\s-]*day)/iu', 'doc_terms' => ['same day', 'same-day', 'একই দিন', 'সেম ডে']],
+        ];
+
+        foreach ($topicGroups as $group) {
+            if (preg_match($group['pattern'], $qLower)) {
+                foreach ($group['doc_terms'] as $term) {
+                    if (str_contains($docLower, $term)) {
+                        return false;
+                    }
+                }
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Check whether the query references an active product stored in workspace AnalyticsProduct
+     * (with plural and 1-edit ASCII typo tolerance) when a Laravel DB connection is booted.
+     */
+    private function matchesWorkspaceCatalogProduct(string $query, ?int $workspaceId): bool
+    {
+        if ($workspaceId === null || $workspaceId <= 0 || ! function_exists('app') || ! app()->bound('db')) {
+            return false;
+        }
+
+        try {
+            $products = \App\Models\AnalyticsProduct::where('workspace_id', $workspaceId)
+                ->where('is_active', true)
+                ->get(['name', 'sku']);
+            if ($products->isEmpty()) {
+                return false;
+            }
+        } catch (\Throwable) {
+            return false;
+        }
+
+        $qLower = mb_strtolower($this->normalizeUnicodeText($query));
+        $qTokens = preg_split('/[\s\p{P}]+/u', $qLower, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $catalogBilingual = [
+            'kurti'   => ['কুর্তি'],
+            'কুর্তি'  => ['kurti'],
+            'linen'   => ['লিনেন'],
+            'লিনেন'   => ['linen'],
+            'jamdani' => ['জামদানি', 'জামদানী'],
+            'জামদানি' => ['jamdani'],
+            'saree'   => ['শাড়ি', 'শাড়ী', 'sharee'],
+            'sharee'  => ['শাড়ি', 'শাড়ী', 'saree'],
+            'শাড়ি'    => ['saree', 'sharee'],
+            'শাড়ী'    => ['saree', 'sharee'],
+        ];
+        $expandedQTokens = [];
+        foreach ($qTokens as $tok) {
+            if (mb_strlen($tok) < 3) {
+                continue;
+            }
+            $expandedQTokens[] = $tok;
+            $base = preg_match('/^[a-z]{4,}s$/i', $tok) ? substr($tok, 0, -1) : $tok;
+            $expandedQTokens[] = $base;
+            foreach ($catalogBilingual[$base] ?? [] as $syn) {
+                $expandedQTokens[] = $syn;
+            }
+            if (preg_match('/^[a-z]{4,}$/i', $base)) {
+                foreach (array_keys($catalogBilingual) as $bKey) {
+                    if (preg_match('/^[a-z]{4,}$/i', $bKey) && abs(strlen($base) - strlen($bKey)) <= 1 && levenshtein($base, $bKey) <= 1) {
+                        $expandedQTokens[] = $bKey;
+                        foreach ($catalogBilingual[$bKey] as $syn) {
+                            $expandedQTokens[] = $syn;
+                        }
+                    }
+                }
+            }
+        }
+        $qNormalizedTokens = array_values(array_unique($expandedQTokens));
+        if (empty($qNormalizedTokens)) {
+            return false;
+        }
+
+        $catalogNoiseTokens = ['cotton', 'silk', 'piece', 'three', 'general', 'clothing', 'কটন', 'সিল্ক', 'থ্রি', 'পিস'];
+        foreach ($products as $prod) {
+            $sku = mb_strtolower(trim((string) $prod->sku));
+            if ($sku !== '' && str_contains($qLower, $sku)) {
+                return true;
+            }
+            $nameLower = mb_strtolower($this->normalizeUnicodeText((string) $prod->name));
+            $nameWords = preg_split('/[\s\p{P}\(\)]+/u', $nameLower, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+            foreach ($nameWords as $nw) {
+                if (mb_strlen($nw) < 4 || in_array($nw, $catalogNoiseTokens, true)) {
+                    continue;
+                }
+                if (in_array($nw, $qNormalizedTokens, true)) {
+                    return true;
+                }
+                if (preg_match('/^[a-z]{4,}$/i', $nw)) {
+                    foreach ($qNormalizedTokens as $qt) {
+                        if (preg_match('/^[a-z]{4,}$/i', $qt) && abs(strlen($qt) - strlen($nw)) <= 1 && levenshtein($qt, $nw) <= 1) {
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private function normalizeUnicodeText(string $text): string
+    {
+        if ($text === '') {
+            return '';
+        }
+        if (class_exists(\Normalizer::class)) {
+            $text = \Normalizer::normalize($text, \Normalizer::FORM_C) ?: $text;
+        }
+
+        return str_replace(["য\u{09BC}", "ড\u{09BC}", "ঢ\u{09BC}"], ['য়', 'ড়', 'ঢ়'], $text);
     }
 }
