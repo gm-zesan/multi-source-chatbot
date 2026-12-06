@@ -79,7 +79,7 @@ class BusinessOverviewTool extends AbstractGovernedTool
                 ?? $context->conversation?->messages()->latest('id')->value('body')
                 ?? ''
             ));
-            [$startDate, $endDate, $periodLabel] = \App\AI\Support\AnalyticsDatePeriodResolver::resolve(
+            [$startDate, $endDate, $periodLabel] = \App\AI\Tools\AnalyticsDatePeriodResolver::resolve(
                 arguments: $arguments,
                 fallbackQuery: $contextQuery
             );

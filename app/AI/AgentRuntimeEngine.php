@@ -12,7 +12,7 @@ use App\AI\DTOs\ToolResult;
 use App\AI\Exceptions\AgentExecutionTimeoutException;
 use App\AI\Exceptions\MaxIterationsExceededException;
 use App\AI\Exceptions\UnauthorizedToolException;
-use App\AI\Policies\ToolAuthorizationPolicy;
+use App\AI\Authorization\ToolAuthorizationPolicy;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
 use Laravel\Ai\Contracts\Agent as LaravelAiAgent;

@@ -9,8 +9,8 @@ use App\AI\Decision\DTOs\DecisionRequest;
 use App\AI\Decision\DTOs\DecisionResult;
 use App\AI\Decision\DTOs\ExecutionResponse;
 use App\AI\DTOs\ToolResult;
+use App\AI\Guards\InboundQuerySecurityGuard;
 use App\AI\LLM\LLMClient;
-use App\AI\Orchestration\CustomerSupportService;
 use App\Models\Workspace;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -96,7 +96,7 @@ class FinalResponseGenerator
         // ── 3. Safe Refusal Optimization (Zero 2nd LLM Call) ────────────────
         if ($decision->isSafeRefusal()) {
             return $this->defaultContract([
-                'reply'       => $decision->directResponse ?? CustomerSupportService::CUSTOMER_ANALYTICS_DENIAL_MESSAGE,
+                'reply'       => $decision->directResponse ?? InboundQuerySecurityGuard::CUSTOMER_ANALYTICS_DENIAL_MESSAGE,
                 'route'       => 'analytics_denied',
                 'confidence'  => 1.0,
                 'answered'    => true,
@@ -714,9 +714,7 @@ class FinalResponseGenerator
     protected function formatAgentReply(string $reply, ?string $query = null, ?string $compactContext = null): string
     {
         try {
-            /** @var \App\AI\Orchestration\CustomerSupportService $supportService */
-            $supportService = app(\App\AI\Orchestration\CustomerSupportService::class);
-            $parsed = $supportService->parseAgentOutput($reply);
+            $parsed = \App\AI\LLM\AgentOutputParser::parse($reply);
             $cleanText = trim((string) ($parsed['answer'] ?? $reply));
             if (!empty($parsed['proposed_follow_up'])) {
                 $cleanText .= "\n\n" . trim((string) $parsed['proposed_follow_up']);

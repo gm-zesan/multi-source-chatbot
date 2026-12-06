@@ -537,8 +537,8 @@ class SemanticAnswerabilityGate
         $meaningfulQ = array_values(array_filter($qTokens, fn ($t) => mb_strlen($t) >= 3 && !in_array($t, $stopWords, true)));
         $meaningfulDoc = array_values(array_filter($docTokens, fn ($t) => mb_strlen($t) >= 3 && !in_array($t, $stopWords, true)));
 
-        // Expand Bengali inflected document tokens and ASCII plurals so comparisons stay uniform
-        $suffixes = ['ের', 'তে', 'এ', 'র', 'কে', 'গুলো', 'টার', 'টির', 'টা', 'টি'];
+        // Expand Bengali inflected document tokens and ASCII plurals using shared canonical lexicon
+        $suffixes = \App\AI\Context\BanglaCommerceLexicon::banglaInflectionSuffixes();
         $expandedDoc = $meaningfulDoc;
         foreach ($meaningfulDoc as $dt) {
             if (preg_match('/^[a-z]{4,}s$/i', $dt)) {
@@ -561,28 +561,7 @@ class SemanticAnswerabilityGate
         }
 
         // Cross-script bilingual equivalence & singular/plural normalization for commerce tokens
-        $bilingualEquivalents = [
-            'return'   => ['রিটার্ন', 'ফেরত'],
-            'refund'   => ['রিফান্ড', 'ফেরত'],
-            'exchange' => ['এক্সচেঞ্জ', 'বদল'],
-            'delivery' => ['ডেলিভারি', 'ডেলিভারী'],
-            'charge'   => ['চার্জ', 'খরচ'],
-            'policy'   => ['পলিসি', 'নীতি', 'নীতিমালা', 'নিয়ম', 'নিয়ম', 'policies'],
-            'policies' => ['পলিসি', 'নীতি', 'নীতিমালা', 'নিয়ম', 'নিয়ম', 'policy'],
-            'price'    => ['দাম', 'মূল্য'],
-            'stock'    => ['স্টক', 'মজুদ'],
-            'cash'     => ['ক্যাশ', 'নগদ'],
-            'kurti'    => ['কুর্তি', 'kurtis'],
-            'kurtis'   => ['কুর্তি', 'kurti'],
-            'linen'    => ['লিনেন'],
-            'jamdani'  => ['জামদানি', 'জামদানী'],
-            'saree'    => ['শাড়ি', 'শাড়ী', 'শাড়ি', 'শাড়ী', 'sarees', 'sharee', 'sharees'],
-            'sarees'   => ['শাড়ি', 'শাড়ী', 'শাড়ি', 'শাড়ী', 'saree', 'sharee', 'sharees'],
-            'sharee'   => ['শাড়ি', 'শাড়ী', 'শাড়ি', 'শাড়ী', 'saree', 'sarees', 'sharees'],
-            'sharees'  => ['শাড়ি', 'শাড়ী', 'শাড়ি', 'শাড়ী', 'saree', 'sarees', 'sharee'],
-            'product'  => ['পণ্য', 'প্রোডাক্ট', 'products'],
-            'products' => ['পণ্য', 'প্রোডাক্ট', 'product'],
-        ];
+        $bilingualEquivalents = \App\AI\Context\BanglaCommerceLexicon::bilingualCommerceEquivalents();
         foreach ($meaningfulQ as $qt) {
             if (isset($bilingualEquivalents[$qt]) && count(array_intersect($bilingualEquivalents[$qt], $expandedDoc)) >= 1) {
                 return true;
@@ -1221,13 +1200,6 @@ class SemanticAnswerabilityGate
 
     private function normalizeUnicodeText(string $text): string
     {
-        if ($text === '') {
-            return '';
-        }
-        if (class_exists(\Normalizer::class)) {
-            $text = \Normalizer::normalize($text, \Normalizer::FORM_C) ?: $text;
-        }
-
-        return str_replace(["য\u{09BC}", "ড\u{09BC}", "ঢ\u{09BC}"], ['য়', 'ড়', 'ঢ়'], $text);
+        return \App\AI\Context\BanglaCommerceLexicon::normalizeUnicode($text);
     }
 }

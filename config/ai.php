@@ -116,21 +116,7 @@ return [
     // Maximum active in-flight requests allowed simultaneously across all workspaces on this host (0 = unlimited)
     'canary_max_concurrent_global' => (int) env('AI_CANARY_MAX_CONCURRENT_GLOBAL', 10),
 
-    /*
-    |--------------------------------------------------------------------------
-    | Frozen Retrieval & Reranker Hyperparameters
-    |--------------------------------------------------------------------------
-    |
-    | Rigorously audited parameters from Gold Benchmark & Holdout Staging.
-    |
-    */
-
-    'retrieval' => [
-        'top_k' => (int) env('AI_RETRIEVAL_TOP_K', 5),
-        'hybrid_alpha' => (float) env('AI_RETRIEVAL_HYBRID_ALPHA', 0.65),
-        'reranker_threshold' => (float) env('AI_RETRIEVAL_RERANKER_THRESHOLD', 0.55),
-        'exact_match_boost' => (bool) env('AI_RETRIEVAL_EXACT_BOOST', true),
-    ],
+    // Note: Authoritative retrieval hyperparameters (top_k, hybrid_alpha, thresholds) live in config/retrieval.php.
 
     /*
     |--------------------------------------------------------------------------

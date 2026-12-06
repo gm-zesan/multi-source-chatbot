@@ -1903,7 +1903,7 @@ class OwnerAiChatControllerTest extends TestCase
         ]);
 
         // Completed order in LAST week + pending order in THIS week (using canonical WEEK_STARTS_AT = Sunday)
-        $weekStart = \App\AI\Support\AnalyticsDatePeriodResolver::WEEK_STARTS_AT;
+        $weekStart = \App\AI\Tools\AnalyticsDatePeriodResolver::WEEK_STARTS_AT;
         $lastWeekAo = \App\Models\AnalyticsOrder::create([
             'workspace_id'   => $this->workspace->id,
             'customer_id'    => $customer->id,
@@ -2130,7 +2130,7 @@ class OwnerAiChatControllerTest extends TestCase
             'is_active'     => true,
         ]);
 
-        $weekStart = \App\AI\Support\AnalyticsDatePeriodResolver::WEEK_STARTS_AT;
+        $weekStart = \App\AI\Tools\AnalyticsDatePeriodResolver::WEEK_STARTS_AT;
         $lastWeekAo = \App\Models\AnalyticsOrder::create([
             'workspace_id'   => $this->workspace->id,
             'customer_id'    => $customer->id,

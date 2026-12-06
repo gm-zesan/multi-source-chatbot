@@ -8,9 +8,9 @@ use App\AI\Decision\Contracts\DecisionEngineInterface;
 use App\AI\Decision\DTOs\DecisionRequest;
 use App\AI\Decision\DTOs\DecisionResult;
 use App\AI\Decision\DTOs\ToolCall;
+use App\AI\Guards\InboundQuerySecurityGuard;
 use App\AI\LLM\LLMClient;
 use App\AI\LLM\LLMRequest;
-use App\AI\Orchestration\CustomerSupportService;
 use App\Models\Workspace;
 use App\Services\Business\BusinessSourceOfTruthService;
 use Illuminate\Support\Facades\Cache;
@@ -28,7 +28,7 @@ class UnifiedDecisionEngine implements DecisionEngineInterface
     public function __construct(
         private readonly LLMClient $llmClient,
         private readonly ToolRegistry $toolRegistry,
-        private readonly ?CustomerSupportService $customerSupportService = null,
+        private readonly ?object $customerSupportService = null,
         private readonly ?BusinessSourceOfTruthService $businessSourceOfTruth = null,
     ) {}
 
@@ -36,10 +36,13 @@ class UnifiedDecisionEngine implements DecisionEngineInterface
     {
         $tStart = microtime(true);
         $cleanQuery = trim($request->query);
-        $css = $this->customerSupportService ?? app(CustomerSupportService::class);
 
         // ── 0. Preflight Fast-Path: Customer Workforce & Financial Security Barrier ──
-        if ($request->isCustomer && $css->hasInternalWorkforceOrFinancialIntent($cleanQuery)) {
+        $isBlockedCustomerIntent = $this->customerSupportService !== null && method_exists($this->customerSupportService, 'hasInternalWorkforceOrFinancialIntent')
+            ? $this->customerSupportService->hasInternalWorkforceOrFinancialIntent($cleanQuery)
+            : InboundQuerySecurityGuard::hasInternalWorkforceOrFinancialIntent($cleanQuery);
+
+        if ($request->isCustomer && $isBlockedCustomerIntent) {
             $latency = round((microtime(true) - $tStart) * 1000, 2);
             Log::info('[UnifiedDecisionEngine] Inbound customer workforce/financial query blocked pre-routing', [
                 'workspace_id' => $request->workspaceId,
@@ -52,7 +55,7 @@ class UnifiedDecisionEngine implements DecisionEngineInterface
                 responseMode: DecisionResult::MODE_SAFE_REFUSAL,
                 toolCalls: [],
                 clarification: null,
-                directResponse: CustomerSupportService::CUSTOMER_ANALYTICS_DENIAL_MESSAGE,
+                directResponse: InboundQuerySecurityGuard::CUSTOMER_ANALYTICS_DENIAL_MESSAGE,
                 decisionMetadata: [
                     'layer'             => 'preflight_security_barrier',
                     'decision_ms'       => $latency,
@@ -381,7 +384,7 @@ class UnifiedDecisionEngine implements DecisionEngineInterface
                         responseMode: DecisionResult::MODE_SAFE_REFUSAL,
                         toolCalls: [],
                         clarification: null,
-                        directResponse: CustomerSupportService::CUSTOMER_ANALYTICS_DENIAL_MESSAGE,
+                        directResponse: InboundQuerySecurityGuard::CUSTOMER_ANALYTICS_DENIAL_MESSAGE,
                         decisionMetadata: [
                             'layer'       => 'post_decision_security_barrier',
                             'decision_ms' => $latency,
@@ -458,15 +461,18 @@ class UnifiedDecisionEngine implements DecisionEngineInterface
 
         // Fallback Rule 1: Customer Channel attempting financial/workforce query is strictly blocked
         if ($request->isCustomer) {
-            $css = $this->customerSupportService ?? app(CustomerSupportService::class);
-            if ($css->hasInternalWorkforceOrFinancialIntent($query)) {
+            $isBlockedFallbackIntent = $this->customerSupportService !== null && method_exists($this->customerSupportService, 'hasInternalWorkforceOrFinancialIntent')
+                ? $this->customerSupportService->hasInternalWorkforceOrFinancialIntent($query)
+                : InboundQuerySecurityGuard::hasInternalWorkforceOrFinancialIntent($query);
+
+            if ($isBlockedFallbackIntent) {
                 return new DecisionResult(
                     schemaVersion: DecisionResult::SCHEMA_VERSION,
                     intent: DecisionResult::INTENT_ANALYTICS,
                     responseMode: DecisionResult::MODE_SAFE_REFUSAL,
                     toolCalls: [],
                     clarification: null,
-                    directResponse: CustomerSupportService::CUSTOMER_ANALYTICS_DENIAL_MESSAGE,
+                    directResponse: InboundQuerySecurityGuard::CUSTOMER_ANALYTICS_DENIAL_MESSAGE,
                     decisionMetadata: ['layer' => 'fallback_customer_denial', 'decision_ms' => $latency, 'is_fallback' => true]
                 );
             }

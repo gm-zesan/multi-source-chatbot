@@ -11,7 +11,7 @@ use App\AI\Decision\DeterministicExecutionController;
 use App\AI\Decision\FinalResponseGenerator;
 use App\AI\Decision\UnifiedDecisionEngine;
 use App\AI\Decision\UnifiedOrchestrator;
-use App\AI\Policies\ToolAuthorizationPolicy;
+use App\AI\Authorization\ToolAuthorizationPolicy;
 use App\AI\Tools\BusinessOverviewTool;
 use App\AI\Tools\CustomerOrderStatusTool;
 use App\AI\Tools\FinancialAnalyticsTool;

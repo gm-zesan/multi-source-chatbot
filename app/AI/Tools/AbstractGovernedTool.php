@@ -9,7 +9,7 @@ use App\AI\DTOs\AgentContext;
 use App\AI\DTOs\ToolResult;
 use App\AI\Exceptions\MissingAgentContextException;
 use App\AI\Exceptions\UnauthorizedToolException;
-use App\AI\Policies\ToolAuthorizationPolicy;
+use App\AI\Authorization\ToolAuthorizationPolicy;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Support\Facades\Log;
 use Laravel\Ai\Tools\Request;

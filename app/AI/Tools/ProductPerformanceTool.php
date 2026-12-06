@@ -84,7 +84,7 @@ class ProductPerformanceTool extends AbstractGovernedTool
                 ?? ''
             ));
 
-            [$startDateObj, $endDateObj, $periodLabel] = \App\AI\Support\AnalyticsDatePeriodResolver::resolve(
+            [$startDateObj, $endDateObj, $periodLabel] = \App\AI\Tools\AnalyticsDatePeriodResolver::resolve(
                 arguments: $arguments,
                 fallbackQuery: $contextQuery
             );

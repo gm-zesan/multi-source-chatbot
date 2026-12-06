@@ -76,7 +76,7 @@ class FinancialAnalyticsTool extends AbstractGovernedTool
                 ?? $context->conversation?->messages()->latest('id')->value('body')
                 ?? ''
             ));
-            [$startDateObj, $endDateObj, $periodLabel] = \App\AI\Support\AnalyticsDatePeriodResolver::resolve(
+            [$startDateObj, $endDateObj, $periodLabel] = \App\AI\Tools\AnalyticsDatePeriodResolver::resolve(
                 arguments: $arguments,
                 fallbackQuery: $contextQuery
             );

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\AI\Policies;
+namespace App\AI\Authorization;
 
 use App\AI\Contracts\AgentInterface;
 use App\AI\Contracts\ToolInterface;

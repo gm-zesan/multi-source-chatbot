@@ -11,7 +11,7 @@ use App\AI\Decision\DTOs\ToolCall;
 use App\AI\DTOs\AgentContext;
 use App\AI\DTOs\ToolResult;
 use App\AI\Exceptions\UnauthorizedToolException;
-use App\AI\Policies\ToolAuthorizationPolicy;
+use App\AI\Authorization\ToolAuthorizationPolicy;
 use App\Services\Spreadsheet\Security\ServerControlledContext;
 use Illuminate\Support\Facades\Log;
 use Throwable;

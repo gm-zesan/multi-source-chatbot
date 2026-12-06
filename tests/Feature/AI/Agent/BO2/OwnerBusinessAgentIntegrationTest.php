@@ -17,7 +17,7 @@ use App\AI\DTOs\AgentResponse;
 use App\AI\DTOs\ToolResult;
 use App\AI\Exceptions\AgentExecutionTimeoutException;
 use App\AI\Agents\OwnerBusinessAgent;
-use App\AI\Policies\ToolAuthorizationPolicy;
+use App\AI\Authorization\ToolAuthorizationPolicy;
 use App\AI\Tools\AbstractGovernedTool;
 use App\Services\Spreadsheet\Security\ServerControlledContext;
 use Carbon\Carbon;

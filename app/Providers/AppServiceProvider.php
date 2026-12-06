@@ -98,6 +98,10 @@ class AppServiceProvider extends ServiceProvider
             'App\AI\Services\FollowUpPolicyManager' => \App\AI\Guards\FollowUpPolicyManager::class,
             'App\AI\Services\CustomerSupportService' => \App\AI\Orchestration\CustomerSupportService::class,
             'App\AI\Services\SellerEmailService' => \App\AI\Orchestration\SellerEmailService::class,
+            'App\AI\Policies\ToolAuthorizationPolicy' => \App\AI\Authorization\ToolAuthorizationPolicy::class,
+            'App\AI\Support\AgentOutputParser' => \App\AI\LLM\AgentOutputParser::class,
+            'App\AI\Support\AnalyticsDatePeriodResolver' => \App\AI\Tools\AnalyticsDatePeriodResolver::class,
+            'App\AI\Support\BanglaCommerceLexicon' => \App\AI\Context\BanglaCommerceLexicon::class,
         ];
 
         foreach ($aliases as $legacy => $modern) {

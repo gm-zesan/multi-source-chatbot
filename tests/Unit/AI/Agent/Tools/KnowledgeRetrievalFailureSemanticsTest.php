@@ -11,7 +11,7 @@ use App\AI\AgentRuntimeEngine;
 use App\AI\Contracts\AgentInterface;
 use App\AI\DTOs\AgentContext;
 use App\AI\DTOs\ToolResult;
-use App\AI\Policies\ToolAuthorizationPolicy;
+use App\AI\Authorization\ToolAuthorizationPolicy;
 use App\AI\Tools\KnowledgeIntelligenceTool;
 use App\Services\Retrieval\RetrievalClient;
 use App\Services\Spreadsheet\Security\ServerControlledContext;
