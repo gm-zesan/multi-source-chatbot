@@ -8,6 +8,7 @@ use App\AI\AgentRuntimeEngine;
 use App\AI\Agents\OwnerBusinessAgent;
 use App\AI\Context\BanglaCommerceLexicon;
 use App\AI\DTOs\AgentContext;
+use App\AI\Orchestration\SellerActionHandler;
 use App\AI\Tools\AnalyticsDatePeriodResolver;
 use App\Models\User;
 use App\Models\Workspace;
@@ -16,7 +17,7 @@ use Illuminate\Support\Facades\Log;
 
 /**
  * Orchestrates Virtual CFO turn execution: greetings, scope guard, invalid date checks,
- * deterministic fast-path routing, grounded LLM invocation, and structured fallbacks.
+ * workspace user email actions, deterministic fast-path routing, grounded LLM invocation, and structured fallbacks.
  */
 class OwnerCfoChatOrchestrator
 {
@@ -26,6 +27,7 @@ class OwnerCfoChatOrchestrator
         private readonly OwnerCfoCatalogService $catalogService,
         private readonly OwnerCfoOrderInquiryService $orderService,
         private readonly OwnerCfoDeterministicEngine $deterministicEngine,
+        private readonly ?SellerActionHandler $sellerActionHandler = null,
     ) {}
 
     /**
@@ -40,6 +42,17 @@ class OwnerCfoChatOrchestrator
         $scc = $this->buildServerContext($user, $workspaceId);
         $context = AgentContext::fromServerControlledContext($scc, user: $user);
         $canViewMargins = $context->hasPermission('analytics.view_margins');
+
+        // 0. Resolve any awaiting workspace user email confirmation before greetings ("ok" / "ঠিক আছে" / "হ্যাঁ" / "না")
+        $sellerAction = $this->canDispatchWorkspaceUserEmail($user)
+            ? ($this->sellerActionHandler ?? app(SellerActionHandler::class))
+            : null;
+
+        if ($sellerAction !== null && ($pendingEmailRes = $sellerAction->resolveCfoPendingAction($user, $question, $workspaceId)) !== null) {
+            $mode = $pendingEmailRes['intent'] === 'action_rejected' ? 'action_cancelled' : 'action_executed';
+
+            return $this->payload($workspaceId, $workspaceName, $pendingEmailRes['reply'], ['cfo_user_email_action'], $startTime, $mode);
+        }
 
         // 1. Standalone greetings, thanks, acknowledgements & farewells
         if (($greetingType = BanglaCommerceLexicon::classifyStandaloneGreeting($question)) !== null) {
@@ -69,6 +82,41 @@ class OwnerCfoChatOrchestrator
 
         if (($oosAnswer = $this->resolveOutOfScopeDecline($qLower, $workspaceId, $workspaceName)) !== null) {
             return $this->payload($workspaceId, $workspaceName, $oosAnswer, [], $startTime, 'scope_guard');
+        }
+
+        // 2.5 Authorized workspace user email action proposal (strictly scoped to users table for this workspace)
+        if ($sellerAction !== null) {
+            $actionRoute = $sellerAction->matchDeterministicActionRoute($question);
+            if ($actionRoute !== null) {
+                if ($actionRoute->isUncertain()) {
+                    return $this->payload(
+                        $workspaceId,
+                        $workspaceName,
+                        'একসাথে সকল কর্মচারীকে ইমেইল পাঠানোর সুবিধা নেই। অনুগ্রহ করে নির্দিষ্ট একজন কর্মচারীর নাম বা ইমেইল উল্লেখ করুন।',
+                        ['cfo_user_email_action'],
+                        $startTime,
+                        'action_validation'
+                    );
+                }
+
+                if ($actionRoute->isAction()) {
+                    $proposalReply = $sellerAction->proposeCfoEmailAction($user, $question, $workspaceId);
+                    $awaitingConfirm = str_contains($proposalReply, 'মেইলটি পাঠাবো?');
+
+                    return $this->payload(
+                        $workspaceId,
+                        $workspaceName,
+                        $proposalReply,
+                        ['cfo_user_email_action'],
+                        $startTime,
+                        $awaitingConfirm ? 'action_confirmation' : 'action_validation',
+                        $awaitingConfirm ? [
+                            'action_pending' => true,
+                            'suggestions'    => ['হ্যাঁ, পাঠান', 'না, বাতিল করুন'],
+                        ] : []
+                    );
+                }
+            }
         }
 
         // 3. Invalid calendar date guard
@@ -393,6 +441,16 @@ class OwnerCfoChatOrchestrator
         }
 
         return 'llm_unavailable';
+    }
+
+    private function canDispatchWorkspaceUserEmail(User $user): bool
+    {
+        return $user->hasRole('superadmin')
+            || $user->hasRole('admin')
+            || $user->hasRole('owner')
+            || $user->hasRole('manager')
+            || $user->can('view_analytics')
+            || ! $user->roles()->exists();
     }
 
     private function isUnintelligibleInput(string $question): bool

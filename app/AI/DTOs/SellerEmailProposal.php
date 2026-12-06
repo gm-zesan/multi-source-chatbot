@@ -20,6 +20,7 @@ class SellerEmailProposal
         public readonly ?string $sellerName = null,
         public readonly ?string $fingerprint = null,
         public readonly string $status = 'awaiting_confirmation',
+        public readonly string $recipientType = 'seller',
     ) {
         $this->validate();
     }
@@ -51,15 +52,19 @@ class SellerEmailProposal
      */
     public function generateFingerprint(int $workspaceId): string
     {
-        $payload = implode('|', [
+        $parts = [
             (string) $workspaceId,
             (string) $this->sellerId,
             trim(strtolower($this->recipientEmail)),
             trim($this->subject),
             trim($this->message),
-        ]);
+        ];
 
-        return hash('sha256', $payload);
+        if ($this->recipientType === 'user') {
+            array_unshift($parts, 'user');
+        }
+
+        return hash('sha256', implode('|', $parts));
     }
 
     /**
@@ -75,6 +80,7 @@ class SellerEmailProposal
             sellerName: $this->sellerName,
             fingerprint: $this->generateFingerprint($workspaceId),
             status: $this->status,
+            recipientType: $this->recipientType,
         );
     }
 
@@ -91,6 +97,7 @@ class SellerEmailProposal
             'seller_name'     => $this->sellerName,
             'fingerprint'     => $this->fingerprint,
             'status'          => $this->status,
+            'recipient_type'  => $this->recipientType,
         ];
     }
 
@@ -107,6 +114,7 @@ class SellerEmailProposal
             sellerName: isset($data['seller_name']) ? (string) $data['seller_name'] : null,
             fingerprint: isset($data['fingerprint']) ? (string) $data['fingerprint'] : null,
             status: (string) ($data['status'] ?? 'awaiting_confirmation'),
+            recipientType: (string) ($data['recipient_type'] ?? 'seller'),
         );
     }
 }

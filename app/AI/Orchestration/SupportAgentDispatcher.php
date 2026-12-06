@@ -225,11 +225,20 @@ class SupportAgentDispatcher
         ?string $businessContext = null,
     ): string {
         $parsed = AgentOutputParser::parse($rawAgentOutput);
+        $proposedFollowUp = $parsed['proposed_follow_up'];
+        $followUpType = $parsed['follow_up_type'];
+
+        $routeStr = $route instanceof RouteType ? $route->value : strtolower((string) $route);
+        if ($proposedFollowUp === null && $routeStr === RouteType::KNOWLEDGE->value) {
+            $proposal = $this->followUpPolicyManager->buildDeterministicProposal($query, $parsed['answer'], $businessContext);
+            $proposedFollowUp = $proposal['proposed_follow_up'];
+            $followUpType = $proposal['follow_up_type'];
+        }
 
         $decision = $this->followUpPolicyManager->evaluate(
             rawAnswer: $parsed['answer'],
-            proposedFollowUp: $parsed['proposed_follow_up'],
-            followUpType: $parsed['follow_up_type'],
+            proposedFollowUp: $proposedFollowUp,
+            followUpType: $followUpType,
             route: $route,
             userQuery: $query,
             conversation: $conversation,

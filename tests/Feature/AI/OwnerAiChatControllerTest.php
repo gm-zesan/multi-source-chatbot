@@ -3294,4 +3294,116 @@ class OwnerAiChatControllerTest extends TestCase
             \Carbon\Carbon::setTestNow();
         }
     }
+
+    public function test_virtual_cfo_widget_renders_apexcharts_visualization_hooks(): void
+    {
+        $this->actingAs($this->owner);
+
+        $html = view('admin.partials.owner-ai-chat-widget')->render();
+
+        $this->assertStringContainsString('cfo-chart-card', $html);
+        $this->assertStringContainsString('cfo-chart-toggle-btn', $html);
+        $this->assertStringContainsString('normalizeCfoBanglaDigits', $html);
+        $this->assertStringContainsString('parseOwnerAiChartData', $html);
+        $this->assertStringContainsString('isOwnerAiChartNeeded', $html);
+        $this->assertStringContainsString('detectOwnerAiChartType', $html);
+        $this->assertStringContainsString('initOwnerAiChart', $html);
+        $this->assertStringContainsString('switchOwnerAiChartType', $html);
+        $this->assertStringContainsString('userQuery: question', $html);
+    }
+
+    public function test_virtual_cfo_sends_email_strictly_from_workspace_users_table_with_confirmation(): void
+    {
+        \Illuminate\Support\Facades\Mail::fake();
+
+        $wsEmployee = User::create([
+            'name'         => 'Rahim Ahmed',
+            'email'        => 'rahim.user@example.com',
+            'password'     => bcrypt('secret123'),
+            'workspace_id' => $this->workspace->id,
+            'is_active'    => true,
+        ]);
+
+        $inactiveUser = User::create([
+            'name'         => 'Inactive Staff',
+            'email'        => 'inactive.user@example.com',
+            'password'     => bcrypt('secret123'),
+            'workspace_id' => $this->workspace->id,
+            'is_active'    => false,
+        ]);
+
+        $otherWs = Workspace::create(['name' => 'Other Store', 'slug' => 'other-store-email']);
+        User::create([
+            'name'         => 'OtherStore User',
+            'email'        => 'other.user@example.com',
+            'password'     => bcrypt('secret123'),
+            'workspace_id' => $otherWs->id,
+            'is_active'    => true,
+        ]);
+
+        // Even if AnalyticsSalesperson has a matching name, CFO must strictly resolve from users table
+        \App\Models\AnalyticsSalesperson::create([
+            'workspace_id'  => $this->workspace->id,
+            'name'          => 'Salesperson Only',
+            'employee_code' => 'SP-99',
+            'email'         => 'salesonly@example.com',
+            'is_active'     => true,
+        ]);
+
+        // 1. Cross-tenant user rejected
+        $crossRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+            'question' => 'OtherStore User-কে একটা মেইল পাঠাও',
+        ]);
+        $crossRes->assertOk()->assertJsonPath('mode', 'action_validation');
+        \Illuminate\Support\Facades\Mail::assertNothingSent();
+
+        // 2. Inactive user rejected
+        $inactiveRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+            'question' => 'Inactive Staff-কে একটা মেইল পাঠাও',
+        ]);
+        $inactiveRes->assertOk()->assertJsonPath('mode', 'action_validation');
+        \Illuminate\Support\Facades\Mail::assertNothingSent();
+
+        // 3. AnalyticsSalesperson-only record is NOT used by CFO (strictly users table)
+        $sellerOnlyRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+            'question' => 'Salesperson Only-কে একটা মেইল পাঠাও',
+        ]);
+        $sellerOnlyRes->assertOk()->assertJsonPath('mode', 'action_validation');
+        \Illuminate\Support\Facades\Mail::assertNothingSent();
+
+        // 4. Valid workspace user proposes confirmation with action buttons, sends only on confirmation
+        $propRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+            'question' => 'Rahim Ahmed-কে একটা মেইল পাঠাও মিটিংয়ের জন্য',
+        ]);
+        $propRes->assertOk()
+            ->assertJsonPath('mode', 'action_confirmation')
+            ->assertJsonPath('action_pending', true)
+            ->assertJsonPath('suggestions', ['হ্যাঁ, পাঠান', 'না, বাতিল করুন']);
+        $this->assertStringContainsString('rahim.user@example.com', (string) $propRes->json('answer'));
+        $this->assertStringContainsString('মেইলটি পাঠাবো?', (string) $propRes->json('answer'));
+        \Illuminate\Support\Facades\Mail::assertNothingSent();
+
+        // 5. Confirming with "হ্যাঁ, পাঠান" dispatches email to authoritative DB email
+        $confirmRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+            'question' => 'হ্যাঁ, পাঠান',
+        ]);
+        $confirmRes->assertOk()->assertJsonPath('mode', 'action_executed');
+        $this->assertStringContainsString('rahim.user@example.com', (string) $confirmRes->json('answer'));
+
+        \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\SellerNotificationMail::class, function ($mail) use ($wsEmployee) {
+            return $mail->hasTo($wsEmployee->email);
+        });
+
+        // 6. Propose again & reject with "না, বাতিল করুন" -> nothing sent
+        \Illuminate\Support\Facades\Mail::fake();
+        $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+            'question' => 'Rahim Ahmed-কে একটা মেইল পাঠাও আবার চেক করার জন্য',
+        ])->assertOk()->assertJsonPath('mode', 'action_confirmation');
+
+        $cancelRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
+            'question' => 'না, বাতিল করুন',
+        ]);
+        $cancelRes->assertOk()->assertJsonPath('mode', 'action_cancelled');
+        \Illuminate\Support\Facades\Mail::assertNothingSent();
+    }
 }

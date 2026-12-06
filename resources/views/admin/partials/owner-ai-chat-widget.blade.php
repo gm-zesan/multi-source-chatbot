@@ -78,6 +78,37 @@
     .cfo-md-table tbody tr:nth-child(even) {
         background-color: rgba(148, 163, 184, 0.08);
     }
+    .cfo-chart-card {
+        margin-top: 0.5rem;
+        padding: 0.625rem;
+        border-radius: 0.625rem;
+        border: 1px solid rgba(148, 163, 184, 0.35);
+        background-color: rgba(255, 255, 255, 0.78);
+    }
+    .dark .cfo-chart-card {
+        border-color: rgba(71, 85, 105, 0.6);
+        background-color: rgba(15, 23, 42, 0.72);
+    }
+    .cfo-chart-toggle-btn {
+        font-size: 10px;
+        line-height: 1;
+        padding: 0.25rem 0.45rem;
+        border-radius: 0.375rem;
+        border: 1px solid rgba(148, 163, 184, 0.4);
+        color: #475569;
+        background-color: transparent;
+        transition: all 0.15s ease;
+    }
+    .dark .cfo-chart-toggle-btn {
+        border-color: rgba(71, 85, 105, 0.7);
+        color: #cbd5e1;
+    }
+    .cfo-chart-toggle-btn.active {
+        background-color: #4f46e5;
+        border-color: #4f46e5;
+        color: #ffffff;
+        font-weight: 600;
+    }
 </style>
 <div id="ownerAiWidgetRoot" style="bottom: {{ request()->routeIs('conversations.*') ? '5rem' : '1rem' }}; right: 1rem;" class="fixed {{ request()->routeIs('conversations.*') ? 'bottom-20' : 'bottom-4' }} right-4 z-50 flex flex-col items-end print:hidden">
 
@@ -188,6 +219,8 @@
         try {
             localStorage.setItem(OWNER_AI_SELECTED_WS_KEY, String(wsId));
         } catch (e) {}
+        window.ownerAiChartTypeOverrides = {};
+        window.ownerAiChartDatasets = {};
         loadOwnerAiHistoryForActiveWorkspace();
         renderAllOwnerAiMessages();
     }
@@ -246,9 +279,13 @@
         const box = document.getElementById('ownerAiMessages');
         if (!box) return;
 
-        let html = OWNER_AI_WELCOME_HTML;
+        destroyOwnerAiCharts();
 
-        for (const msg of ownerAiChatMessages) {
+        let html = OWNER_AI_WELCOME_HTML;
+        const chartsToRender = [];
+
+        for (let idx = 0; idx < ownerAiChatMessages.length; idx++) {
+            const msg = ownerAiChatMessages[idx];
             if (msg.sender === 'user') {
                 html += `
                     <div class="flex justify-end animate-in fade-in">
@@ -262,6 +299,53 @@
                 const formatted = formatSimpleMarkdown(cleanedText);
                 const wsBadge = msg.workspaceName ? `<span class="text-3xs text-brand-500/80 font-medium">🏢 ${escapeHtml(msg.workspaceName)}</span>` : '';
                 const timeBadge = msg.execTime ? `<span class="text-3xs text-slate-400 font-mono">⚡ ${msg.execTime}</span>` : '';
+
+                let chartCardHtml = '';
+                if (!msg.isError) {
+                    const prevUserMsg = (idx > 0 && ownerAiChatMessages[idx - 1]?.sender === 'user') ? ownerAiChatMessages[idx - 1].text : '';
+                    const userQ = msg.userQuery || prevUserMsg || '';
+                    const parsedChart = parseOwnerAiChartData(cleanedText, userQ);
+                    if (parsedChart && isOwnerAiChartNeeded(userQ, parsedChart)) {
+                        const chartId = 'ownerAiChart_' + idx;
+                        const activeType = (window.ownerAiChartTypeOverrides && window.ownerAiChartTypeOverrides[chartId])
+                            || detectOwnerAiChartType(userQ, parsedChart.title, parsedChart.dataPoints);
+                        chartsToRender.push({ chartId, parsedChart, chartType: activeType });
+
+                        chartCardHtml = `
+                            <div class="cfo-chart-card" id="card_${chartId}">
+                                <div class="flex items-center justify-between gap-2 mb-1.5">
+                                    <div class="text-[11px] font-semibold text-slate-800 dark:text-slate-100 truncate flex items-center gap-1" title="${escapeHtml(parsedChart.title)}">
+                                        <i class="ri-bar-chart-2-line text-indigo-500 shrink-0"></i>
+                                        <span class="truncate">${escapeHtml(parsedChart.title)}</span>
+                                    </div>
+                                    <div class="flex items-center gap-1 shrink-0">
+                                        <button type="button" class="cfo-chart-toggle-btn ${activeType === 'bar' ? 'active' : ''}" onclick="switchOwnerAiChartType('${chartId}', 'bar', this)">Bar</button>
+                                        <button type="button" class="cfo-chart-toggle-btn ${activeType === 'donut' ? 'active' : ''}" onclick="switchOwnerAiChartType('${chartId}', 'donut', this)">Donut</button>
+                                        <button type="button" class="cfo-chart-toggle-btn ${activeType === 'line' ? 'active' : ''}" onclick="switchOwnerAiChartType('${chartId}', 'line', this)">Line</button>
+                                    </div>
+                                </div>
+                                <div id="${chartId}" class="w-full h-[180px]"></div>
+                            </div>
+                        `;
+                    }
+                }
+
+                let actionChipsHtml = '';
+                if (!msg.isError && idx === ownerAiChatMessages.length - 1 && Array.isArray(msg.suggestions) && msg.suggestions.length > 0) {
+                    const chipBtns = msg.suggestions.map(s => {
+                        const sStr = String(s);
+                        const isYes = /হ্যাঁ|yes|পাঠান|confirm/i.test(sStr);
+                        const isNo = /না|no|বাতিল|cancel/i.test(sStr);
+                        const cls = isYes
+                            ? 'bg-emerald-600 hover:bg-emerald-500 text-white border-emerald-600'
+                            : (isNo
+                                ? 'bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border-rose-500/30'
+                                : 'bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-600');
+                        return `<button type="button" onclick="askOwnerAiPreset('${escapeHtml(sStr).replace(/'/g, '&#39;')}')" class="text-[11px] font-semibold px-2.5 py-1 rounded-md border transition-colors ${cls}">${escapeHtml(sStr)}</button>`;
+                    }).join('');
+                    actionChipsHtml = `<div class="flex flex-wrap gap-1.5 pt-1">${chipBtns}</div>`;
+                }
+
                 html += `
                     <div class="flex items-start gap-2.5 animate-in fade-in">
                         <div class="w-6 h-6 rounded-md bg-indigo-100 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0 border border-indigo-200 dark:border-indigo-800">
@@ -271,6 +355,8 @@
                             <div class="text-xs leading-relaxed break-words min-w-0 w-full">
                                 ${formatted}
                             </div>
+                            ${actionChipsHtml}
+                            ${chartCardHtml}
                             <div class="flex items-center justify-between gap-2 pt-1">
                                 ${wsBadge}
                                 ${timeBadge}
@@ -282,6 +368,11 @@
         }
 
         box.innerHTML = html;
+        chartsToRender.forEach(item => {
+            window.ownerAiChartDatasets = window.ownerAiChartDatasets || {};
+            window.ownerAiChartDatasets[item.chartId] = item.parsedChart;
+            initOwnerAiChart(item.chartId, item.parsedChart, item.chartType);
+        });
         scrollOwnerAiBottom();
     }
 
@@ -353,6 +444,8 @@
     // Clear conversation only on user explicit action
     function clearOwnerAiChat() {
         ownerAiChatMessages = [];
+        window.ownerAiChartTypeOverrides = {};
+        window.ownerAiChartDatasets = {};
         try {
             localStorage.removeItem(getOwnerAiStorageKey());
         } catch (e) {}
@@ -427,6 +520,8 @@
                 ownerAiChatMessages.push({
                     sender: 'bot',
                     text: data.answer,
+                    userQuery: question,
+                    suggestions: Array.isArray(data.suggestions) ? data.suggestions : [],
                     workspaceName: data.workspace_name || null,
                     execTime: data.execution_time
                 });
@@ -571,6 +666,221 @@
         return String(string).replace(/[&<>"']/g, function (s) {
             return entityMap[s];
         });
+    }
+
+    function normalizeCfoBanglaDigits(str) {
+        const map = { '০': '0', '১': '1', '২': '2', '৩': '3', '৪': '4', '৫': '5', '৬': '6', '৭': '7', '৮': '8', '৯': '9' };
+        return String(str || '').replace(/[০-৯]/g, ch => map[ch] || ch);
+    }
+
+    function extractCfoNumericValue(rawVal) {
+        const ascii = normalizeCfoBanglaDigits(rawVal).replace(/,/g, '');
+        const match = ascii.match(/-?\d+(?:\.\d+)?/);
+        if (!match) return NaN;
+        const num = parseFloat(match[0]);
+        return Number.isFinite(num) ? num : NaN;
+    }
+
+    function parseOwnerAiChartData(text, userQuery) {
+        if (!text || typeof text !== 'string') return null;
+
+        const lines = text.split(/\r?\n/);
+        const dataPoints = [];
+        let mainTitle = 'বিস্তারিত চার্ট';
+
+        for (const rawLine of lines) {
+            const t = rawLine.trim();
+            if (/^#{1,4}\s+/.test(t) || /^\*\*[^*]+\*\*:?\s*$/.test(t)) {
+                const heading = t.replace(/^[#*\s-]+|[*:\s-]+$/g, '').trim();
+                if (heading && !/ওয়ার্কস্পেস|ওয়ার্কস্পেস/i.test(heading)) {
+                    mainTitle = heading;
+                    break;
+                }
+            }
+        }
+
+        // 1. Markdown tables (supports Bangla digits & multi-column sales tables)
+        const tableLines = lines.map(l => l.trim()).filter(l => l.startsWith('|') && l.includes('|'));
+        if (tableLines.length >= 3) {
+            let headerCells = null;
+            let labelIdx = -1;
+            let valIdx = -1;
+
+            for (const row of tableLines) {
+                if (/^\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?$/.test(row)) continue;
+                const cells = row.replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.replace(/\*\*/g, '').trim());
+                if (!headerCells) {
+                    headerCells = cells;
+                    for (let c = 0; c < cells.length; c++) {
+                        const h = cells[c].toLowerCase();
+                        if (/^(#|sl|no|id|ক্রমিক)$/.test(h)) continue;
+                        if (/(revenue|sales|amount|profit|total|margin|stock|qty|orders|count|বিক্রি|আয়|আয়|লাভ|মার্জিন|স্টক|অর্ডার|সংখ্যা|পরিমাণ|টাকা|মোট)/.test(h)) {
+                            if (valIdx === -1 || /(revenue|sales|amount|profit|বিক্রি|আয়|আয়|লাভ|টাকা|মোট)/.test(h)) {
+                                valIdx = c;
+                            }
+                        } else if (labelIdx === -1) {
+                            labelIdx = c;
+                        }
+                    }
+                    if (labelIdx === -1) labelIdx = 0;
+                    if (valIdx === -1 && cells.length >= 2) valIdx = cells.length - 1;
+                } else if (cells.length >= 2) {
+                    const label = (cells[labelIdx] || `Item ${dataPoints.length + 1}`).slice(0, 28);
+                    const rawVal = cells[valIdx] || '';
+                    if (/^(মোট|সর্বমোট|total)$/i.test(label.trim())) continue;
+                    const num = extractCfoNumericValue(rawVal);
+                    if (!isNaN(num)) {
+                        dataPoints.push({ label, raw: rawVal, value: num });
+                    }
+                }
+            }
+            if (mainTitle === 'বিস্তারিত চার্ট' && headerCells && valIdx >= 0 && headerCells[valIdx]) {
+                mainTitle = headerCells[valIdx];
+            }
+        }
+
+        // 2. Fallback: bullet / numbered key-value lines (e.g. "- লিনেন শাড়ি: ৳১,৯৮০")
+        if (dataPoints.length === 0) {
+            const skipLabels = /^(সময়কাল|সময়কাল|তারিখ|ওয়ার্কস্পেস|ওয়ার্কস্পেস|সোর্স|মোড|মন্তব্য|সতর্কতা|নোট|period|date|workspace|source|mode|status|summary)/i;
+            const kvRegex = /^(?:[-*•]|\d+[.)])\s*\*{0,2}([^:*—\n]{2,36}?)\*{0,2}\s*(?::|—)\s*(.+)$/;
+            for (const rawLine of lines) {
+                const t = rawLine.trim();
+                const m = t.match(kvRegex);
+                if (!m) continue;
+                const label = m[1].replace(/\*\*/g, '').trim();
+                const rawVal = m[2].replace(/\*\*/g, '').trim();
+                if (!label || skipLabels.test(label)) continue;
+                // Skip pure date range lines like "2026-11-01 থেকে 2026-12-06"
+                if (/\d{4}-\d{2}-\d{2}/.test(normalizeCfoBanglaDigits(rawVal))) continue;
+                const num = extractCfoNumericValue(rawVal);
+                if (!isNaN(num) && num >= 0) {
+                    dataPoints.push({ label: label.slice(0, 28), raw: rawVal, value: num });
+                }
+            }
+        }
+
+        if (dataPoints.length === 0) return null;
+        return { title: mainTitle, dataPoints: dataPoints.slice(0, 12) };
+    }
+
+    function isOwnerAiChartNeeded(userQuery, parsed) {
+        if (!parsed || !Array.isArray(parsed.dataPoints) || parsed.dataPoints.length === 0) return false;
+        const q = String(userQuery || '').toLowerCase();
+        const explicitChart = /(chart|graph|চার্ট|গ্রাফ|পাই|ডোনাট|বার|লাইন|pie|donut|bar|line|visual|ভিজ্যুয়াল)/i.test(q);
+        const hasNonZero = parsed.dataPoints.some(dp => dp.value > 0);
+        if (explicitChart && parsed.dataPoints.length >= 1) return true;
+        return parsed.dataPoints.length >= 2 && hasNonZero;
+    }
+
+    function detectOwnerAiChartType(userQuery, title, dataPoints) {
+        const q = String(userQuery || '').toLowerCase();
+        if (/(pie|donut|doughnut|পাই|ডোনাট)/i.test(q)) return 'donut';
+        if (/(line|trend|লাইন|গ্রাফ|ট্রেন্ড)/i.test(q)) return 'line';
+        if (/(bar|column|বার|কলাম)/i.test(q)) return 'bar';
+
+        const combined = q + ' ' + String(title || '').toLowerCase();
+        if (/(method|মেথড|payment|পেমেন্ট|category|ক্যাটাগরি|channel|চ্যানেল|status|স্ট্যাটাস|share|ভাগ|অনুপাত|ratio)/.test(combined)) {
+            return 'donut';
+        }
+        const looksTimeSeries = Array.isArray(dataPoints) && dataPoints.length >= 3 && dataPoints.every(dp =>
+            /(\d{4}-\d{2}|\d{1,2}\/\d{1,2}|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|জানু|ফেব্রু|মার্চ|এপ্রিল|মে|জুন|জুলাই|আগস্ট|সেপ্টে|অক্টো|নভে|ডিসে|দিন)/i.test(normalizeCfoBanglaDigits(dp.label))
+        );
+        if (looksTimeSeries || /(daily|monthly|দৈনিক|মাসিক|তারিখ|history|timeline)/.test(combined)) {
+            return 'line';
+        }
+        return 'bar';
+    }
+
+    function destroyOwnerAiCharts() {
+        if (!window.ownerAiChartInstances) return;
+        Object.keys(window.ownerAiChartInstances).forEach(id => {
+            try {
+                window.ownerAiChartInstances[id].destroy();
+            } catch (e) {}
+            delete window.ownerAiChartInstances[id];
+        });
+    }
+
+    function initOwnerAiChart(chartId, parsedData, type) {
+        const el = document.getElementById(chartId);
+        if (!el || typeof ApexCharts === 'undefined' || !parsedData) return;
+
+        window.ownerAiChartInstances = window.ownerAiChartInstances || {};
+        if (window.ownerAiChartInstances[chartId]) {
+            try { window.ownerAiChartInstances[chartId].destroy(); } catch (e) {}
+        }
+
+        const isDark = document.documentElement.classList.contains('dark');
+        const labelColor = isDark ? '#cbd5e1' : '#475569';
+        const gridColor = isDark ? 'rgba(148, 163, 184, 0.14)' : 'rgba(148, 163, 184, 0.25)';
+        const labels = parsedData.dataPoints.map(dp => dp.label);
+        const values = parsedData.dataPoints.map(dp => dp.value);
+        const palette = ['#4f46e5', '#10b981', '#f59e0b', '#0ea5e9', '#ec4899', '#8b5cf6'];
+
+        let options;
+        if (type === 'donut') {
+            options = {
+                chart: { type: 'donut', height: 180, background: 'transparent', toolbar: { show: false }, fontFamily: 'inherit' },
+                series: values,
+                labels: labels,
+                colors: palette,
+                theme: { mode: isDark ? 'dark' : 'light' },
+                dataLabels: { enabled: false },
+                stroke: { width: 1, colors: [isDark ? '#0f172a' : '#ffffff'] },
+                legend: { position: 'bottom', fontSize: '10px', labels: { colors: labelColor }, markers: { width: 8, height: 8 } },
+                tooltip: {
+                    y: { formatter: (val, opts) => parsedData.dataPoints[opts.seriesIndex]?.raw || String(val) }
+                }
+            };
+        } else {
+            options = {
+                chart: { type: type === 'line' ? 'area' : 'bar', height: 180, background: 'transparent', toolbar: { show: false }, fontFamily: 'inherit' },
+                series: [{ name: parsedData.title || 'মান', data: values }],
+                xaxis: {
+                    categories: labels,
+                    labels: { style: { colors: labelColor, fontSize: '10px' }, trim: true, maxHeight: 45 },
+                    axisBorder: { show: false },
+                    axisTicks: { show: false }
+                },
+                yaxis: {
+                    labels: {
+                        style: { colors: labelColor, fontSize: '10px' },
+                        formatter: val => Number(val).toLocaleString('en-US', { maximumFractionDigits: 0 })
+                    }
+                },
+                grid: { borderColor: gridColor, strokeDashArray: 3, padding: { left: 4, right: 4, top: 4, bottom: 0 } },
+                colors: ['#4f46e5'],
+                theme: { mode: isDark ? 'dark' : 'light' },
+                dataLabels: { enabled: false },
+                plotOptions: { bar: { borderRadius: 4, columnWidth: '55%', distributed: type === 'bar' && values.length <= 6 } },
+                stroke: { curve: 'smooth', width: type === 'line' ? 2.5 : 0 },
+                fill: type === 'line'
+                    ? { type: 'gradient', gradient: { shadeIntensity: 1, opacityFrom: 0.35, opacityTo: 0.05 } }
+                    : { type: 'solid', opacity: 0.9 },
+                legend: { show: false },
+                tooltip: {
+                    y: { formatter: (val, opts) => parsedData.dataPoints[opts.dataPointIndex]?.raw || String(val) }
+                }
+            };
+        }
+
+        const chart = new ApexCharts(el, options);
+        chart.render();
+        window.ownerAiChartInstances[chartId] = chart;
+    }
+
+    function switchOwnerAiChartType(chartId, newType, btn) {
+        window.ownerAiChartTypeOverrides = window.ownerAiChartTypeOverrides || {};
+        window.ownerAiChartTypeOverrides[chartId] = newType;
+        const card = document.getElementById('card_' + chartId);
+        if (card) {
+            card.querySelectorAll('.cfo-chart-toggle-btn').forEach(b => b.classList.remove('active'));
+            if (btn) btn.classList.add('active');
+        }
+        const dataset = window.ownerAiChartDatasets?.[chartId];
+        if (dataset) {
+            initOwnerAiChart(chartId, dataset, newType);
+        }
     }
 
     // Initialize widget on DOM ready

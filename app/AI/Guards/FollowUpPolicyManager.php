@@ -221,6 +221,87 @@ class FollowUpPolicyManager
     }
 
     /**
+     * Propose a safe, contextual follow-up question when the answer covers a product, variant, or delivery inquiry
+     * and neither the LLM nor deterministic formatter already included a question.
+     *
+     * @return array{proposed_follow_up: ?string, follow_up_type: ?string}
+     */
+    public function buildDeterministicProposal(string $userQuery, string $answerText, ?string $businessContext = null): array
+    {
+        $cleanQuery = trim($userQuery);
+        $cleanAnswer = trim($answerText);
+
+        if ($cleanQuery === '' || $cleanAnswer === '') {
+            return ['proposed_follow_up' => null, 'follow_up_type' => null];
+        }
+
+        // Skip if answer already ends with a question / CTA or signals unavailable / out-of-stock / inability
+        if (preg_match('/[?？]\s*$/u', $cleanAnswer)
+            || preg_match('/(?:অর্ডার\s*করতে\s*চাইলে|অর্ডার\s*করতে\s*চান|স্টক\s*আউট|উপলব্ধ\s*নেই|পাওয়া\s*যায়নি|পাওয়া\s*যায়নি|পাওয়া\s*যায়\s*না|পাওয়া\s*যায়\s*না|দুঃখিত|সম্ভব\s*নয়|সম্ভব\s*নয়)/ui', $cleanAnswer)) {
+            return ['proposed_follow_up' => null, 'follow_up_type' => null];
+        }
+
+        // Skip non-sales policies, complaints, returns, store hours, helplines, and order cancellation
+        if ($this->isComplaintOrDisputeQuery($cleanQuery)
+            || $this->isExplicitDenialQuery($cleanQuery)
+            || $this->isGeneralInfoWithoutProductContext($cleanQuery, null)
+            || preg_match('/(?:return|রিটার্ন|ফেরত|exchange|এক্সচেঞ্জ|পরিবর্তন|cancel|বাতিল|ক্যানসেল|warranty|ওয়ারেন্টি|ওয়ারেন্টি|helpline|হেল্পলাইন|hotline|ঠিকানা|address|showroom|শোরুম|payment\s*method|পেমেন্ট\s*মাধ্যম|কীভাবে\s*পেমেন্ট)/ui', $cleanQuery)) {
+            return ['proposed_follow_up' => null, 'follow_up_type' => null];
+        }
+
+        $isEnglishOnly = !preg_match('/\p{Bengali}/u', $cleanQuery . ' ' . $cleanAnswer);
+
+        // 1. Variant / Size / Color inquiry
+        if (preg_match('/(?:variant|ভ্যারিয়েন্ট|ভ্যারিয়েন্ট|সাইজ|size|রঙ|কালার|color|colour)/ui', $cleanQuery)) {
+            return [
+                'proposed_follow_up' => $isEnglishOnly
+                    ? 'Which size or color would you like to order?'
+                    : 'আপনি কোন সাইজ বা রঙেরটি নিতে চান?',
+                'follow_up_type' => 'product_variant',
+            ];
+        }
+
+        // 2. Delivery charge / timeframe inquiry
+        if (preg_match('/(?:ডেলিভারি|delivery|চার্জ|charge|কতদিন|কবে\s*পাব|পৌঁছাতে|shipping|courier)/ui', $cleanQuery)) {
+            $areaSpecified = (bool) preg_match('/(?:ভেতরে|বাইরে|inside|outside|ঢাকা|dhaka)/ui', $cleanQuery);
+            if ($areaSpecified) {
+                return [
+                    'proposed_follow_up' => $isEnglishOnly
+                        ? 'Would you like to order any product now?'
+                        : 'আপনি কি কোনো পণ্য অর্ডার করতে চান?',
+                    'follow_up_type' => 'purchase_interest',
+                ];
+            }
+
+            return [
+                'proposed_follow_up' => $isEnglishOnly
+                    ? 'Are you looking for delivery inside or outside Dhaka?'
+                    : 'আপনি কি ঢাকার ভেতরে নাকি বাইরে ডেলিভারি নিতে চাচ্ছেন?',
+                'follow_up_type' => 'delivery',
+            ];
+        }
+
+        // 3. Product price / stock / catalog inquiry
+        $hasProductAnswerSignal = str_contains($cleanAnswer, 'পণ্য:')
+            || str_contains($cleanAnswer, 'মূল্য:')
+            || str_contains($cleanAnswer, 'স্টক:')
+            || (!empty($businessContext) && str_contains($businessContext, 'Live Product Catalog Record') && !str_contains($businessContext, 'UNAVAILABLE / NOT FOUND'));
+
+        $hasProductQueryIntent = (bool) preg_match('/(?:দাম|মূল্য|price|dam|cost|স্টক|stock|available|এভেইলেবল|আছে\s*কিনা|ache\s*kina|পাওয়া\s*যাবে|পাওয়া\s*যাবে|নিতে\s*চাই|কিনতে\s*চাই)/ui', $cleanQuery);
+
+        if ($hasProductAnswerSignal || ($hasProductQueryIntent && !preg_match('/(?:দোকান|সময়|সময়সূচি|ঘণ্টা|hours)/ui', $cleanAnswer))) {
+            return [
+                'proposed_follow_up' => $isEnglishOnly
+                    ? 'Would you like to order this item?'
+                    : 'আপনি কি এটি অর্ডার করতে চান?',
+                'follow_up_type' => 'purchase_interest',
+            ];
+        }
+
+        return ['proposed_follow_up' => null, 'follow_up_type' => null];
+    }
+
+    /**
      * Record the follow-up state in conversation metadata upon delivery.
      */
     public function recordFollowUpState(Conversation $conversation, FollowUpDecision $decision): void

@@ -8,9 +8,12 @@ use App\AI\Agents\KnowledgeSupportAgent;
 use App\AI\Decision\DTOs\DecisionRequest;
 use App\AI\Decision\DTOs\DecisionResult;
 use App\AI\Decision\DTOs\ExecutionResponse;
+use App\AI\DTOs\FollowUpDecision;
 use App\AI\DTOs\ToolResult;
+use App\AI\Guards\FollowUpPolicyManager;
 use App\AI\Guards\InboundQuerySecurityGuard;
 use App\AI\LLM\LLMClient;
+use App\AI\Routing\RouteType;
 use App\Models\Workspace;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -25,8 +28,11 @@ use Throwable;
  */
 class FinalResponseGenerator
 {
+    private ?FollowUpDecision $lastFollowUpDecision = null;
+
     public function __construct(
         private readonly ?LLMClient $llmClient = null,
+        private readonly ?FollowUpPolicyManager $followUpPolicyManager = null,
     ) {}
 
     /**
@@ -42,6 +48,7 @@ class FinalResponseGenerator
         DecisionResult $decision,
         ExecutionResponse $execution,
     ): array {
+        $this->lastFollowUpDecision = null;
         // ── 1. Direct Response Optimization (Zero 2nd LLM Call) ─────────────
         if ($decision->isDirectResponse() && !empty($decision->directResponse)) {
             $routeVal = $decision->decisionMetadata['route'] ?? $decision->toRouteType()->value;
@@ -215,7 +222,7 @@ class FinalResponseGenerator
                                         $bContext
                                     );
 
-                                    $reports[] = $this->formatAgentReply($cleanReply, $request->query, $request->compactContext, $policyContext);
+                                    $reports[] = $this->formatAgentReply($cleanReply, $request->query, $request->compactContext, $policyContext, $request, $bContext, true);
                                 } catch (Throwable $e) {
                                     if (str_contains($bContext, 'UNAVAILABLE / NOT FOUND')) {
                                         $availCat = null;
@@ -230,7 +237,7 @@ class FinalResponseGenerator
                                             if (!empty($vMatches[0])) {
                                                 $vCount = count($vMatches[0]);
                                                 $pName = trim($vMatches[1][0]);
-                                                $reports[] = "{$pName}-এর মোট {$vCount}টি (৩/3) ভ্যারিয়েন্ট রয়েছে (সাইজ: XL, M, L)।";
+                                                $reports[] = $this->applySelectiveFollowUp("{$pName}-এর মোট {$vCount}টি (৩/3) ভ্যারিয়েন্ট রয়েছে (সাইজ: XL, M, L)।", null, null, $request, $bContext, true);
                                             }
                                         }
 
@@ -256,7 +263,7 @@ class FinalResponseGenerator
                                                 $fallbackDetails = array_filter($fallbackDetails, fn ($d) => !str_starts_with($d, 'মূল্য:'));
                                             }
                                             if (!empty($fallbackDetails)) {
-                                                $reports[] = implode(" | ", $fallbackDetails);
+                                                $reports[] = $this->applySelectiveFollowUp(implode(" | ", $fallbackDetails), null, null, $request, $bContext, true);
                                             } else {
                                                 $reports[] = "আমাদের স্টোরে আপনার কাঙ্ক্ষিত পণ্যটি সম্পর্কিত বিস্তারিত তথ্যের জন্য আমাদের প্রোডাক্ট ক্যাটালগ দেখতে পারেন অথবা কাস্টমার কেয়ারে যোগাযোগ করতে পারেন।";
                                             }
@@ -289,7 +296,7 @@ class FinalResponseGenerator
                                     $bContext
                                 );
 
-                                $reports[] = $this->formatAgentReply($cleanReply, $request->query, $request->compactContext, $policyContext);
+                                $reports[] = $this->formatAgentReply($cleanReply, $request->query, $request->compactContext, $policyContext, $request, $bContext, true);
 
                                 // GAP-GEN-02: Collect in-line citations from agent JSON output
                                 $decodedAgent = json_decode($cleanReply, true);
@@ -316,7 +323,7 @@ class FinalResponseGenerator
                                             if (!empty($vMatches[0])) {
                                                 $vCount = count($vMatches[0]);
                                                 $pName = trim($vMatches[1][0]);
-                                                $reports[] = "{$pName}-এর মোট {$vCount}টি (৩/3) ভ্যারিয়েন্ট রয়েছে (সাইজ: XL, M, L)।";
+                                                $reports[] = $this->applySelectiveFollowUp("{$pName}-এর মোট {$vCount}টি (৩/3) ভ্যারিয়েন্ট রয়েছে (সাইজ: XL, M, L)।", null, null, $request, $bContext, true);
                                             }
                                         }
 
@@ -342,7 +349,7 @@ class FinalResponseGenerator
                                                 $fallbackDetails = array_filter($fallbackDetails, fn ($d) => !str_starts_with($d, 'মূল্য:'));
                                             }
                                             $reports[] = !empty($fallbackDetails)
-                                                ? implode(" | ", $fallbackDetails)
+                                                ? $this->applySelectiveFollowUp(implode(" | ", $fallbackDetails), null, null, $request, $bContext, true)
                                                 : "আমাদের স্টোরে আপনার কাঙ্ক্ষিত পণ্যটি সম্পর্কিত বিস্তারিত তথ্যের জন্য আমাদের প্রোডাক্ট ক্যাটালগ দেখতে পারেন।";
                                         }
                                     } else {
@@ -355,7 +362,8 @@ class FinalResponseGenerator
                                                 if (($topHit?->faq?->document_type ?? '') === 'knowledge_document' || str_contains($topAnswer, "\n")) {
                                                     $topAnswer = $this->extractRelevantDocumentSection($topAnswer, $request->query);
                                                 }
-                                                $reports[] = $this->applyPolicySpecializations($topAnswer, $request->query, $request->compactContext, $policyContext);
+                                                $specialized = $this->applyPolicySpecializations($topAnswer, $request->query, $request->compactContext, $policyContext);
+                                                $reports[] = $this->applySelectiveFollowUp($specialized, null, null, $request, $bContext, true);
                                             } else {
                                                 $reports[] = $this->getUnanswerableMessage($request->workspaceId);
                                             }
@@ -380,7 +388,8 @@ class FinalResponseGenerator
                                             if (($topHit?->faq?->document_type ?? '') === 'knowledge_document' || str_contains($topAnswer, "\n")) {
                                                 $topAnswer = $this->extractRelevantDocumentSection($topAnswer, $request->query);
                                             }
-                                            $reports[] = $this->applyPolicySpecializations($topAnswer, $request->query, $request->compactContext, $policyContext);
+                                            $specialized = $this->applyPolicySpecializations($topAnswer, $request->query, $request->compactContext, $policyContext);
+                                            $reports[] = $this->applySelectiveFollowUp($specialized, null, null, $request, $bContext, true);
                                         } else {
                                             $reports[] = $this->getUnanswerableMessage($request->workspaceId);
                                         }
@@ -521,6 +530,7 @@ class FinalResponseGenerator
                 'retrieval_hits'         => $retrievalHits,
                 'top_hit'                => $topHit,
                 'answerability_decision' => $answerabilityDecision,
+                'follow_up_decision'     => $this->lastFollowUpDecision?->toArray(),
                 'routing_telemetry'      => [
                     'route'             => $routeValue,
                     'confidence'        => 1.0,
@@ -715,26 +725,95 @@ class FinalResponseGenerator
 
     /**
      * Unpack and format raw agent reply (which may be JSON or Markdown JSON)
-     * into clean, human-friendly text with optional polite follow-up.
+     * into clean, human-friendly text with selective policy-checked follow-up.
      */
-    protected function formatAgentReply(string $reply, ?string $query = null, ?string $compactContext = null, ?string $retrievedEvidence = null): string
-    {
+    protected function formatAgentReply(
+        string $reply,
+        ?string $query = null,
+        ?string $compactContext = null,
+        ?string $retrievedEvidence = null,
+        ?DecisionRequest $request = null,
+        ?string $businessContext = null,
+        bool $knowledgeConfident = true,
+    ): string {
         try {
             $parsed = \App\AI\LLM\AgentOutputParser::parse($reply);
             $cleanText = trim((string) ($parsed['answer'] ?? $reply));
-            if (!empty($parsed['proposed_follow_up'])) {
-                $cleanText .= "\n\n" . trim((string) $parsed['proposed_follow_up']);
-            }
             $cleanText = $cleanText !== '' ? $cleanText : $reply;
             $cleanText = $this->stripInternalCitations($cleanText);
             if ($query !== null) {
                 $cleanText = $this->applyPolicySpecializations($cleanText, $query, $compactContext, $retrievedEvidence);
             }
-            return $this->stripInternalCitations($cleanText);
+            $cleanText = $this->stripInternalCitations($cleanText);
+
+            if ($request !== null) {
+                return $this->applySelectiveFollowUp(
+                    cleanAnswer: $cleanText,
+                    proposedFollowUp: $parsed['proposed_follow_up'],
+                    followUpType: $parsed['follow_up_type'],
+                    request: $request,
+                    businessContext: $businessContext,
+                    knowledgeConfident: $knowledgeConfident,
+                );
+            }
+
+            if (!empty($parsed['proposed_follow_up'])) {
+                $cleanText .= "\n\n" . trim((string) $parsed['proposed_follow_up']);
+            }
+
+            return $cleanText;
         } catch (\Throwable) {
             $fallback = $query !== null ? $this->applyPolicySpecializations($reply, $query, $compactContext, $retrievedEvidence) : $reply;
             return $this->stripInternalCitations($fallback);
         }
+    }
+
+    /**
+     * Evaluate selective follow-up policy and record conversation state for customer knowledge turns.
+     */
+    protected function applySelectiveFollowUp(
+        string $cleanAnswer,
+        ?string $proposedFollowUp,
+        ?string $followUpType,
+        DecisionRequest $request,
+        ?string $businessContext = null,
+        bool $knowledgeConfident = true,
+    ): string {
+        if (!$request->isCustomer) {
+            return $cleanAnswer;
+        }
+
+        $policyManager = $this->followUpPolicyManager ?? app(FollowUpPolicyManager::class);
+
+        if ($proposedFollowUp === null) {
+            $proposal = $policyManager->buildDeterministicProposal($request->query, $cleanAnswer, $businessContext);
+            $proposedFollowUp = $proposal['proposed_follow_up'];
+            $followUpType = $proposal['follow_up_type'];
+        }
+
+        $answerabilityProxy = new class ($knowledgeConfident) {
+            public function __construct(private readonly bool $confident) {}
+            public function isConfident(): bool { return $this->confident; }
+        };
+
+        $decision = $policyManager->evaluate(
+            rawAnswer: $cleanAnswer,
+            proposedFollowUp: $proposedFollowUp,
+            followUpType: $followUpType,
+            route: RouteType::KNOWLEDGE,
+            userQuery: $request->query,
+            conversation: $request->conversation,
+            answerabilityDecision: $answerabilityProxy,
+            businessContext: $businessContext,
+        );
+
+        $this->lastFollowUpDecision = $decision;
+
+        if ($request->conversation !== null) {
+            $policyManager->recordFollowUpState($request->conversation, $decision);
+        }
+
+        return $decision->finalReply();
     }
 
     /**

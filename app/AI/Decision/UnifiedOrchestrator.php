@@ -206,6 +206,83 @@ class UnifiedOrchestrator
                 compactContext: $compactContext,
             );
 
+            // ── Layer 1.5: Authorized Employee / Seller Email Action (Simulator/Owner Only) ──
+            if (! $isCustomerChannel && $conversation !== null) {
+                $sellerAction = app(\App\AI\Orchestration\SellerActionHandler::class);
+
+                if (($pendingActionRes = $sellerAction->resolvePendingAction($conversation, $query, $workspaceId)) !== null) {
+                    $actionDecision = new DecisionResult(
+                        schemaVersion: DecisionResult::SCHEMA_VERSION,
+                        intent: DecisionResult::INTENT_CHAT,
+                        responseMode: DecisionResult::MODE_DIRECT_RESPONSE,
+                        toolCalls: [],
+                        directResponse: $pendingActionRes['reply'],
+                        decisionMetadata: ['layer' => 'action_pending_resolution', 'route' => 'action', 'action_intent' => $pendingActionRes['intent']]
+                    );
+
+                    return $this->responseGenerator->fromLegacyResult(
+                        [
+                            'reply'    => $pendingActionRes['reply'],
+                            'route'    => 'action',
+                            'answered' => true,
+                        ],
+                        $request,
+                        $actionDecision,
+                        $tStart
+                    );
+                }
+
+                $actionRoute = $sellerAction->matchDeterministicActionRoute($query);
+                if ($actionRoute !== null) {
+                    if ($actionRoute->isUncertain()) {
+                        $bulkMsg = 'একসাথে সকল কর্মচারীকে ইমেইল পাঠানোর সুবিধা নেই। অনুগ্রহ করে নির্দিষ্ট একজন কর্মচারীর নাম বা ইমেইল উল্লেখ করুন।';
+                        $bulkDecision = new DecisionResult(
+                            schemaVersion: DecisionResult::SCHEMA_VERSION,
+                            intent: DecisionResult::INTENT_UNCERTAIN,
+                            responseMode: DecisionResult::MODE_DIRECT_RESPONSE,
+                            toolCalls: [],
+                            directResponse: $bulkMsg,
+                            decisionMetadata: ['layer' => 'action_bulk_guard', 'route' => 'uncertain', 'action_intent' => 'bulk_email_unsupported']
+                        );
+
+                        return $this->responseGenerator->fromLegacyResult(
+                            [
+                                'reply'    => $bulkMsg,
+                                'route'    => 'uncertain',
+                                'answered' => false,
+                            ],
+                            $request,
+                            $bulkDecision,
+                            $tStart
+                        );
+                    }
+
+                    if ($actionRoute->isAction()) {
+                        $actionReply = $sellerAction->executeActionRoute($conversation, $query, $workspaceId);
+                        $actionDecision = new DecisionResult(
+                            schemaVersion: DecisionResult::SCHEMA_VERSION,
+                            intent: DecisionResult::INTENT_CHAT,
+                            responseMode: DecisionResult::MODE_DIRECT_RESPONSE,
+                            toolCalls: [],
+                            directResponse: $actionReply,
+                            decisionMetadata: ['layer' => 'action_proposal', 'route' => 'action', 'action_intent' => 'send_seller_email']
+                        );
+
+                        return $this->responseGenerator->fromLegacyResult(
+                            [
+                                'reply'       => $actionReply,
+                                'route'       => 'action',
+                                'answered'    => true,
+                                'suggestions' => str_contains($actionReply, 'মেইলটি পাঠাবো?') ? ['হ্যাঁ, পাঠান', 'না, বাতিল করুন'] : [],
+                            ],
+                            $request,
+                            $actionDecision,
+                            $tStart
+                        );
+                    }
+                }
+            }
+
             // ── Layer 2: Unified Decision Engine (Single Structured Decision) ───
             $decision = $this->decisionEngine->decide($request);
 

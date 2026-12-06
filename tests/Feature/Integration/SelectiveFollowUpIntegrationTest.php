@@ -388,4 +388,86 @@ class SelectiveFollowUpIntegrationTest extends TestCase
         $this->assertSame('unauthorized_route_analytics', $decision->suppressionReason);
         $this->assertSame('ফাইল অনুযায়ী জুন মাসে শীর্ষ বিক্রিত পণ্য ছিল কটন টি-শার্ট।', $decision->finalReply());
     }
+
+    /**
+     * 15. Unified FinalResponseGenerator appends contextual follow-up for customer product inquiries
+     *     and suppresses it on immediate repeat or policy/complaint turns.
+     */
+    public function test_unified_response_generator_appends_contextual_follow_up_selectively(): void
+    {
+        $generator = app(\App\AI\Decision\FinalResponseGenerator::class);
+
+        $faq = FAQ::create([
+            'workspace_id' => $this->workspace->id,
+            'question'     => 'জামদানি শাড়ি দাম কত?',
+            'answer'       => 'জামদানি শাড়ির মূল্য ৩,২০০ টাকা।',
+            'is_active'    => true,
+        ]);
+        $hits = $this->createHit($faq, 0.94);
+
+        $toolResult = \App\AI\DTOs\ToolResult::success(
+            data: ['evidence_items' => [['title' => $faq->question, 'content' => $faq->answer]]],
+            metadata: ['retrieval_hits' => $hits, 'top_hit' => $hits->first()],
+        );
+
+        $decision = new \App\AI\Decision\DTOs\DecisionResult(
+            schemaVersion: \App\AI\Decision\DTOs\DecisionResult::SCHEMA_VERSION,
+            intent: \App\AI\Decision\DTOs\DecisionResult::INTENT_KNOWLEDGE,
+            responseMode: \App\AI\Decision\DTOs\DecisionResult::MODE_TOOL_REQUIRED,
+            toolCalls: [new \App\AI\Decision\DTOs\ToolCall('knowledge_intelligence', 'search_knowledge', ['query' => 'জামদানি শাড়ি দাম কত?'])],
+        );
+
+        $execution = new \App\AI\Decision\DTOs\ExecutionResponse(
+            success: true,
+            toolResults: [['tool' => 'knowledge_intelligence', 'result' => $toolResult]],
+        );
+
+        // Turn 1: Customer product price inquiry gets selective purchase CTA
+        $req1 = new \App\AI\Decision\DTOs\DecisionRequest(
+            query: 'জামদানি শাড়ি দাম কত?',
+            workspaceId: $this->workspace->id,
+            conversation: $this->conversation,
+            channelSlug: 'web',
+            isCustomer: true,
+        );
+        $res1 = $generator->generate($req1, $decision, $execution);
+        $this->assertTrue((bool) ($res1['follow_up_decision']['allowed'] ?? false));
+        $this->assertSame('purchase_interest', $res1['follow_up_decision']['follow_up_type'] ?? null);
+        $this->assertStringContainsString('আপনি কি এটি অর্ডার করতে চান?', $res1['reply']);
+
+        // Turn 2: Immediate same-type repeat suppressed by anti-repetition guard
+        $res2 = $generator->generate($req1, $decision, $execution);
+        $this->assertFalse((bool) ($res2['follow_up_decision']['allowed'] ?? true));
+        $this->assertSame('repetition_cooldown_active', $res2['follow_up_decision']['suppression_reason'] ?? null);
+        $this->assertStringNotContainsString('আপনি কি এটি অর্ডার করতে চান?', $res2['reply']);
+
+        // Turn 3: Non-sales policy question never appends purchase CTA
+        $reqPolicy = new \App\AI\Decision\DTOs\DecisionRequest(
+            query: 'রিটার্ন পলিসি কি?',
+            workspaceId: $this->workspace->id,
+            conversation: $this->conversation,
+            channelSlug: 'web',
+            isCustomer: true,
+        );
+        $policyFaq = FAQ::create([
+            'workspace_id' => $this->workspace->id,
+            'question'     => 'রিটার্ন পলিসি কি?',
+            'answer'       => '৭ দিনের মধ্যে রিটার্ন করা যাবে।',
+            'is_active'    => true,
+        ]);
+        $policyHits = $this->createHit($policyFaq, 0.95);
+        $policyExec = new \App\AI\Decision\DTOs\ExecutionResponse(
+            success: true,
+            toolResults: [[
+                'tool'   => 'knowledge_intelligence',
+                'result' => \App\AI\DTOs\ToolResult::success(
+                    data: ['evidence_items' => [['title' => $policyFaq->question, 'content' => $policyFaq->answer]]],
+                    metadata: ['retrieval_hits' => $policyHits, 'top_hit' => $policyHits->first()],
+                ),
+            ]],
+        );
+        $resPolicy = $generator->generate($reqPolicy, $decision, $policyExec);
+        $this->assertFalse((bool) ($resPolicy['follow_up_decision']['allowed'] ?? true));
+        $this->assertStringNotContainsString('অর্ডার করতে চান', $resPolicy['reply']);
+    }
 }

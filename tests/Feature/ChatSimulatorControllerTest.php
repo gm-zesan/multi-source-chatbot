@@ -310,4 +310,49 @@ class ChatSimulatorControllerTest extends TestCase
         $this->assertStringContainsString('01999999999', $report);
         $this->assertStringNotContainsString("''", $report);
     }
+
+    public function test_simulator_unified_pipeline_can_email_workspace_employee_with_confirmation(): void
+    {
+        \Illuminate\Support\Facades\Mail::fake();
+        \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'superadmin', 'guard_name' => 'web']);
+
+        $ws = Workspace::create(['id' => 105, 'name' => 'Simulator Email WS', 'slug' => 'sim-email-ws']);
+        $superadmin = User::factory()->create(['workspace_id' => $ws->id]);
+        $superadmin->assignRole('superadmin');
+
+        $staffUser = User::factory()->create([
+            'workspace_id' => $ws->id,
+            'name'         => 'Tariqul Islam',
+            'email'        => 'tariqul@simshop.com',
+            'is_active'    => true,
+        ]);
+
+        // 1. Superadmin asks in Simulator to email workspace employee (users table)
+        $res1 = $this->actingAs($superadmin)->postJson('/dashboard/simulator/send', [
+            'message'    => 'Tariqul Islam-কে একটা মেইল পাঠাও অফিস আপডেটের জন্য',
+            'agent_mode' => 'auto',
+        ]);
+
+        $res1->assertStatus(200);
+        $this->assertTrue($res1->json('success'));
+        $this->assertSame('action', $res1->json('route'));
+        $this->assertStringContainsString('tariqul@simshop.com', (string) $res1->json('reply'));
+        $this->assertStringContainsString('মেইলটি পাঠাবো?', (string) $res1->json('reply'));
+        $this->assertSame(['হ্যাঁ, পাঠান', 'না, বাতিল করুন'], $res1->json('suggestions'));
+        \Illuminate\Support\Facades\Mail::assertNothingSent();
+
+        // 2. Superadmin confirms in Simulator -> Mail dispatches to Tariqul's DB email
+        $res2 = $this->actingAs($superadmin)->postJson('/dashboard/simulator/send', [
+            'message'    => 'হ্যাঁ, পাঠান',
+            'agent_mode' => 'auto',
+        ]);
+
+        $res2->assertStatus(200);
+        $this->assertTrue($res2->json('success'));
+        $this->assertSame('action', $res2->json('route'));
+        $this->assertStringContainsString('tariqul@simshop.com', (string) $res2->json('reply'));
+        \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\SellerNotificationMail::class, function ($mail) use ($staffUser) {
+            return $mail->hasTo($staffUser->email);
+        });
+    }
 }

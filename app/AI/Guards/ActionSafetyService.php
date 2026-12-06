@@ -63,6 +63,7 @@ class ActionSafetyService
             'message'         => $proposal->message,
             'seller_name'     => $proposal->sellerName,
             'fingerprint'     => $proposal->fingerprint,
+            'recipient_type'  => $proposal->recipientType,
             'created_at'      => now()->toIso8601String(),
             'expires_at'      => now()->addMinutes($expirationMinutes)->toIso8601String(),
             'status'          => 'awaiting_confirmation',

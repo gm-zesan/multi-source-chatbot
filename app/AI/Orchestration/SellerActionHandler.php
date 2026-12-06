@@ -11,11 +11,13 @@ use App\AI\LLM\LLMRequest;
 use App\AI\Routing\RouteType;
 use App\AI\Routing\RoutingResult;
 use App\Models\Conversation;
+use App\Models\User;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Handles deterministic seller-email action routing, two-phase confirmation resolution,
- * and structured proposal extraction.
+ * Handles deterministic employee/seller email action routing, two-phase confirmation resolution,
+ * and structured proposal extraction for both Conversation (Simulator) and Virtual CFO turns.
  */
 class SellerActionHandler
 {
@@ -27,11 +29,17 @@ class SellerActionHandler
 
     public function matchDeterministicActionRoute(string $query): ?RoutingResult
     {
+        if (preg_match('/(?:কয়টা\s*মেইল|কতগুলো\s*মেইল|হেল্পলাইন|hotline|support\s*email|customer\s*care\s*email)/ui', $query)) {
+            return null;
+        }
+
         if (
-            (preg_match('/(?:email|mail|মেইল|ইমেইল)\b/ui', $query) && preg_match('/(?:পাঠাও|পাঠিয়ে|পাঠান|send|বলো|করো)/ui', $query))
-            || preg_match('/(?:[a-zA-Z\p{Bengali}]+(?:কে|-কে))\s*(?:পাঠাও|পাঠিয়ে|পাঠান|মেইল)/ui', $query)
+            (preg_match('/(?:email|mail|মেইল|ইমেইল)\b/ui', $query) && preg_match('/(?:পাঠাও|পাঠিয়ে|পাঠান|পাঠাব|পাঠাতে\s*চাই|send|বলো|করো|করুন)/ui', $query))
+            || preg_match('/(?:[a-zA-Z\p{Bengali}]+(?:কে|-কে))\s*(?:পাঠাও|পাঠিয়ে|পাঠান|মেইল|ইমেইল)/ui', $query)
         ) {
-            if (preg_match('/(?:সব|সকল|সকলকে|all|every)\s+(?:seller|দোকানদার|কর্মচারী)/ui', $query)) {
+            if (preg_match('/(?:সব|সকল|সকলকে|সবাইকে|all|every|everyone)\s*(?:seller|দোকানদার|কর্মচারী|স্টাফ|staff|employee|employees|user|users|মেম্বার|সদস্য)?/ui', $query)
+                && preg_match('/(?:সব|সকল|সকলকে|সবাইকে|all|every|everyone)/ui', $query)
+                && preg_match('/(?:seller|দোকানদার|কর্মচারী|স্টাফ|staff|employee|employees|user|users|মেম্বার|সদস্য|সবাইকে)/ui', $query)) {
                 return new RoutingResult(
                     route: RouteType::UNCERTAIN,
                     confidence: 0.95,
@@ -60,7 +68,7 @@ class SellerActionHandler
     }
 
     /**
-     * Resolve Turn N+1 pending action confirmation, rejection, or expiration.
+     * Resolve Turn N+1 pending action confirmation, rejection, or expiration for Conversation flows.
      *
      * @return array{reply: string, intent: string}|null
      */
@@ -75,8 +83,54 @@ class SellerActionHandler
             return null;
         }
 
+        return $this->processPendingPayload(
+            pendingAction: $pendingAction,
+            query: $query,
+            workspaceId: $workspaceId,
+            clearCallback: fn () => $this->actionSafety->clearPendingAction($conversation),
+        );
+    }
+
+    /**
+     * Resolve Turn N+1 pending email confirmation for stateless Virtual CFO sessions.
+     *
+     * @return array{reply: string, intent: string}|null
+     */
+    public function resolveCfoPendingAction(User $user, string $query, int $workspaceId): ?array
+    {
+        $cacheKey = $this->cfoCacheKey((int) $user->id, $workspaceId);
+        $pendingAction = Cache::get($cacheKey);
+        if (! is_array($pendingAction)) {
+            return null;
+        }
+
+        if ((int) ($pendingAction['actor_user_id'] ?? 0) !== (int) $user->id
+            || (int) ($pendingAction['workspace_id'] ?? 0) !== $workspaceId) {
+            return null;
+        }
+
+        return $this->processPendingPayload(
+            pendingAction: $pendingAction,
+            query: $query,
+            workspaceId: $workspaceId,
+            clearCallback: fn () => Cache::forget($cacheKey),
+        );
+    }
+
+    /**
+     * Shared pending-action state machine (expiry, rejection, confirmation, topic drift).
+     *
+     * @param array<string, mixed> $pendingAction
+     * @return array{reply: string, intent: string}|null
+     */
+    private function processPendingPayload(
+        array $pendingAction,
+        string $query,
+        int $workspaceId,
+        callable $clearCallback,
+    ): ?array {
         if ($this->actionSafety->isPendingActionExpired($pendingAction)) {
-            $this->actionSafety->clearPendingAction($conversation);
+            $clearCallback();
             if ($this->actionSafety->isConfirmationIntent($query)) {
                 return [
                     'reply'  => 'কনফার্মেশনের সময়সীমা পার হয়ে গেছে। অনুগ্রহ করে অনুরোধটি আবার করুন।',
@@ -88,7 +142,7 @@ class SellerActionHandler
         }
 
         if ($this->actionSafety->isRejectionIntent($query)) {
-            $this->actionSafety->clearPendingAction($conversation);
+            $clearCallback();
 
             return [
                 'reply'  => 'ইমেইল পাঠানোর অনুরোধটি বাতিল করা হয়েছে। আপনার অন্য কোনো সাহায্য প্রয়োজন হলে বলুন।',
@@ -98,23 +152,11 @@ class SellerActionHandler
 
         if ($this->actionSafety->isConfirmationIntent($query)) {
             if (($pendingAction['action'] ?? '') === ActionSafetyService::ACTION_SEND_SELLER_EMAIL) {
-                $sellerName = (string) ($pendingAction['seller_name'] ?? 'সেলার');
-                $recipientEmail = (string) ($pendingAction['recipient_email'] ?? '');
-
-                $dispatchResult = $this->sellerEmailService->sendSellerEmail(
-                    sellerId: (int) ($pendingAction['seller_id'] ?? 0),
-                    subject: (string) ($pendingAction['subject'] ?? ''),
-                    message: (string) ($pendingAction['message'] ?? ''),
-                    workspaceId: $workspaceId,
-                    expectedFingerprint: (string) ($pendingAction['fingerprint'] ?? ''),
-                );
-
-                $this->actionSafety->clearPendingAction($conversation);
+                $reply = $this->dispatchConfirmedEmail($pendingAction, $workspaceId);
+                $clearCallback();
 
                 return [
-                    'reply'  => $dispatchResult['success']
-                        ? "আমি সফলভাবে {$sellerName} ({$recipientEmail})-কে ইমেইলটি পাঠিয়ে দিয়েছি।"
-                        : 'দুঃখিত, ইমেইলটি পাঠানো সম্ভব হয়নি (' . ($dispatchResult['message'] ?? 'ত্রুটি') . ')।',
+                    'reply'  => $reply,
                     'intent' => 'action_executed',
                 ];
             }
@@ -122,47 +164,148 @@ class SellerActionHandler
             return null;
         }
 
-        // Changed request: discard stale pending action so new request routes cleanly
-        $this->actionSafety->clearPendingAction($conversation);
+        // Changed topic or new request: clear stale pending confirmation cleanly
+        $clearCallback();
 
         return null;
     }
 
-    public function executeActionRoute(Conversation $conversation, string $query, int $workspaceId): string
+    /**
+     * Dispatch confirmed email strictly scoped to workspace + recipient type ('user' vs 'seller').
+     *
+     * @param array<string, mixed> $pendingAction
+     */
+    private function dispatchConfirmedEmail(array $pendingAction, int $workspaceId): string
+    {
+        $recipientId = (int) ($pendingAction['seller_id'] ?? 0);
+        $recipientName = (string) ($pendingAction['seller_name'] ?? 'কর্মচারী');
+        $recipientEmail = (string) ($pendingAction['recipient_email'] ?? '');
+        $subject = (string) ($pendingAction['subject'] ?? '');
+        $message = (string) ($pendingAction['message'] ?? '');
+        $fingerprint = (string) ($pendingAction['fingerprint'] ?? '');
+        $recipientType = (string) ($pendingAction['recipient_type'] ?? 'seller');
+
+        $dispatchResult = $recipientType === 'user'
+            ? $this->sellerEmailService->sendWorkspaceUserEmail(
+                userId: $recipientId,
+                subject: $subject,
+                message: $message,
+                workspaceId: $workspaceId,
+                expectedFingerprint: $fingerprint,
+            )
+            : $this->sellerEmailService->sendSellerEmail(
+                sellerId: $recipientId,
+                subject: $subject,
+                message: $message,
+                workspaceId: $workspaceId,
+                expectedFingerprint: $fingerprint,
+            );
+
+        return $dispatchResult['success']
+            ? "আমি সফলভাবে {$recipientName} ({$recipientEmail})-কে ইমেইলটি পাঠিয়ে দিয়েছি।"
+            : 'দুঃখিত, ইমেইলটি পাঠানো সম্ভব হয়নি (' . ($dispatchResult['message'] ?? 'ত্রুটি') . ')।';
+    }
+
+    public function executeActionRoute(Conversation $conversation, string $query, int $workspaceId, bool $usersOnly = false): string
+    {
+        $prepared = $this->prepareEmailProposal($query, $workspaceId, $usersOnly);
+        if ($prepared['proposal'] !== null && $conversation->exists) {
+            $this->actionSafety->setPendingSellerEmailAction($conversation, $prepared['proposal']);
+        }
+
+        return $prepared['reply'];
+    }
+
+    /**
+     * Prepare an email confirmation proposal strictly from the workspace users table for Virtual CFO.
+     */
+    public function proposeCfoEmailAction(User $user, string $query, int $workspaceId): string
+    {
+        $prepared = $this->prepareEmailProposal($query, $workspaceId, usersOnly: true);
+        if ($prepared['proposal'] !== null) {
+            $proposal = $prepared['proposal'];
+            $cacheKey = $this->cfoCacheKey((int) $user->id, $workspaceId);
+            Cache::put($cacheKey, [
+                'action'          => ActionSafetyService::ACTION_SEND_SELLER_EMAIL,
+                'actor_user_id'   => (int) $user->id,
+                'workspace_id'    => $workspaceId,
+                'seller_id'       => $proposal->sellerId,
+                'recipient_email' => $proposal->recipientEmail,
+                'subject'         => $proposal->subject,
+                'message'         => $proposal->message,
+                'seller_name'     => $proposal->sellerName,
+                'fingerprint'     => $proposal->fingerprint,
+                'recipient_type'  => $proposal->recipientType,
+                'created_at'      => now()->toIso8601String(),
+                'expires_at'      => now()->addMinutes(ActionSafetyService::DEFAULT_EXPIRATION_MINUTES)->toIso8601String(),
+                'status'          => 'awaiting_confirmation',
+            ], now()->addMinutes(ActionSafetyService::DEFAULT_EXPIRATION_MINUTES));
+        }
+
+        return $prepared['reply'];
+    }
+
+    /**
+     * Shared recipient lookup and proposal builder across Simulator and CFO.
+     *
+     * @return array{reply: string, proposal: ?SellerEmailProposal}
+     */
+    private function prepareEmailProposal(string $query, int $workspaceId, bool $usersOnly): array
     {
         $proposalData = $this->promptSellerEmailProposal($query);
         $reference = $proposalData['seller_reference'];
         $subject = $proposalData['subject'];
         $message = $proposalData['message'];
 
-        $sellerResult = $this->sellerEmailService->resolveSeller($reference, $workspaceId);
+        $resolved = $this->sellerEmailService->resolveEmployeeOrSeller($reference, $workspaceId, $usersOnly);
+        $resolvedType = (string) ($resolved['recipient_type'] ?? ($usersOnly ? 'user' : 'seller'));
+        $noun = $usersOnly ? 'ইউজার/কর্মচারী' : ($resolvedType === 'user' ? 'কর্মচারী' : 'সেলার');
 
-        return match ($sellerResult['status']) {
-            'not_found' => "দুঃখিত, '{$reference}' নামের কোনো সক্রিয় সেলার পাওয়া যায়নি।",
-            'inactive' => 'দুঃখিত, সেলারটি বর্তমানে নিষ্ক্রিয় (inactive), তাই ইমেইল পাঠানো সম্ভব নয়।',
-            'missing_email' => "দুঃখিত, '{$sellerResult['seller']->name}' সেলারের কোনো বৈধ ইমেইল ঠিকানা প্রোফাইলে নেই।",
-            'ambiguous' => (function () use ($sellerResult) {
-                $names = $sellerResult['matches']->map(fn ($s) => "{$s->name}" . (! empty($s->employee_code) ? " ({$s->employee_code})" : ''))->implode(', ');
+        $reply = match ($resolved['status']) {
+            'not_found' => "দুঃখিত, এই ওয়ার্কস্পেসে '{$reference}' নামের কোনো সক্রিয় {$noun} পাওয়া যায়নি।",
+            'inactive' => "দুঃখিত, {$noun}টি বর্তমানে নিষ্ক্রিয় (inactive), তাই ইমেইল পাঠানো সম্ভব নয়।",
+            'missing_email' => "দুঃখিত, '{$resolved['seller']->name}'-এর প্রোফাইলে কোনো বৈধ ইমেইল ঠিকানা নেই।",
+            'ambiguous' => (function () use ($resolved, $noun) {
+                $names = $resolved['matches']->map(function ($s) {
+                    $code = $s->getAttribute('employee_code');
+                    $email = $s->getAttribute('email');
+                    $suffix = ! empty($code) ? " ({$code})" : (! empty($email) ? " ({$email})" : '');
 
-                return "একাধিক সেলার পাওয়া গেছে: {$names}। আপনি কোন সেলারকে ইমেইল পাঠাতে চান দয়া করে নির্দিষ্ট করে বলুন।";
+                    return $s->name . $suffix;
+                })->implode(', ');
+
+                return "একাধিক {$noun} পাওয়া গেছে: {$names}। আপনি কোন {$noun}-কে ইমেইল পাঠাতে চান দয়া করে নির্দিষ্ট করে বলুন।";
             })(),
-            'resolved' => (function () use ($conversation, $sellerResult, $subject, $message, $workspaceId) {
-                $seller = $sellerResult['seller'];
-                $proposal = (new SellerEmailProposal(
-                    sellerId: $seller->id,
-                    recipientEmail: $seller->email,
-                    subject: $subject,
-                    message: $message,
-                    sellerName: $seller->name,
-                ))->withFingerprint($workspaceId);
+            'resolved' => (function () use ($resolved, $subject, $message) {
+                $recipient = $resolved['seller'];
 
-                if ($conversation->exists) {
-                    $this->actionSafety->setPendingSellerEmailAction($conversation, $proposal);
-                }
-
-                return "আমি {$seller->name} ({$seller->email})-কে এই মেইলটি পাঠাতে পারি:\n\nবিষয়: {$subject}\n\nবার্তা:\n{$message}\n\nমেইলটি পাঠাবো?";
+                return "আমি {$recipient->name} ({$recipient->email})-কে এই মেইলটি পাঠাতে পারি:\n\nবিষয়: {$subject}\n\nবার্তা:\n{$message}\n\nমেইলটি পাঠাবো?";
             })(),
         };
+
+        $proposal = null;
+        if ($resolved['status'] === 'resolved') {
+            $recipient = $resolved['seller'];
+            $recipientType = (string) ($resolved['recipient_type'] ?? ($usersOnly ? 'user' : 'seller'));
+            $proposal = (new SellerEmailProposal(
+                sellerId: (int) $recipient->id,
+                recipientEmail: (string) $recipient->email,
+                subject: $subject,
+                message: $message,
+                sellerName: (string) $recipient->name,
+                recipientType: $recipientType,
+            ))->withFingerprint($workspaceId);
+        }
+
+        return [
+            'reply'    => $reply,
+            'proposal' => $proposal,
+        ];
+    }
+
+    private function cfoCacheKey(int $userId, int $workspaceId): string
+    {
+        return "cfo_pending_email_u{$userId}_w{$workspaceId}";
     }
 
     /**
@@ -216,14 +359,20 @@ PROMPT;
         }
 
         $ref = '';
-        if (preg_match('/(?:to|send email to|মেইল করো|মেইল পাঠাও|ইমেইল পাঠাও)\s*([a-zA-Z0-9_\-\.\@\p{Bengali}]+)/ui', $query, $m)) {
+        if (preg_match('/([A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,})/i', $query, $m)) {
+            $ref = $m[1];
+        } elseif (preg_match('/^([a-zA-Z0-9_.\p{Bengali}\s]+?)(?:\s*(?:ভাই|ভাইয়া|ভাইয়া|স্যার|ম্যাডাম|আপু))?(?:\s*-?\s*কে)(?=\s|$|[.,!?;:])/ui', trim($query), $m)) {
+            $ref = $m[1];
+        } elseif (preg_match('/([a-zA-Z0-9_.\p{Bengali}]+)(?:\s*(?:ভাই|ভাইয়া|ভাইয়া|স্যার|ম্যাডাম|আপু))?(?:\s*-?\s*কে)(?=\s|$|[.,!?;:])/ui', $query, $m)) {
+            $ref = $m[1];
+        } elseif (preg_match('/(?:to|মেইল করো|মেইল পাঠাও|ইমেইল পাঠাও)\s+(?:to\s+)?([a-zA-Z0-9_\-.\p{Bengali}]+)/ui', $query, $m)) {
             $ref = $m[1];
         } elseif (preg_match('/^([a-zA-Z\p{Bengali}]+)(?:\s*(?:ভাই|ভাইকে|কে|er|এর))?/ui', $query, $m)) {
             $ref = $m[1];
         }
 
         return [
-            'seller_reference' => $ref !== '' ? $ref : $query,
+            'seller_reference' => $ref !== '' ? trim($ref) : $query,
             'subject'          => 'Store Notification',
             'message'          => $query,
         ];
