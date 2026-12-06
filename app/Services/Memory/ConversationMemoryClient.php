@@ -4,18 +4,38 @@ declare(strict_types=1);
 
 namespace App\Services\Memory;
 
-use Illuminate\Support\Facades\Http;
+use App\Services\Concerns\PythonServiceHttpClient;
+use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Log;
 
 class ConversationMemoryClient
 {
+    use PythonServiceHttpClient;
+
     private string $baseUrl;
     private int $timeout;
+    private ?string $apiKey;
 
-    public function __construct(?string $baseUrl = null, ?int $timeout = null)
+    public function __construct(?string $baseUrl = null, ?int $timeout = null, ?string $apiKey = null)
     {
         $this->baseUrl = rtrim($baseUrl ?? (string) config('services.memory_service.url', 'http://127.0.0.1:8002'), '/');
         $this->timeout = $timeout ?? (int) config('services.memory_service.timeout', 3);
+        $this->apiKey = $apiKey;
+    }
+
+    public function apiKey(): ?string
+    {
+        $configured = $this->apiKey ?? config('services.memory_service.api_key');
+
+        return is_string($configured) && $configured !== '' ? $configured : null;
+    }
+
+    /**
+     * @param array<string, string> $extraHeaders
+     */
+    protected function http(array $extraHeaders = []): PendingRequest
+    {
+        return $this->buildPythonRequest($this->apiKey(), (float) $this->timeout, $extraHeaders);
     }
 
     /**
@@ -24,7 +44,7 @@ class ConversationMemoryClient
     public function healthCheck(): bool
     {
         try {
-            $response = Http::timeout($this->timeout)->get("{$this->baseUrl}/health");
+            $response = $this->http()->get("{$this->baseUrl}/health");
             if ($response->successful()) {
                 $data = $response->json();
                 return ($data['status'] ?? '') === 'ok' && ($data['neo4j']['status'] ?? '') === 'connected';
@@ -50,7 +70,7 @@ class ConversationMemoryClient
         array $messages
     ): array {
         try {
-            $response = Http::timeout($this->timeout)->post("{$this->baseUrl}/memory/ingest", [
+            $response = $this->http()->post("{$this->baseUrl}/memory/ingest", [
                 'workspace_id'    => $workspaceId,
                 'customer_id'     => $customerId,
                 'conversation_id' => $conversationId,
@@ -87,7 +107,7 @@ class ConversationMemoryClient
         int $limit = 5
     ): array {
         try {
-            $response = Http::timeout($this->timeout)->post("{$this->baseUrl}/memory/search", [
+            $response = $this->http()->post("{$this->baseUrl}/memory/search", [
                 'workspace_id' => $workspaceId,
                 'customer_id'  => $customerId,
                 'query'        => $query,
@@ -130,8 +150,7 @@ class ConversationMemoryClient
     public function deleteCustomer(int $workspaceId, string $customerId): bool
     {
         try {
-            $response = Http::timeout($this->timeout)
-                ->withHeaders(['X-Workspace-Id' => (string) $workspaceId])
+            $response = $this->http(['X-Workspace-Id' => (string) $workspaceId])
                 ->delete("{$this->baseUrl}/memory/customer/{$customerId}");
 
             return $response->successful();
@@ -150,8 +169,7 @@ class ConversationMemoryClient
     public function deleteConversation(int $workspaceId, string $conversationId): bool
     {
         try {
-            $response = Http::timeout($this->timeout)
-                ->withHeaders(['X-Workspace-Id' => (string) $workspaceId])
+            $response = $this->http(['X-Workspace-Id' => (string) $workspaceId])
                 ->delete("{$this->baseUrl}/memory/conversation/{$conversationId}");
 
             return $response->successful();

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Support\BanglaText;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -87,7 +88,7 @@ class WorkspaceOrder extends Model
             return '';
         }
 
-        $cleaned = preg_replace('/[^\d]/', '', $this->customer_phone);
+        $cleaned = BanglaText::stripNonDigits($this->customer_phone);
 
         if (str_starts_with($cleaned, '8801') && strlen($cleaned) >= 13) {
             return substr($cleaned, 2, 11);
@@ -118,7 +119,7 @@ class WorkspaceOrder extends Model
             return null;
         }
 
-        $cleaned = preg_replace('/[^\d]/', '', $this->customer_phone);
+        $cleaned = BanglaText::stripNonDigits($this->customer_phone);
         if (str_starts_with($cleaned, '8801')) {
             return $cleaned;
         }

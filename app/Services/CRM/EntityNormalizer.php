@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Services\CRM;
 
+use App\Support\BanglaText;
+
 class EntityNormalizer
 {
     public function normalize(array $entities): array
@@ -30,7 +32,7 @@ class EntityNormalizer
 
     protected function phone(string $phone): string
     {
-        $phone = preg_replace('/\D/', '', $phone);
+        $phone = BanglaText::stripNonDigits($phone);
 
         if (str_starts_with($phone, '880')) {
             return '+' . $phone;

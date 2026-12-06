@@ -1047,7 +1047,7 @@ class OwnerCfoDeterministicEngine
     {
         $workspaceId = $context->getWorkspaceId();
         $canViewMargins = $context->hasPermission('analytics.view_margins');
-        $qAscii = strtr($q, ['০' => '0', '১' => '1', '২' => '2', '৩' => '3', '৪' => '4', '৫' => '5', '৬' => '6', '৭' => '7', '৮' => '8', '৯' => '9']);
+        $qAscii = BanglaCommerceLexicon::toAsciiDigits($q);
 
         // 1. What-If % Discount Calculation
         if (preg_match('/(\d+(?:\.\d+)?)\s*%/u', $qAscii, $pctM) && preg_match('/(?:ডিসকাউন্ট|ছাড়|কমালে|কমিয়ে|কমাইলে|বাদ\s*দিলে|discount|off|less|reduce)/iu', $qAscii)) {

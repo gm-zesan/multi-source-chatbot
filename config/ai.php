@@ -116,6 +116,12 @@ return [
     // Maximum active in-flight requests allowed simultaneously across all workspaces on this host (0 = unlimited)
     'canary_max_concurrent_global' => (int) env('AI_CANARY_MAX_CONCURRENT_GLOBAL', 10),
 
+    // Runtime cache store override (null = auto-detect Redis in production, default store in testing)
+    'cache_store' => env('AI_CACHE_STORE'),
+
+    // Multi-turn clarification state expiration in seconds
+    'clarification_ttl_seconds' => (int) env('AI_CLARIFICATION_TTL_SECONDS', 600),
+
     // Note: Authoritative retrieval hyperparameters (top_k, hybrid_alpha, thresholds) live in config/retrieval.php.
 
     /*

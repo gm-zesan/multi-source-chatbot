@@ -73,7 +73,7 @@ class OwnerCfoChatOrchestrator
         }
 
         // 4. Route intent cleanly between grounded advisory, deterministic engine, and LLM agent
-        $qAsciiDigits = strtr($qLower, ['০' => '0', '১' => '1', '২' => '2', '৩' => '3', '৪' => '4', '৫' => '5', '৬' => '6', '৭' => '7', '৮' => '8', '৯' => '9']);
+        $qAsciiDigits = BanglaCommerceLexicon::toAsciiDigits($qLower);
         $isPricingAdviceQuery = $this->catalogService->isAdvisoryQuestion($qLower);
         $hasWhatIfDiscount = (bool) preg_match('/(?:\d+(?:\.\d+)?\s*%.*(?:ডিসকাউন্ট|ছাড়|কমালে|কমিয়ে|কমাইলে|বাদ\s*দিলে|discount|off|less|reduce)|(?:ডিসকাউন্ট|ছাড়|discount).*?\d+(?:\.\d+)?\s*%|\d+(?:\.\d+)?\s*(?:টাকা|taka|tk)\s*(?:কমালে|কমিয়ে|কমাইলে|বাদ\s*দিলে|ছাড়|ডিসকাউন্ট|discount|off|less))/iu', $qAsciiDigits);
         $isComparisonOrExtremum = ! $hasWhatIfDiscount && (bool) preg_match('/(?:তুলনা|compare|\bvs\b|বেশি\s*লাভজনক|কোথায়\s*বেশি|কোনটায়\s*বেশি|কোনটা\s*বেশি|সবচেয়ে\s*বেশি\s*(?:মার্জিন|লাভ|বিক্রি)|সবচেয়ে\s*কম\s*(?:মার্জিন|লাভ)|কোন\s*পণ্য\s*বিক্রি\s*হচ্ছে\s*না|বিক্রি\s*হচ্ছে\s*না|টাকার?\s*(?:বেশি|উপরে|নিচে|কম(?![ািোে]))|আগামী\s*মাসে|forecast|পূর্বাভাস)/iu', $qAsciiDigits);

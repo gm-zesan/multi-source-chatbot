@@ -76,41 +76,6 @@ class AppServiceProvider extends ServiceProvider
         });
 
         $this->validateConfiguration();
-        $this->registerLegacyArchitectureAliases();
-    }
-
-    /**
-     * Backward-compatibility class aliases for reorganized AI domain namespaces.
-     */
-    private function registerLegacyArchitectureAliases(): void
-    {
-        $aliases = [
-            'App\AI\Services\Enums\AnswerabilityStatus' => \App\Enums\AI\AnswerabilityStatus::class,
-            'App\AI\Services\DTOs\AnswerabilityDecision' => \App\AI\DTOs\AnswerabilityDecision::class,
-            'App\AI\Services\DTOs\ContextualResolutionResult' => \App\AI\DTOs\ContextualResolutionResult::class,
-            'App\AI\Services\DTOs\FollowUpDecision' => \App\AI\DTOs\FollowUpDecision::class,
-            'App\AI\Services\DTOs\SellerEmailProposal' => \App\AI\DTOs\SellerEmailProposal::class,
-            'App\AI\Services\Evaluation\GenerationFaithfulnessEvaluator' => \App\AI\Evaluation\GenerationFaithfulnessEvaluator::class,
-            'App\AI\Services\ClarificationManager' => \App\AI\Context\ClarificationManager::class,
-            'App\AI\Services\ContextualQueryBuilder' => \App\AI\Context\ContextualQueryBuilder::class,
-            'App\AI\Services\SemanticAnswerabilityGate' => \App\AI\Guards\SemanticAnswerabilityGate::class,
-            'App\AI\Services\ActionSafetyService' => \App\AI\Guards\ActionSafetyService::class,
-            'App\AI\Services\FollowUpPolicyManager' => \App\AI\Guards\FollowUpPolicyManager::class,
-            'App\AI\Services\CustomerSupportService' => \App\AI\Orchestration\CustomerSupportService::class,
-            'App\AI\Services\SellerEmailService' => \App\AI\Orchestration\SellerEmailService::class,
-            'App\AI\Policies\ToolAuthorizationPolicy' => \App\AI\Authorization\ToolAuthorizationPolicy::class,
-            'App\AI\Support\AgentOutputParser' => \App\AI\LLM\AgentOutputParser::class,
-            'App\AI\Support\AnalyticsDatePeriodResolver' => \App\AI\Tools\AnalyticsDatePeriodResolver::class,
-            'App\AI\Support\BanglaCommerceLexicon' => \App\AI\Context\BanglaCommerceLexicon::class,
-            'App\Services\AI\LeadIntelligenceService' => \App\AI\Orchestration\LeadIntelligenceService::class,
-            'App\Services\Spreadsheet\Security\DataClassification' => \App\Services\Spreadsheet\Security\SpreadsheetDataClassification::class,
-        ];
-
-        foreach ($aliases as $legacy => $modern) {
-            if (!class_exists($legacy, false) && !interface_exists($legacy, false) && !enum_exists($legacy, false)) {
-                class_alias($modern, $legacy);
-            }
-        }
     }
 
     /**

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\AI\Orchestration;
 
+use App\AI\Context\BanglaCommerceLexicon;
 use App\AI\DTOs\AgentContext;
 use App\AI\Tools\CustomerOrderStatusTool;
 use App\Models\Conversation;
@@ -81,7 +82,7 @@ class CustomerOrderFastPath
         $hasPendingOrderPhone = in_array('needs_phone', $convTags, true);
         $hasPhoneNumber = (bool) preg_match(
             '/(?:\+?88\s*0?|0)\s*1[3-9](?:[\s\-]*\d){8}/u',
-            strtr($query, ['০' => '0', '১' => '1', '২' => '2', '৩' => '3', '৪' => '4', '৫' => '5', '৬' => '6', '৭' => '7', '৮' => '8', '৯' => '9'])
+            BanglaCommerceLexicon::toAsciiDigits($query)
         );
 
         $hasOrderIntent = (bool) preg_match('/(?:নিতে\s*চাই|কিনতে\s*চাই|কিনব|কিনবো|নিব|নিবো|নেব|অর্ডার\s*করব|অর্ডার\s*করতে\s*চাই|অর্ডার\s*দিতে\s*চাই|অর্ডার\s*নিব|অর্ডার\s*কনফার্ম|কনফার্ম\s*করো|কনফার্ম\s*করুন|বুকিং\s*দিন|পাঠিয়ে\s*দিন|পাঠান|order\s*korte\s*chai|order\s*korbo|confirm\s*koro|ok\s*confirm|confirm\s*order|nibo|kinbo|book\s*now|buy\s*now)/iu', $query);

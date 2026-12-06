@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\AI\Tools;
 
+use App\AI\Context\BanglaCommerceLexicon;
 use Carbon\Carbon;
 
 class AnalyticsDatePeriodResolver
@@ -152,10 +153,7 @@ class AnalyticsDatePeriodResolver
      */
     public static function detectInvalidCalendarDateError(string $query, string $timezone = 'Asia/Dhaka'): ?string
     {
-        $normalized = strtr(mb_strtolower(trim($query)), [
-            '০' => '0', '১' => '1', '২' => '2', '৩' => '3', '৪' => '4',
-            '৫' => '5', '৬' => '6', '৭' => '7', '৮' => '8', '৯' => '9',
-        ]);
+        $normalized = BanglaCommerceLexicon::toAsciiDigits(mb_strtolower(trim($query)));
         $now = Carbon::now($timezone);
         $monthMap = self::monthLookupMap();
         $monthPattern = implode('|', array_map(fn (string $m) => preg_quote($m, '/'), array_keys($monthMap)));
@@ -230,10 +228,7 @@ class AnalyticsDatePeriodResolver
      */
     private static function parseNaturalBanglaOrEnglishDates(string $lower, Carbon $now, string $timezone): ?array
     {
-        $normalized = strtr($lower, [
-            '০' => '0', '১' => '1', '২' => '2', '৩' => '3', '৪' => '4',
-            '৫' => '5', '৬' => '6', '৭' => '7', '৮' => '8', '৯' => '9',
-        ]);
+        $normalized = BanglaCommerceLexicon::toAsciiDigits($lower);
 
         if (($invalidMsg = self::detectInvalidCalendarDateError($normalized, $timezone)) !== null) {
             throw new \InvalidArgumentException($invalidMsg);

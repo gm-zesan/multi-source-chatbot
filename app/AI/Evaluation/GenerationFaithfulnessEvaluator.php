@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\AI\Evaluation;
 
+use App\AI\Context\BanglaCommerceLexicon;
 use App\AI\DTOs\AnswerabilityDecision;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -20,14 +21,6 @@ use Illuminate\Database\Eloquent\Collection;
  */
 class GenerationFaithfulnessEvaluator
 {
-    /**
-     * Map Bengali numerals to standard ASCII numerals.
-     */
-    private const BN_TO_EN_DIGITS = [
-        '০' => '0', '১' => '1', '২' => '2', '৩' => '3', '৪' => '4',
-        '৫' => '5', '৬' => '6', '৭' => '7', '৮' => '8', '৯' => '9',
-    ];
-
     /**
      * Cross-lingual concept mapping (Bengali/Banglish to English document terms).
      */
@@ -90,7 +83,7 @@ class GenerationFaithfulnessEvaluator
      */
     public function normalizeNumbers(string $text): string
     {
-        return strtr($text, self::BN_TO_EN_DIGITS);
+        return BanglaCommerceLexicon::toAsciiDigits($text);
     }
 
     /**
@@ -98,8 +91,7 @@ class GenerationFaithfulnessEvaluator
      */
     public function canonicalizePhone(string $rawPhone): ?string
     {
-        $norm = $this->normalizeNumbers($rawPhone);
-        $digits = preg_replace('/[^\d]/', '', $norm);
+        $digits = BanglaCommerceLexicon::stripNonDigits($rawPhone);
 
         if (strlen($digits) < 7) {
             return null;

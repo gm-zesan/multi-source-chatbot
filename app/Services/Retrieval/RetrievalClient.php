@@ -7,15 +7,17 @@ namespace App\Services\Retrieval;
 use App\Enums\DocumentLifecycleStatus;
 use App\Models\FAQ;
 use App\Models\KnowledgeDocument;
+use App\Services\Concerns\PythonServiceHttpClient;
 use App\Services\FAQ\FAQSearchResult;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 
 class RetrievalClient
 {
+    use PythonServiceHttpClient;
     private array $lastTelemetry = [];
     private bool $lastSearchFailed = false;
     private ?string $lastSearchError = null;
@@ -518,20 +520,25 @@ class RetrievalClient
         return 'http://127.0.0.1:8001';
     }
 
+    public function apiKey(): ?string
+    {
+        $configured = $this->apiKey ?? config('retrieval.api_key');
+
+        return is_string($configured) && $configured !== '' ? $configured : null;
+    }
+
     /**
      * Dynamically compute the bounded timeout in seconds.
      * Respects active AgentContext monotonic SLA budget if available.
      */
     public function effectiveTimeout(?int $default = null): float
     {
-        $base = (float) ($default ?? $this->timeout);
+        return $this->computeBoundedTimeout((float) ($default ?? $this->timeout));
+    }
 
-        if (\App\AI\DTOs\AgentContext::hasCurrent()) {
-            $remaining = \App\AI\DTOs\AgentContext::current()->getRemainingTimeout();
-            return max(0.1, min($base, $remaining));
-        }
-
-        return $base;
+    protected function http(?float $timeout = null): PendingRequest
+    {
+        return $this->buildPythonRequest($this->apiKey(), $timeout ?? (float) $this->timeout);
     }
 
     /**
@@ -566,15 +573,7 @@ class RetrievalClient
         }
 
         try {
-            $timeout = $this->effectiveTimeout();
-            $connectTimeout = min($timeout, 2.0);
-            $req = Http::timeout($timeout)->connectTimeout($connectTimeout);
-            $key = $this->apiKey ?? config('retrieval.api_key');
-            if (! empty($key)) {
-                $req = $req->withToken($key);
-            }
-
-            $response = $req->post($url, $payload);
+            $response = $this->http()->post($url, $payload);
 
             if ($response->successful()) {
                 $data = $response->json();
@@ -663,13 +662,7 @@ class RetrievalClient
         ];
 
         try {
-            $req = Http::timeout($this->timeout);
-            $key = $this->apiKey ?? config('retrieval.api_key');
-            if (! empty($key)) {
-                $req = $req->withToken($key);
-            }
-
-            $response = $req->post($url, $payload);
+            $response = $this->http()->post($url, $payload);
 
             return $response->successful();
         } catch (\Throwable $e) {
@@ -784,13 +777,7 @@ class RetrievalClient
         ];
 
         try {
-            $req = Http::timeout($this->timeout);
-            $key = $this->apiKey ?? config('retrieval.api_key');
-            if (! empty($key)) {
-                $req = $req->withToken($key);
-            }
-
-            $response = $req->post($url, $payload);
+            $response = $this->http()->post($url, $payload);
 
             return $response->successful();
         } catch (\Throwable $e) {
@@ -815,13 +802,7 @@ class RetrievalClient
         }
 
         try {
-            $req = Http::timeout($this->timeout);
-            $key = $this->apiKey ?? config('retrieval.api_key');
-            if (! empty($key)) {
-                $req = $req->withToken($key);
-            }
-
-            $response = $req->delete($url);
+            $response = $this->http()->delete($url);
 
             return $response->successful();
         } catch (\Throwable $e) {
@@ -859,16 +840,10 @@ class RetrievalClient
         $url = "{$this->baseUrl()}/health";
 
         try {
-            $req = Http::timeout(5);
-            $key = $this->apiKey ?? config('retrieval.api_key');
-            if (! empty($key)) {
-                $req = $req->withToken($key);
-            }
-
-            $response = $req->get($url);
+            $response = $this->http(5.0)->get($url);
 
             if (! $response->successful()) {
-                $altResponse = $req->get("{$this->baseUrl()}/api/v1/health");
+                $altResponse = $this->http(5.0)->get("{$this->baseUrl()}/api/v1/health");
                 if ($altResponse->successful()) {
                     $response = $altResponse;
                 }

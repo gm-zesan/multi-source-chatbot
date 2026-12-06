@@ -4,12 +4,32 @@ declare(strict_types=1);
 
 namespace App\AI\Context;
 
+use App\Support\BanglaText;
+
 /**
  * Single canonical source of truth for Bangla, Banglish, and English unicode normalization,
  * stopwords, inflection stems, non-customer DLP subjects, and bilingual commerce tokens.
  */
 final class BanglaCommerceLexicon
 {
+    public const BANGLA_TO_ASCII_DIGITS = BanglaText::BANGLA_TO_ASCII_DIGITS;
+
+    /**
+     * Convert Bengali numerals (০-৯) into standard ASCII digits (0-9).
+     */
+    public static function toAsciiDigits(string $text): string
+    {
+        return BanglaText::toAsciiDigits($text);
+    }
+
+    /**
+     * Normalize Bengali digits (optionally) and strip every non-digit character (e.g. for phone numbers).
+     */
+    public static function stripNonDigits(string $text, bool $convertBanglaDigits = true): string
+    {
+        return BanglaText::stripNonDigits($text, $convertBanglaDigits);
+    }
+
     /**
      * Normalize Unicode (NFC) and compose common decomposed Bangla nukta characters.
      */

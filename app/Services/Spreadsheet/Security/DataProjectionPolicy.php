@@ -128,18 +128,18 @@ class DataProjectionPolicy
         ServerControlledContext $context,
         ?string $originalHeader = null,
     ): bool {
-        $normalizedSensitivity = DataClassification::normalize($sensitivity);
+        $normalizedSensitivity = SpreadsheetDataClassification::normalize($sensitivity);
         $role = strtolower(trim($semanticRole));
 
         // ── 1. Customer Security Barrier (Zero-Token / Public Catalog Only) ──
         if ($context->isCustomer()) {
             // Under customer context, ONLY fields classified as PUBLIC are authorized.
-            if ($normalizedSensitivity !== DataClassification::PUBLIC) {
+            if ($normalizedSensitivity !== SpreadsheetDataClassification::PUBLIC) {
                 return false;
             }
 
             // Defense in depth: Verify semantic role is not classified as RESTRICTED
-            if (DataClassification::classifyRole($role, $originalHeader) === DataClassification::RESTRICTED) {
+            if (SpreadsheetDataClassification::classifyRole($role, $originalHeader) === SpreadsheetDataClassification::RESTRICTED) {
                 return false;
             }
 
@@ -162,17 +162,17 @@ class DataProjectionPolicy
             ServerControlledContext::PURPOSE_DATA_EXPORT,
         ], true)) {
             // Public fields are unconditionally authorized for workspace members
-            if ($normalizedSensitivity === DataClassification::PUBLIC) {
+            if ($normalizedSensitivity === SpreadsheetDataClassification::PUBLIC) {
                 return true;
             }
 
             // Internal operational fields are authorized for workspace members
-            if ($normalizedSensitivity === DataClassification::INTERNAL) {
+            if ($normalizedSensitivity === SpreadsheetDataClassification::INTERNAL) {
                 return true;
             }
 
             // Restricted fields mandate specific granular permissions:
-            if ($normalizedSensitivity === DataClassification::RESTRICTED) {
+            if ($normalizedSensitivity === SpreadsheetDataClassification::RESTRICTED) {
                 if ($this->isFinancialCostRole($role) && $context->hasPermission('analytics.view_margins')) {
                     return true;
                 }
@@ -191,7 +191,7 @@ class DataProjectionPolicy
 
         // ── 5. Schema Inspection Context ─────────────────────────────────────
         if ($context->purpose === ServerControlledContext::PURPOSE_SCHEMA_INSPECTION) {
-            return $normalizedSensitivity !== DataClassification::RESTRICTED || $context->isOwner();
+            return $normalizedSensitivity !== SpreadsheetDataClassification::RESTRICTED || $context->isOwner();
         }
 
         // Fail-Closed Default
@@ -214,7 +214,7 @@ class DataProjectionPolicy
             }
 
             $role = (string) ($desc['semantic_role'] ?? 'custom_attribute');
-            $sensitivity = (string) ($desc['sensitivity'] ?? DataClassification::RESTRICTED);
+            $sensitivity = (string) ($desc['sensitivity'] ?? SpreadsheetDataClassification::RESTRICTED);
             $header = (string) ($desc['header'] ?? $desc['original_header'] ?? '');
 
             if ($this->canProjectField($colId, $role, $sensitivity, $context, $header)) {

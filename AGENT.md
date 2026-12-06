@@ -31,14 +31,14 @@
 
 **Boundary Rule:**
 - **AI-specific modules** live under `app/AI/` (`App\AI\...`) with explicit AI-domain subfolder names (`Agents`, `Authorization`, `CFO`, `Context`, `Contracts`, `DTOs`, `Decision`, `Evaluation`, `Exceptions`, `Formatters`, `Guards`, `LLM`, `Orchestration`, `Routing`, `Tools`).
-- **General Laravel application code** (controllers, HTTP policies, Eloquent models, non-AI services, form requests) lives in the standard Laravel directories (`app/Http/Controllers/`, `app/Policies/`, `app/Models/`, `app/Services/`, etc.).
-- Never duplicate generic Laravel names like `Policies/` or vague utility buckets like `Support/` inside `app/AI/`. Put AI authorization policies in `app/AI/Authorization/` and place helpers inside the AI domain folder they belong to (`LLM/`, `Tools/`, `Context/`, `Guards/`, `CFO/`). Preserve old namespaces temporarily via `class_alias` in `App\Providers\AppServiceProvider::registerLegacyArchitectureAliases()` when reorganizing.
+- **General Laravel application code** (controllers, Eloquent models, non-AI services, form requests, shared utilities) lives in the standard Laravel directories (`app/Http/Controllers/`, `app/Models/`, `app/Services/`, `app/Support/`, etc.).
+- Never duplicate generic Laravel names like `Policies/` or vague utility buckets like `Support/` inside `app/AI/`. Put AI authorization policies in `app/AI/Authorization/` and place helpers inside the AI domain folder they belong to (`LLM/`, `Tools/`, `Context/`, `Guards/`, `CFO/`).
 
 | Directory | Architectural Responsibility |
 | :--- | :--- |
 | `app/Http/Controllers/` | Thin HTTP dispatchers; handles request validation, permission checks, and JSON/View returns. Delegates business logic to Services (`App\Services\*` or `App\AI\*`). |
 | `app/Services/` | Core domain and application services (`Knowledge/`, `Retrieval/`, `Analytics/`, `Memory/`, `Spreadsheet/`). |
-| `app/AI/Authorization/` | AI tool authorization & DLP field-projection policies (`ToolAuthorizationPolicy`). Distinct from Laravel HTTP `app/Policies/`. |
+| `app/AI/Authorization/` | AI tool authorization & DLP field-projection policies (`ToolAuthorizationPolicy`). |
 | `app/AI/Agents/` | Autonomous agent definitions (`KnowledgeSupportAgent`, `ConversationalSupportAgent`, `OwnerBusinessAgent`). |
 | `app/AI/CFO/` | Virtual CFO deterministic analytics engine, catalog helpers, and order inquiry services. |
 | `app/AI/Context/` | Multi-turn context resolution, clarification state, and shared Bangla/Banglish commerce lexicon (`BanglaCommerceLexicon`). |

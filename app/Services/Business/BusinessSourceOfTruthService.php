@@ -12,6 +12,7 @@ use App\Models\KnowledgeDocument;
 use App\Models\StructuredRecord;
 use App\Models\Workspace;
 use App\Models\WorkspaceOrder;
+use App\Support\BanglaText;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use PDO;
@@ -244,14 +245,14 @@ class BusinessSourceOfTruthService
 
         $allowedPhones = [];
         if (!empty($order['phone'])) {
-            $allowedPhones[] = preg_replace('/[^\d]/', '', (string) $order['phone']);
+            $allowedPhones[] = BanglaText::stripNonDigits((string) $order['phone']);
         }
         if (!empty($order['customer_phone'])) {
-            $allowedPhones[] = preg_replace('/[^\d]/', '', (string) $order['customer_phone']);
+            $allowedPhones[] = BanglaText::stripNonDigits((string) $order['customer_phone']);
         }
         if (!empty($order['customer_phones']) && is_array($order['customer_phones'])) {
             foreach ($order['customer_phones'] as $p) {
-                $allowedPhones[] = preg_replace('/[^\d]/', '', (string) $p);
+                $allowedPhones[] = BanglaText::stripNonDigits((string) $p);
             }
         }
 
@@ -285,14 +286,14 @@ class BusinessSourceOfTruthService
         $convPhones = [];
         if ($contact && $contact->relationLoaded('phones')) {
             foreach ($contact->phones as $phoneObj) {
-                $digits = preg_replace('/[^\d]/', '', (string) $phoneObj->phone);
+                $digits = BanglaText::stripNonDigits((string) $phoneObj->phone);
                 if ($digits !== '') {
                     $convPhones[] = $digits;
                 }
             }
         } elseif ($contact) {
             foreach ($contact->phones()->get() as $phoneObj) {
-                $digits = preg_replace('/[^\d]/', '', (string) $phoneObj->phone);
+                $digits = BanglaText::stripNonDigits((string) $phoneObj->phone);
                 if ($digits !== '') {
                     $convPhones[] = $digits;
                 }

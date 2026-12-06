@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\AI\Agents;
 
+use App\AI\Context\BanglaCommerceLexicon;
 use App\AI\Contracts\AgentInterface;
 use App\AI\Contracts\ToolInterface;
 use App\AI\DTOs\AgentContext;
@@ -315,10 +316,7 @@ PROMPT;
         return [];
     }
 
-    public const BN_TO_EN_DIGITS = [
-        '০' => '0', '১' => '1', '২' => '2', '৩' => '3', '৪' => '4',
-        '৫' => '5', '৬' => '6', '৭' => '7', '৮' => '8', '৯' => '9',
-    ];
+    public const BN_TO_EN_DIGITS = BanglaCommerceLexicon::BANGLA_TO_ASCII_DIGITS;
 
     /**
      * Deterministically sanitize unsupported contact details (phones, hotlines, emails)
@@ -363,8 +361,7 @@ PROMPT;
      */
     private static function canonicalizePhone(string $rawPhone): ?string
     {
-        $norm = strtr($rawPhone, self::BN_TO_EN_DIGITS);
-        $digits = preg_replace('/[^\d]/', '', $norm);
+        $digits = BanglaCommerceLexicon::stripNonDigits($rawPhone);
 
         if (strlen($digits) < 7) {
             return null; // Ignore short numbers like prices, dates, or item codes
@@ -470,7 +467,7 @@ PROMPT;
             }
         }
 
-        $normEvidence = strtr($evidenceText, self::BN_TO_EN_DIGITS);
+        $normEvidence = BanglaCommerceLexicon::toAsciiDigits($evidenceText);
 
         // Match phone numbers / hotlines: BD mobile (013..019), hotline/IPTSP (096.. or +880-96..), standard intl numbers
         $phoneRegex = '/(?<![\p{L}\p{N}])(?<![\p{L}\p{N}][\-_])(?:\+?880[\s\-]?)?(?:0?1[3-9]|0?96)(?:[\s\-]?\d){8}(?![\-_]?\d)|(?<![\p{L}\p{N}])(?<![\p{L}\p{N}][\-_])\+\d{1,3}(?:[\s\-]?\d){7,12}(?![\-_]?\d)/u';
@@ -485,7 +482,7 @@ PROMPT;
             }
         }
 
-        $normText = strtr($text, self::BN_TO_EN_DIGITS);
+        $normText = BanglaCommerceLexicon::toAsciiDigits($text);
         preg_match_all($phoneRegex, $normText, $phoneMatches);
 
         $unsupportedPhones = [];

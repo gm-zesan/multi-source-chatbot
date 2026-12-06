@@ -70,6 +70,7 @@ return [
     'memory_service' => [
         'url' => env('PYTHON_MEMORY_SERVICE_URL', 'http://127.0.0.1:8002'),
         'timeout' => (int) env('MEMORY_SERVICE_TIMEOUT', 3),
+        'api_key' => env('PYTHON_MEMORY_SERVICE_API_KEY', env('PYTHON_RETRIEVAL_API_KEY', '')),
     ],
 
     'analytics' => [

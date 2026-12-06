@@ -9,6 +9,7 @@ use App\Jobs\ProcessSpreadsheetImportJob;
 use App\Models\KnowledgeDocument;
 use App\Models\SpreadsheetImportJob;
 use App\Models\StructuredRecord;
+use App\Support\BanglaText;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -1039,10 +1040,7 @@ class SpreadsheetIngestionService
             return null;
         }
 
-        // Convert Bengali digits (০-৯) to English digits
-        $bengaliDigits = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
-        $englishDigits = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
-        $v = str_replace($bengaliDigits, $englishDigits, $v);
+        $v = BanglaText::toAsciiDigits($v);
 
         // Check for negative accounting format in parentheses e.g. (500) or ($500.25)
         $isNegative = false;
@@ -1079,10 +1077,7 @@ class SpreadsheetIngestionService
             return null;
         }
 
-        // Convert Bengali digits
-        $bengaliDigits = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
-        $englishDigits = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
-        $v = str_replace($bengaliDigits, $englishDigits, $v);
+        $v = BanglaText::toAsciiDigits($v);
 
         $ts = strtotime($v);
         if ($ts === false || $ts <= 0) {

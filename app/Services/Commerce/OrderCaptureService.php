@@ -7,6 +7,7 @@ namespace App\Services\Commerce;
 use App\Models\Conversation;
 use App\Models\Workspace;
 use App\Models\WorkspaceOrder;
+use App\Support\BanglaText;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -330,9 +331,7 @@ class OrderCaptureService
         $product = null;
         $amount = null;
 
-        // 0. Convert Bengali numerals (০-৯) to standard English digits (0-9)
-        $bnToEn = ['০' => '0', '১' => '1', '২' => '2', '৩' => '3', '৪' => '4', '৫' => '5', '৬' => '6', '৭' => '7', '৮' => '8', '৯' => '9'];
-        $normalizedText = strtr($text, $bnToEn);
+        $normalizedText = BanglaText::toAsciiDigits($text);
         $historyMessages = $conversation ? $conversation->messages()->latest('id')->take(20)->get() : collect();
 
         // 1. Phone Number Detection (current turn first, fallback to inbound history)
@@ -340,7 +339,7 @@ class OrderCaptureService
         if ($phone === null) {
             foreach ($historyMessages as $m) {
                 if ($m->direction === 'inbound') {
-                    $phone = $this->extractPhoneFromText(strtr((string) $m->body, $bnToEn));
+                    $phone = $this->extractPhoneFromText(BanglaText::toAsciiDigits((string) $m->body));
                     if ($phone !== null) {
                         break;
                     }
@@ -405,7 +404,7 @@ class OrderCaptureService
             foreach ($historyMessages as $m) {
                 if ($m->direction === 'inbound') {
                     $mBody = (string) $m->body;
-                    $mNorm = strtr($mBody, $bnToEn);
+                    $mNorm = BanglaText::toAsciiDigits($mBody);
                     $candidateProd = null;
                     if (preg_match('/(?:^|[^\p{L}\p{N}])(?:পণ্য|প্রোডাক্ট|Product|Item|আইটেম)\s*[:=\-]\s*([^\n,\r]+)/iu', $mBody, $matches)) {
                         $candidateProd = trim($matches[1]);
@@ -555,10 +554,9 @@ class OrderCaptureService
      */
     private function detectQuantity(string $primaryText, ?iterable $historyMessages = null, string $productName = ''): int
     {
-        $bnToEn = ['০' => '0', '১' => '1', '২' => '2', '৩' => '3', '৪' => '4', '৫' => '5', '৬' => '6', '৭' => '7', '৮' => '8', '৯' => '9'];
         // Avoid misinterpreting product style numerals like "3 piece" / "3-piece" / "3pcs suite" as order quantity
-        $sanitizeProductTerms = static function (string $text) use ($bnToEn, $productName): string {
-            $norm = strtr($text, $bnToEn);
+        $sanitizeProductTerms = static function (string $text) use ($productName): string {
+            $norm = BanglaText::toAsciiDigits($text);
             if ($productName !== '') {
                 $norm = str_ireplace($productName, ' ', $norm);
                 if (preg_match('/\(([^)]+)\)/u', $productName, $mParen)) {
@@ -624,8 +622,7 @@ class OrderCaptureService
             }
         } catch (\Throwable) {}
 
-        $bnToEn = ['০' => '0', '১' => '1', '২' => '2', '৩' => '3', '৪' => '4', '৫' => '5', '৬' => '6', '৭' => '7', '৮' => '8', '৯' => '9'];
-        $policyText = strtr(implode(' ', $policyParts), $bnToEn);
+        $policyText = BanglaText::toAsciiDigits(implode(' ', $policyParts));
         if (trim($policyText) === '') {
             return 0.0;
         }

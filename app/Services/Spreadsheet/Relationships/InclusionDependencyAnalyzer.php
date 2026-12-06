@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Services\Spreadsheet\Relationships;
 
+use App\Support\BanglaText;
+
 /**
  * Inclusion Dependency (IND) Analyzer.
  *
@@ -16,14 +18,6 @@ class InclusionDependencyAnalyzer
      * Mathematical threshold for a viable Foreign Key candidate.
      */
     public const IND_THRESHOLD = 0.85;
-
-    /**
-     * Bengali to Western numeric character translation map.
-     */
-    private const BANGLA_NUMERAL_MAP = [
-        '০' => '0', '১' => '1', '২' => '2', '৩' => '3', '৪' => '4',
-        '৫' => '5', '৬' => '6', '৭' => '7', '৮' => '8', '৯' => '9',
-    ];
 
     /**
      * Analyze inclusion dependency: Does C_FK ⊆ C_PK?
@@ -193,7 +187,7 @@ class InclusionDependencyAnalyzer
         }
 
         // 1. Translate Bengali numerals to Western numerals
-        $translated = strtr($trimmed, self::BANGLA_NUMERAL_MAP);
+        $translated = BanglaText::toAsciiDigits($trimmed);
 
         // 2. Normalize numeric strings (e.g. "120.00" -> "120", "005" -> "5" only if pure integer)
         if (is_numeric($translated)) {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\AI\Tools;
 
+use App\AI\Context\BanglaCommerceLexicon;
 use App\AI\DTOs\AgentContext;
 use App\AI\DTOs\ToolResult;
 use App\AI\Exceptions\AgentExecutionTimeoutException;
@@ -67,9 +68,9 @@ class CustomerOrderStatusTool extends AbstractGovernedTool
             return null;
         }
 
-        $normalizedDigits = strtr($clean, ['০'=>'0','১'=>'1','২'=>'2','৩'=>'3','৪'=>'4','৫'=>'5','৬'=>'6','৭'=>'7','৮'=>'8','৯'=>'9']);
+        $normalizedDigits = BanglaCommerceLexicon::toAsciiDigits($clean);
         $hasPhone = (bool) preg_match('/(?:\+?88\s*0?|0)\s*1[3-9](?:[\s\-]*\d){8}/u', $normalizedDigits, $mPhone);
-        $phone = $hasPhone ? (preg_replace('/[^\d]/', '', (string) $mPhone[0]) ?? '') : '';
+        $phone = $hasPhone ? BanglaCommerceLexicon::stripNonDigits((string) $mPhone[0], false) : '';
         if (strlen($phone) === 13 && str_starts_with($phone, '880')) {
             $phone = substr($phone, 2);
         }
@@ -197,7 +198,7 @@ class CustomerOrderStatusTool extends AbstractGovernedTool
         }
 
         if (! empty($phoneInput)) {
-            $cleanPhone = preg_replace('/[^\d]/', '', $phoneInput);
+            $cleanPhone = BanglaCommerceLexicon::stripNonDigits($phoneInput);
             $wsQuery->where(function ($q) use ($phoneInput, $cleanPhone) {
                 $q->where('customer_phone', 'LIKE', "%{$phoneInput}%");
                 if (strlen($cleanPhone) >= 10) {
@@ -215,8 +216,8 @@ class CustomerOrderStatusTool extends AbstractGovernedTool
             // IDOR Protection: Enforce customer ownership verification
             if ($isCustomer && $context->conversation !== null && $wsOrder->conversation_id !== null) {
                 if (! $isSameConversation) {
-                    $cleanProvided = preg_replace('/[^\d]/', '', $phoneInput ?: ($context->conversation?->customer_phone ?? ''));
-                    $cleanOrderPhone = preg_replace('/[^\d]/', '', (string) $wsOrder->customer_phone);
+                    $cleanProvided = BanglaCommerceLexicon::stripNonDigits($phoneInput ?: ($context->conversation?->customer_phone ?? ''));
+                    $cleanOrderPhone = BanglaCommerceLexicon::stripNonDigits((string) $wsOrder->customer_phone);
 
                     $isPhoneVerified = (strlen($cleanProvided) >= 10 && strlen($cleanOrderPhone) >= 10 && substr($cleanProvided, -10) === substr($cleanOrderPhone, -10));
 
@@ -247,7 +248,7 @@ class CustomerOrderStatusTool extends AbstractGovernedTool
 
             $maskedPhone = (string) ($wsOrder->customer_phone ?? '');
             if ($isCustomer && ! empty($maskedPhone)) {
-                $cleanPhone = preg_replace('/[^\d]/', '', $maskedPhone);
+                $cleanPhone = BanglaCommerceLexicon::stripNonDigits($maskedPhone);
                 $maskedPhone = strlen($cleanPhone) >= 8 ? substr($cleanPhone, 0, 3) . '****' . substr($cleanPhone, -4) : '***';
             }
 

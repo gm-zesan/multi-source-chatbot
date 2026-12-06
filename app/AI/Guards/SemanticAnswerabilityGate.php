@@ -781,10 +781,7 @@ class SemanticAnswerabilityGate
      */
     public function normalizeDigits(string $text): string
     {
-        $bnDigits = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
-        $enDigits = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
-
-        return str_replace($bnDigits, $enDigits, $text);
+        return \App\AI\Context\BanglaCommerceLexicon::toAsciiDigits($text);
     }
 
     /**

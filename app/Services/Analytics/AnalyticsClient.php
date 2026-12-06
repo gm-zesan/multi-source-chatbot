@@ -8,14 +8,15 @@ use App\Services\Analytics\DTOs\Contract3\SemanticQueryPlan;
 use App\Services\Analytics\DTOs\Contract3\PreparedQueryArtifact;
 use App\Services\Analytics\DTOs\Contract3\ExecutionAuthorizationGrant;
 use App\Services\Analytics\DTOs\Contract3\AnalyticsExecutionResponse;
+use App\Services\Concerns\PythonServiceHttpClient;
 use App\Services\Spreadsheet\Relationships\DTOs\SpreadsheetRelationshipGraph;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
 use Throwable;
 
 class AnalyticsClient
 {
+    use PythonServiceHttpClient;
     public function __construct(
         private readonly ?string $baseUrl = null,
         private readonly ?int $timeout = null,
@@ -89,14 +90,7 @@ class AnalyticsClient
      */
     public function effectiveTimeout(): float
     {
-        $defaultTimeout = (float) $this->timeout();
-
-        if (\App\AI\DTOs\AgentContext::hasCurrent()) {
-            $remaining = \App\AI\DTOs\AgentContext::current()->getRemainingTimeout();
-            return max(0.1, min($defaultTimeout, $remaining));
-        }
-
-        return $defaultTimeout;
+        return $this->computeBoundedTimeout((float) $this->timeout());
     }
 
     /**
@@ -105,18 +99,7 @@ class AnalyticsClient
      */
     protected function http(): \Illuminate\Http\Client\PendingRequest
     {
-        $timeout = $this->effectiveTimeout();
-        $connectTimeout = min($timeout, 2.0);
-
-        $req = Http::timeout($timeout)->connectTimeout($connectTimeout);
-        $key = $this->apiKey();
-        if (! empty($key)) {
-            $req = $req->withHeaders([
-                'X-API-Key' => $key,
-            ])->withToken($key);
-        }
-
-        return $req;
+        return $this->buildPythonRequest($this->apiKey(), (float) $this->timeout());
     }
 
     /**

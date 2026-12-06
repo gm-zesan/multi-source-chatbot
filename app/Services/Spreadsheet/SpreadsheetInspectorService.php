@@ -6,6 +6,7 @@ namespace App\Services\Spreadsheet;
 
 use App\Models\KnowledgeDocument;
 use App\Services\Spreadsheet\DTOs\SourceColumnDescriptor;
+use App\Support\BanglaText;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -1305,9 +1306,7 @@ class SpreadsheetInspectorService
         $trimmed = trim($str);
 
         // Normalize Bengali numerals to check numeric validity
-        $bengaliDigits = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
-        $englishDigits = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
-        $numericCandidate = str_replace($bengaliDigits, $englishDigits, $trimmed);
+        $numericCandidate = BanglaText::toAsciiDigits($trimmed);
 
         // 1. Direct signed numeric check (e.g. -500, -5.25, +500, 1200)
         if (preg_match('/^[+-]?\d+(?:\.\d+)?$/', str_replace(',', '', $numericCandidate))) {

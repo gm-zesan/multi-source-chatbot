@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Services\CRM;
 
+use App\Support\BanglaText;
+
 class EntityExtractor
 {
     public function extract(?string $text): array
@@ -180,7 +182,7 @@ class EntityExtractor
         // Clean out extracted phone numbers so mobile numbers are not misidentified as NID
         $cleanDigitsText = $text;
         foreach ($knownPhones as $phone) {
-            $digitsOnly = preg_replace('/\D/', '', $phone);
+            $digitsOnly = BanglaText::stripNonDigits($phone);
             if (!empty($digitsOnly)) {
                 $cleanDigitsText = str_replace($digitsOnly, ' ', $cleanDigitsText);
             }
