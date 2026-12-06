@@ -341,7 +341,7 @@
                             : (isNo
                                 ? 'bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border-rose-500/30'
                                 : 'bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-600');
-                        return `<button type="button" onclick="askOwnerAiPreset('${escapeHtml(sStr).replace(/'/g, '&#39;')}')" class="text-[11px] font-semibold px-2.5 py-1 rounded-md border transition-colors ${cls}">${escapeHtml(sStr)}</button>`;
+                        return `<button type="button" data-cfo-suggestion="${escapeHtml(sStr)}" onclick="askOwnerAiPreset(this.getAttribute('data-cfo-suggestion'))" class="text-[11px] font-semibold px-2.5 py-1 rounded-md border transition-colors ${cls}">${escapeHtml(sStr)}</button>`;
                     }).join('');
                     actionChipsHtml = `<div class="flex flex-wrap gap-1.5 pt-1">${chipBtns}</div>`;
                 }
@@ -740,9 +740,12 @@
         }
 
         // 2. Fallback: bullet / numbered key-value lines (e.g. "- লিনেন শাড়ি: ৳১,৯৮০")
+        let bulletMixedUnits = false;
         if (dataPoints.length === 0) {
             const skipLabels = /^(সময়কাল|সময়কাল|তারিখ|ওয়ার্কস্পেস|ওয়ার্কস্পেস|সোর্স|মোড|মন্তব্য|সতর্কতা|নোট|period|date|workspace|source|mode|status|summary)/i;
             const kvRegex = /^(?:[-*•]|\d+[.)])\s*\*{0,2}([^:*—\n]{2,36}?)\*{0,2}\s*(?::|—)\s*(.+)$/;
+            let hasCurrency = false;
+            let hasCount = false;
             for (const rawLine of lines) {
                 const t = rawLine.trim();
                 const m = t.match(kvRegex);
@@ -754,13 +757,16 @@
                 if (/\d{4}-\d{2}-\d{2}/.test(normalizeCfoBanglaDigits(rawVal))) continue;
                 const num = extractCfoNumericValue(rawVal);
                 if (!isNaN(num) && num >= 0) {
+                    if (/(৳|টাকা|\bbdt\b|\btk\b)/i.test(rawVal)) hasCurrency = true;
+                    if (/(টি|টা|\borders?\b|\bunits?\b|\bpcs?\b|জন)/i.test(rawVal)) hasCount = true;
                     dataPoints.push({ label: label.slice(0, 28), raw: rawVal, value: num });
                 }
             }
+            bulletMixedUnits = hasCurrency && hasCount;
         }
 
         if (dataPoints.length === 0) return null;
-        return { title: mainTitle, dataPoints: dataPoints.slice(0, 12) };
+        return { title: mainTitle, dataPoints: dataPoints.slice(0, 12), mixedUnits: bulletMixedUnits };
     }
 
     function isOwnerAiChartNeeded(userQuery, parsed) {
@@ -769,6 +775,7 @@
         const explicitChart = /(chart|graph|চার্ট|গ্রাফ|পাই|ডোনাট|বার|লাইন|pie|donut|bar|line|visual|ভিজ্যুয়াল)/i.test(q);
         const hasNonZero = parsed.dataPoints.some(dp => dp.value > 0);
         if (explicitChart && parsed.dataPoints.length >= 1) return true;
+        if (parsed.mixedUnits) return false;
         return parsed.dataPoints.length >= 2 && hasNonZero;
     }
 

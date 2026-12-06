@@ -29,13 +29,15 @@ class SellerActionHandler
 
     public function matchDeterministicActionRoute(string $query): ?RoutingResult
     {
-        if (preg_match('/(?:কয়টা\s*মেইল|কতগুলো\s*মেইল|হেল্পলাইন|hotline|support\s*email|customer\s*care\s*email)/ui', $query)) {
+        if (preg_match('/(?:কয়টা\s*(?:মেইল|ইমেইল)|কতগুলো\s*(?:মেইল|ইমেইল)|কত\s*গুলো\s*(?:মেইল|ইমেইল)|হেল্পলাইন|hotline|support\s*email|customer\s*care\s*email|how\s*many\s*(?:emails?|mails?)|(?:কখন|কবে|কীভাবে|কিভাবে|নিয়ম|policy).*(?:মেইল|ইমেইল|email|mail)|(?:মেইল|ইমেইল)\s*পাঠানো\s*(?:হয়|হয়েছে|হইছে)|do\s+you\s+send\s+(?:an?\s+)?(?:email|mail)|confirmation\s+email|invoice\s+email)/ui', $query)) {
             return null;
         }
 
+        $hasNonEmailRecipient = (bool) preg_match('/(?:আজকে|কালকে|গতকালকে|পরশুকে|থেকে|এটাকে|ওটাকে|সেটাকে|পণ্য(?:টি)?কে|অর্ডার(?:টি)?কে|পার্সেল(?:টি)?কে|কাস্টমারকে|গ্রাহককে)\s*(?:পাঠাও|পাঠিয়ে|পাঠান)/ui', $query);
+
         if (
-            (preg_match('/(?:email|mail|মেইল|ইমেইল)\b/ui', $query) && preg_match('/(?:পাঠাও|পাঠিয়ে|পাঠান|পাঠাব|পাঠাতে\s*চাই|send|বলো|করো|করুন)/ui', $query))
-            || preg_match('/(?:[a-zA-Z\p{Bengali}]+(?:কে|-কে))\s*(?:পাঠাও|পাঠিয়ে|পাঠান|মেইল|ইমেইল)/ui', $query)
+            (preg_match('/(?:email|mail|মেইল|ইমেইল)(?=\s|$|[.,!?;:])/ui', $query) && preg_match('/(?:পাঠাও|পাঠিয়ে|পাঠান|পাঠাব|পাঠাতে\s*চাই|send|বলো|করো|করুন)/ui', $query))
+            || (! $hasNonEmailRecipient && preg_match('/(?:[a-zA-Z0-9_.\p{Bengali}]+(?:\s*(?:ভাই|ভাইয়া|ভাইয়া|স্যার|ম্যাডাম|আপু))?\s*-?\s*কে)\s*(?:(?:একটা\s*)?(?:মেইল|ইমেইল|mail|email)|পাঠাও|পাঠিয়ে|পাঠান)/ui', $query))
         ) {
             if (preg_match('/(?:সব|সকল|সকলকে|সবাইকে|all|every|everyone)\s*(?:seller|দোকানদার|কর্মচারী|স্টাফ|staff|employee|employees|user|users|মেম্বার|সদস্য)?/ui', $query)
                 && preg_match('/(?:সব|সকল|সকলকে|সবাইকে|all|every|everyone)/ui', $query)

@@ -354,5 +354,12 @@ class ChatSimulatorControllerTest extends TestCase
         \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\SellerNotificationMail::class, function ($mail) use ($staffUser) {
             return $mail->hasTo($staffUser->email);
         });
+
+        // 3. Non-action queries mentioning "-কে + পাঠান" or "email + send" must NOT false-trigger ACTION
+        $handler = app(\App\AI\Orchestration\SellerActionHandler::class);
+        $this->assertNull($handler->matchDeterministicActionRoute('ঢাকা থেকে পাঠান?'));
+        $this->assertNull($handler->matchDeterministicActionRoute('আজকে পাঠাও?'));
+        $this->assertNull($handler->matchDeterministicActionRoute('Do you send email confirmation?'));
+        $this->assertNull($handler->matchDeterministicActionRoute('গত মাসে কয়টা ইমেইল পাঠানো হয়েছে?'));
     }
 }

@@ -3290,6 +3290,17 @@ class OwnerAiChatControllerTest extends TestCase
             $last7OrdRes->assertOk()->assertJsonPath('mode', 'grounded_analytics_tools');
             $this->assertStringContainsString('2026-11-30 থেকে 2026-12-06', (string) $last7OrdRes->json('answer'));
             $this->assertStringContainsString('মোট অর্ডার (সব স্ট্যাটাস মিলিয়ে):** 1 টি', (string) $last7OrdRes->json('answer'));
+
+            // Bangla-digit dynamic order count ("গত ১০ দিনের অর্ডার কয়টা?") and "চলতি মাসের অর্ডার কয়টা?"
+            $last10BnOrdRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), ['question' => 'গত ১০ দিনের অর্ডার কয়টা?']);
+            $last10BnOrdRes->assertOk()->assertJsonPath('mode', 'grounded_analytics_tools');
+            $this->assertStringContainsString('2026-11-27 থেকে 2026-12-06', (string) $last10BnOrdRes->json('answer'));
+            $this->assertStringContainsString('মোট অর্ডার (সব স্ট্যাটাস মিলিয়ে):** 2 টি', (string) $last10BnOrdRes->json('answer'));
+
+            $thisMonthOrdRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), ['question' => 'চলতি মাসের অর্ডার কয়টা?']);
+            $thisMonthOrdRes->assertOk()->assertJsonPath('mode', 'grounded_analytics_tools');
+            $this->assertStringContainsString('2026-12-01 থেকে 2026-12-06', (string) $thisMonthOrdRes->json('answer'));
+            $this->assertStringContainsString('মোট অর্ডার (সব স্ট্যাটাস মিলিয়ে):** 1 টি', (string) $thisMonthOrdRes->json('answer'));
         } finally {
             \Carbon\Carbon::setTestNow();
         }
@@ -3310,6 +3321,7 @@ class OwnerAiChatControllerTest extends TestCase
         $this->assertStringContainsString('initOwnerAiChart', $html);
         $this->assertStringContainsString('switchOwnerAiChartType', $html);
         $this->assertStringContainsString('userQuery: question', $html);
+        $this->assertStringContainsString('data-cfo-suggestion', $html);
     }
 
     public function test_virtual_cfo_sends_email_strictly_from_workspace_users_table_with_confirmation(): void
