@@ -116,7 +116,8 @@ class OwnerCfoOrderInquiryService
         // 1.5 Specific Phone Number Order Lookup (strictly workspace-scoped)
         $asciiQuestion = BanglaCommerceLexicon::toAsciiDigits($question);
         if (preg_match('/(?:\+?88\s*0?|0)\s*1[3-9](?:[\s\-]*\d){8}/u', $asciiQuestion, $phoneM)
-            && preg_match('/(?:অর্ডার|order|স্ট্যাটাস|অবস্থা|status|নম্বর|নাম্বার|number)/iu', $q)
+            && (preg_match('/(?:অর্ডার|order|স্ট্যাটাস|অবস্থা|status|নম্বর|নাম্বার|number)/iu', $q)
+                || preg_match('/^(?:\+?88\s*0?|0)\s*1[3-9](?:[\s\-]*\d){8}$/u', trim($asciiQuestion)))
         ) {
             $cleanPhone = BanglaCommerceLexicon::stripNonDigits($phoneM[0], false);
             $last10 = strlen($cleanPhone) >= 10 ? substr($cleanPhone, -10) : $cleanPhone;

@@ -33,4 +33,4 @@ All runtime AI and retrieval configuration resides in the files below.
 ## 5. Laravel `config/services.php` — `memory_service` (Python Memory Bridge)
 - `PYTHON_MEMORY_SERVICE_URL` (default `http://127.0.0.1:8002`)
 - `PYTHON_MEMORY_SERVICE_API_KEY` (default `''`)
-- `MEMORY_SERVICE_TIMEOUT` (default `10` seconds)
+- `MEMORY_SERVICE_TIMEOUT` (default `3` seconds)

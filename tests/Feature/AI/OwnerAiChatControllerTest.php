@@ -2972,9 +2972,9 @@ class OwnerAiChatControllerTest extends TestCase
             $gibberishRes->assertOk()->assertJsonPath('mode', 'scope_guard');
             $this->assertStringNotContainsString('LLM_SHOULD_NOT_RUN', (string) $gibberishRes->json('answer'));
 
-            // Bug #6: Post-LLM failover reports mode='grounded_llm_fallback' and llm_attempted=true
+            // Bug #6: Post-LLM failover reports mode='grounded_llm_fallback', llm_attempted=true, and sanitized reason (no internal details)
             \App\AI\Agents\OwnerBusinessAgent::fake(function () {
-                throw new \RuntimeException('simulated_llm_timeout');
+                throw new \RuntimeException("Access denied: Missing required permission 'analytics.view_margins' for tool 'financial_analytics'");
             });
             $fallbackRes = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), [
                 'question' => 'ব্যবসা বাড়ানোর জন্য সাধারণ কোন দিকটায় সবচেয়ে বেশি নজর দেব?',
@@ -2982,6 +2982,126 @@ class OwnerAiChatControllerTest extends TestCase
             $fallbackRes->assertOk()
                 ->assertJsonPath('mode', 'grounded_llm_fallback')
                 ->assertJsonPath('llm_attempted', true);
+            $fallbackReason = (string) $fallbackRes->json('llm_fallback_reason');
+            $this->assertContains($fallbackReason, ['permission_restricted', 'llm_unavailable', 'timeout', 'iteration_limit', 'empty_llm_content']);
+            $this->assertStringNotContainsString('analytics.view_margins', $fallbackReason);
+            $this->assertStringNotContainsString('financial_analytics', $fallbackReason);
+        } finally {
+            \Carbon\Carbon::setTestNow();
+        }
+    }
+
+    public function test_round25_pricing_variants_reversed_dates_bare_phone_short_spam_and_sanitized_fallback(): void
+    {
+        \Carbon\Carbon::setTestNow(\Carbon\Carbon::parse('2026-12-06 14:00:00', 'Asia/Dhaka'));
+
+        $this->seed([\Database\Seeders\PermissionSeeder::class, \Database\Seeders\RoleSeeder::class]);
+        $this->owner->syncRoles([\App\Enums\RoleEnum::ADMIN->value]);
+
+        try {
+            \App\Models\AnalyticsProduct::create([
+                'workspace_id'   => $this->workspace->id,
+                'name'           => 'সিল্ক জামদানি শাড়ি (Silk Jamdani)',
+                'sku'            => 'JAM-SILK-01',
+                'category'       => 'Saree',
+                'unit_price'     => 4500,
+                'cost_price'     => 2800,
+                'stock_quantity' => 0,
+                'is_active'      => true,
+            ]);
+
+            $dec1Wo = \App\Models\WorkspaceOrder::create([
+                'workspace_id'     => $this->workspace->id,
+                'order_number'     => 'ORD-261201-R25',
+                'customer_name'    => 'Dhaka Buyer R25',
+                'customer_phone'   => '01811223344',
+                'delivery_address' => 'Mirpur 10, Dhaka',
+                'status'           => 'delivered',
+                'order_amount'     => 2200,
+                'delivery_fee'     => 70,
+                'source'           => 'website',
+            ]);
+            \Illuminate\Support\Facades\DB::table('workspace_orders')
+                ->where('id', $dec1Wo->id)
+                ->update(['created_at' => '2026-12-01 12:00:00', 'updated_at' => '2026-12-01 12:00:00']);
+
+            $cust = \App\Models\AnalyticsCustomer::create([
+                'workspace_id' => $this->workspace->id,
+                'name'         => 'Dhaka Buyer R25',
+                'phone'        => '01811223344',
+            ]);
+            $sp = \App\Models\AnalyticsSalesperson::create([
+                'workspace_id'  => $this->workspace->id,
+                'name'          => 'Staff R25',
+                'employee_code' => 'EMP-R25',
+            ]);
+            \App\Models\AnalyticsOrder::create([
+                'workspace_id'   => $this->workspace->id,
+                'customer_id'    => $cust->id,
+                'salesperson_id' => $sp->id,
+                'order_number'   => 'ORD-261201-R25',
+                'total_amount'   => 2200.0,
+                'net_amount'     => 2200.0,
+                'status'         => 'completed',
+                'order_date'     => '2026-12-01',
+            ]);
+
+            \App\AI\Agents\OwnerBusinessAgent::fake(['LLM_SHOULD_NOT_RUN']);
+
+            // Bug #1: Pricing advice phrasing variants ("বাড়াতে চাই", "কমাতে পারি", "baranu") stay deterministic
+            foreach ([
+                'জামদানির দাম বাড়াতে চাই, কেমন হবে?',
+                'জামদানির দাম কমাতে পারি?',
+                'jamdanir dam baranu uchit?',
+            ] as $pricingQ) {
+                $res = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), ['question' => $pricingQ]);
+                $res->assertOk()->assertJsonPath('mode', 'grounded_analytics_tools');
+                $ans = (string) $res->json('answer');
+                $this->assertStringContainsString('JAM-SILK-01', $ans, "Failed pricing variant: {$pricingQ}");
+                $this->assertStringContainsString('মূল্য নির্ধারণ (Pricing) পরামর্শ', $ans);
+                $this->assertStringNotContainsString('LLM_SHOULD_NOT_RUN', $ans);
+            }
+
+            // Bug #3: Reversed date ranges swap start/end instead of collapsing to the first date
+            foreach ([
+                '০৫/১২/২০২৬ থেকে ০১/১২/২০২৬ পর্যন্ত বিক্রি কত?',
+                '2026-12-05 থেকে 2026-12-01 পর্যন্ত বিক্রি কত?',
+                '৫ ডিসেম্বর থেকে ১ ডিসেম্বর পর্যন্ত বিক্রি কত?',
+            ] as $revDateQ) {
+                $res = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), ['question' => $revDateQ]);
+                $res->assertOk()->assertJsonPath('mode', 'grounded_analytics_tools');
+                $ans = (string) $res->json('answer');
+                $this->assertStringContainsString('2026-12-01 থেকে 2026-12-05', $ans, "Failed reversed range: {$revDateQ}");
+                $this->assertStringContainsString('2,200.00', $ans);
+            }
+
+            // Bug #6: Bare phone number routes deterministically to order lookup (no LLM DLP prose)
+            foreach (['01811223344', '০১৮১১২২৩৩৪৪'] as $barePhone) {
+                $res = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), ['question' => $barePhone]);
+                $res->assertOk()->assertJsonPath('mode', 'grounded_analytics_tools');
+                $ans = (string) $res->json('answer');
+                $this->assertStringContainsString('ORD-261201-R25', $ans);
+                $this->assertStringNotContainsString('LLM_SHOULD_NOT_RUN', $ans);
+            }
+
+            // Bug #4: Short gibberish/emoji/punctuation blocked via scope_guard; short conversational fillers handled via grounded_greeting
+            foreach (['aaaaaa', '😂😂😂😂', '????'] as $spamQ) {
+                $res = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), ['question' => $spamQ]);
+                $res->assertOk()->assertJsonPath('mode', 'scope_guard');
+                $this->assertStringNotContainsString('LLM_SHOULD_NOT_RUN', (string) $res->json('answer'));
+            }
+            foreach (['hmm', 'জি জি', 'hahaha thanks'] as $fillerQ) {
+                $res = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), ['question' => $fillerQ]);
+                $res->assertOk()->assertJsonPath('mode', 'grounded_greeting');
+                $this->assertStringNotContainsString('LLM_SHOULD_NOT_RUN', (string) $res->json('answer'));
+            }
+
+            // Valid short inputs ("১০০", "L size?") must NOT be blocked by scope_guard
+            foreach (['১০০', 'L size?'] as $validShort) {
+                $res = $this->actingAs($this->owner)->postJson(route('owner-ai.ask'), ['question' => $validShort]);
+                $res->assertOk();
+                $this->assertNotSame('scope_guard', $res->json('mode'), "False positive scope_guard on: {$validShort}");
+            }
         } finally {
             \Carbon\Carbon::setTestNow();
         }

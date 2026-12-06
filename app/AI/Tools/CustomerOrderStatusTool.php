@@ -356,7 +356,10 @@ class CustomerOrderStatusTool extends AbstractGovernedTool
 
         if (! $order) {
             \Illuminate\Support\Facades\Cache::put($rateKey, $failures + 1, now()->addMinutes(15));
-            $notFoundMsg = "দুঃখিত, '{$orderNumberInput}' নম্বরের কোনো অর্ডার খুঁজে পাওয়া যায়নি। অনুগ্রহ করে সঠিক অর্ডার নম্বরটি চেক করুন অথবা আমাদের হেল্পলাইনে যোগাযোগ করুন।";
+            $lookupRef = $orderNumberInput !== '' ? $orderNumberInput : $phoneInput;
+            $notFoundMsg = $lookupRef !== ''
+                ? "দুঃখিত, '{$lookupRef}' নম্বরের কোনো অর্ডার খুঁজে পাওয়া যায়নি। অনুগ্রহ করে সঠিক অর্ডার নম্বর বা ফোন নম্বরটি চেক করুন অথবা আমাদের হেল্পলাইনে যোগাযোগ করুন।"
+                : 'দুঃখিত, এই তথ্য অনুযায়ী কোনো অর্ডার খুঁজে পাওয়া যায়নি। অনুগ্রহ করে সঠিক অর্ডার নম্বর বা ফোন নম্বরটি চেক করুন অথবা আমাদের হেল্পলাইনে যোগাযোগ করুন।';
             return ToolResult::success([
                 'found'   => false,
                 'report'  => $notFoundMsg,

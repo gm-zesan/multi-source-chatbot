@@ -89,7 +89,9 @@ class OwnerCfoChatOrchestrator
         $hasWhatIfDiscount = (bool) preg_match('/(?:\d+(?:\.\d+)?\s*%.*(?:ডিসকাউন্ট|ছাড়|কমালে|কমিয়ে|কমাইলে|বাদ\s*দিলে|discount|off|less|reduce)|(?:ডিসকাউন্ট|ছাড়|discount).*?\d+(?:\.\d+)?\s*%|\d+(?:\.\d+)?\s*(?:টাকা|taka|tk)\s*(?:কমালে|কমিয়ে|কমাইলে|বাদ\s*দিলে|ছাড়|ডিসকাউন্ট|discount|off|less))/iu', $qAsciiDigits);
         $isComparisonOrExtremum = ! $hasWhatIfDiscount && (bool) preg_match('/(?:তুলনা|compare|\bvs\b|বেশি\s*লাভজনক|কোথায়\s*বেশি|কোনটায়\s*বেশি|কোনটা\s*বেশি|সবচেয়ে\s*বেশি\s*(?:মার্জিন|লাভ|বিক্রি)|সবচেয়ে\s*কম\s*(?:মার্জিন|লাভ)|কোন\s*পণ্য\s*বিক্রি\s*হচ্ছে\s*না|বিক্রি\s*হচ্ছে\s*না|টাকার?\s*(?:বেশি|উপরে|নিচে|কম(?![ািোে]))|আগামী\s*মাসে|forecast|পূর্বাভাস)/iu', $qAsciiDigits);
         $isOrderLookupOrStats = (bool) preg_match('/(?:\bORD-[A-Z0-9\-]+\b|অর্ডার\s*#\s*\d+|#\s*\d+\s*অর্ডার|pending|পেন্ডিং|অপেক্ষমাণ|cancelled|বাতিল|(?:ডেলিভারি|ডেলিভারড|delivered|সম্পন্ন).*অর্ডার|অর্ডার.*(?:ডেলিভারি|ডেলিভারড|delivered|সম্পন্ন)|ডেলিভারি\s*হয়|সর্বশেষ\s*অর্ডার|latest\s*order|last\s*order|মোট\s*অর্ডার|all\s*orders|(?:কয়টা|কয়টি|কতগুলো|koyta|koyti|kotogulo)\s*(?:orders?|অর্ডার)|(?:orders?|অর্ডার(?:ের)?)\s*(?:কয়টা|কয়টি|কতগুলো|সংখ্যা|koyta|koyti|kotogulo)|অর্ডার\s*(?:এসেছে|আসছে|হয়েছে|হইছে)|how\s*many\s*orders|\borders?\s+(?:on|in|for|from|since|during|today|yesterday)\b|(?:last\s*week|this\s*week|গত\s*সপ্তাহ(?:ের)?|এই\s*সপ্তাহ(?:ের)?)\s*(?:orders?|অর্ডার)|(?:orders?|অর্ডার)\s*(?:last\s*week|this\s*week)|(?:অর্ডার|order)(?:ের)?\s*(?:এর|er)?\s*(?:স্ট্যাটাস|অবস্থা|status|গড়\s*মূল্য)|\baov\b)/iu', $qLower)
-            || ((bool) preg_match('/(?:\+?88\s*0?|0)\s*1[3-9](?:[\s\-]*\d){8}/u', $qAsciiDigits) && (bool) preg_match('/(?:অর্ডার|order|স্ট্যাটাস|অবস্থা|status|নম্বর|নাম্বার|number)/iu', $qLower))
+            || ((bool) preg_match('/(?:\+?88\s*0?|0)\s*1[3-9](?:[\s\-]*\d){8}/u', $qAsciiDigits)
+                && ((bool) preg_match('/(?:অর্ডার|order|স্ট্যাটাস|অবস্থা|status|নম্বর|নাম্বার|number)/iu', $qLower)
+                    || (bool) preg_match('/^(?:\+?88\s*0?|0)\s*1[3-9](?:[\s\-]*\d){8}$/u', trim($qAsciiDigits))))
             || ((bool) preg_match('/(?:মোট\s*)?অর্ডার\s*সংখ্যা/iu', $qLower) && ! preg_match('/(?:সেল|বিক্রি|sales|revenue|রেভিনিউ)/iu', $qLower))
             || $this->orderService->isCustomerNamedPurchaseProbe($qLower);
         $isWalletOrUsageTarget = ! preg_match('/(?:ব্যালেন্স\s*শিট|balance\s*sheet|ব্যাংক\s*ব্যালেন্স|bank\s*balance|(?:না|vs|or)\s*(?:whatsapp|telegram)|(?:whatsapp|telegram)\s*(?:না|vs|or))/iu', $qLower)
@@ -184,13 +186,17 @@ class OwnerCfoChatOrchestrator
                 }
                 $llmFallbackReason = 'empty_llm_content';
             } else {
-                $llmFallbackReason = (string) ($response->error ?: 'unsuccessful_llm_response');
+                $rawReason = (string) ($response->error ?: 'unsuccessful_llm_response');
+                Log::info('[OwnerCfoChatOrchestrator] LLM returned unsuccessful response, falling back to deterministic engine', [
+                    'error' => $rawReason,
+                ]);
+                $llmFallbackReason = $this->sanitizeFallbackReasonForClient($rawReason);
             }
         } catch (\Throwable $e) {
-            $llmFallbackReason = $e->getMessage();
             Log::info('[OwnerCfoChatOrchestrator] LLM execution bypassed or threw error, falling back to deterministic engine', [
                 'error' => $e->getMessage(),
             ]);
+            $llmFallbackReason = $this->sanitizeFallbackReasonForClient($e->getMessage());
         }
 
         $fallbackMode = $llmAttempted ? 'grounded_llm_fallback' : 'grounded_analytics_tools';
@@ -348,20 +354,51 @@ class OwnerCfoChatOrchestrator
         return trim($clean);
     }
 
+    private function sanitizeFallbackReasonForClient(?string $rawReason): string
+    {
+        $raw = mb_strtolower((string) $rawReason);
+        if ($raw === '' || $raw === 'empty_llm_content') {
+            return 'empty_llm_content';
+        }
+        if (str_contains($raw, 'missing required permission') || str_contains($raw, 'access denied')) {
+            return 'permission_restricted';
+        }
+        if (str_contains($raw, 'exceeds maximum allowed iterations') || str_contains($raw, 'step count')) {
+            return 'iteration_limit';
+        }
+        if (str_contains($raw, 'timeout') || str_contains($raw, 'timed out') || str_contains($raw, 'deadline')) {
+            return 'timeout';
+        }
+
+        return 'llm_unavailable';
+    }
+
     private function isUnintelligibleInput(string $question): bool
     {
         $compact = preg_replace('/\s+/u', '', trim($question)) ?? '';
-        if (mb_strlen($compact) < 15) {
-            return false;
-        }
-
-        if (preg_match('/^(.)\1{14,}$/u', $compact)) {
+        if ($compact === '') {
             return true;
         }
 
-        $chars = preg_split('//u', mb_strtolower($compact), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        // Pure emoji/punctuation without any letter or digit (e.g. "😂😂😂😂", "????")
+        if (! preg_match('/[\p{L}\p{N}]/u', $compact)) {
+            return true;
+        }
 
-        return mb_strlen($compact) >= 25 && count(array_unique($chars)) <= 3;
+        preg_match_all('/\X/u', mb_strtolower($compact), $matches);
+        $chars = $matches[0] ?? [];
+        $len = count($chars);
+        $unique = count(array_unique($chars));
+
+        // Repeated identical character/grapheme ("aaaaaa", "xxxxxx") or low-entropy repetitive gibberish ("ababab...")
+        if ($len >= 4 && $unique === 1) {
+            return true;
+        }
+        if ($len >= 12 && $unique <= 2) {
+            return true;
+        }
+
+        return $len >= 20 && $unique <= 3;
     }
 
     /**

@@ -300,5 +300,14 @@ class ChatSimulatorControllerTest extends TestCase
         $this->assertStringContainsString('ORD-261203-PIBE', $reply2);
         $this->assertStringNotContainsString('Uttara sector 7', $reply2);
         $this->assertStringNotContainsString('House 12', $reply2);
+
+        // 3. Phone-only order status lookup failure must never print empty quotes '' or fall back to knowledge route
+        $tool = app(\App\AI\Tools\CustomerOrderStatusTool::class);
+        $ctx = \App\AI\DTOs\AgentContext::forUser($superadmin, $ws->id, channel: 'simulator');
+        $notFoundRes = $tool->execute(['phone' => '01999999999'], $ctx);
+        $this->assertTrue($notFoundRes->isSuccess());
+        $report = (string) ($notFoundRes->data['report'] ?? '');
+        $this->assertStringContainsString('01999999999', $report);
+        $this->assertStringNotContainsString("''", $report);
     }
 }

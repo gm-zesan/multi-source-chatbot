@@ -245,9 +245,11 @@ class AnalyticsDatePeriodResolver
                 && checkdate((int) $isoRange[5], (int) $isoRange[6], (int) $isoRange[4])) {
                 $s = Carbon::create((int) $isoRange[1], (int) $isoRange[2], (int) $isoRange[3], 0, 0, 0, $timezone)->startOfDay();
                 $e = Carbon::create((int) $isoRange[4], (int) $isoRange[5], (int) $isoRange[6], 23, 59, 59, $timezone)->endOfDay();
-                if ($s->lte($e)) {
-                    return [$s, $e, "{$s->toDateString()} থেকে {$e->toDateString()}"];
+                if ($s->gt($e)) {
+                    [$s, $e] = [$e->copy()->startOfDay(), $s->copy()->endOfDay()];
                 }
+
+                return [$s, $e, "{$s->toDateString()} থেকে {$e->toDateString()}"];
             }
         }
 
@@ -261,9 +263,11 @@ class AnalyticsDatePeriodResolver
             if (checkdate($m1, $d1, $y1) && checkdate($m2, $d2, $y2)) {
                 $s = Carbon::create($y1, $m1, $d1, 0, 0, 0, $timezone)->startOfDay();
                 $e = Carbon::create($y2, $m2, $d2, 23, 59, 59, $timezone)->endOfDay();
-                if ($s->lte($e)) {
-                    return [$s, $e, "{$s->toDateString()} থেকে {$e->toDateString()}"];
+                if ($s->gt($e)) {
+                    [$s, $e] = [$e->copy()->startOfDay(), $s->copy()->endOfDay()];
                 }
+
+                return [$s, $e, "{$s->toDateString()} থেকে {$e->toDateString()}"];
             }
         }
 
@@ -278,9 +282,11 @@ class AnalyticsDatePeriodResolver
                 if (checkdate($m1, $d1, $y1) && checkdate($m2, $d2, $y2)) {
                     $s = Carbon::create($y1, $m1, $d1, 0, 0, 0, $timezone)->startOfDay();
                     $e = Carbon::create($y2, $m2, $d2, 23, 59, 59, $timezone)->endOfDay();
-                    if ($s->lte($e)) {
-                        return [$s, $e, "{$s->toDateString()} থেকে {$e->toDateString()}"];
+                    if ($s->gt($e)) {
+                        [$s, $e] = [$e->copy()->startOfDay(), $s->copy()->endOfDay()];
                     }
+
+                    return [$s, $e, "{$s->toDateString()} থেকে {$e->toDateString()}"];
                 }
             }
         }

@@ -434,7 +434,8 @@ class FinalResponseGenerator
         }
 
         $combinedReport = implode("\n\n", array_filter($reports));
-        $routeValue = (string) ($decision->decisionMetadata['route'] ?? $decision->toRouteType()->value);
+        $hasOrderStatusTool = collect($decision->toolCalls)->contains(fn ($tc) => ($tc->tool ?? '') === 'customer_order_status');
+        $routeValue = (string) ($decision->decisionMetadata['route'] ?? ($hasOrderStatusTool ? 'order_status' : $decision->toRouteType()->value));
 
         if ($isZeroMatchUnanswerable) {
             $isOwnerPipeline = !$request->isCustomer;

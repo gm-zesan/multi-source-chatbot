@@ -23,7 +23,7 @@
 4. **No Unsanctioned Schema Mutations**:
    - Never modify database schemas, create migrations, or run destructive artisan commands (`migrate:fresh`, `db:wipe`) unless explicitly commanded by the user.
 5. **Keep Runtime Docs Current**:
-   - After changing AI routing, config contracts, or folder architecture, update [`/docs/architecture/CURRENT_RUNTIME.md`](file:///Users/zesan/Desktop/Entrepreneurs_Automation/multi-source-chatbot/docs/architecture/CURRENT_RUNTIME.md) or [`/docs/README.md`](file:///Users/zesan/Desktop/Entrepreneurs_Automation/multi-source-chatbot/docs/README.md) to match verified code.
+   - After changing AI routing, config contracts, or folder architecture, update [`/docs/architecture/CURRENT_RUNTIME.md`](docs/architecture/CURRENT_RUNTIME.md) or [`/docs/README.md`](docs/README.md) to match verified code.
 
 ---
 
